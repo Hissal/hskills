@@ -1,6 +1,6 @@
 ---
 name: unity-networking
-description: Use when reviewing, diagnosing or planning tests for Unity networked gameplay code, on NGO or Unity Netcode, that involves who may change shared state, RPC validation, replicated variables or ghost fields, or what a host, client or late joiner sees. Building multiplayer, or setting up sessions, Relay, Lobby or matchmaking, is a different job.
+description: Use when reviewing, diagnosing or planning tests for Unity networked gameplay code, on NGO, Unity Netcode or another netcode, that involves who may change shared state, RPC validation, replicated variables or ghost fields, or what a host, client or late joiner sees. Building multiplayer, or setting up sessions, Relay, Lobby or matchmaking, is a different job.
 metadata:
   agent-skills-sync.schema: "1"
   agent-skills-sync.id: "hissal.hskills/unity-networking"
@@ -15,13 +15,13 @@ Building multiplayer belongs to the official `build-multiplayer-game` skill: cho
 
 ## 1. Find the stack
 
-Find the stacks the project uses, then read exactly their references, both for a project that uses both. A reference holds that stack's checks for steps 2 and 3; without it, the map misses them.
+Find the stacks the project uses, then read exactly their references, both for a project that uses both. A reference holds that stack's checks for steps 2 and 3; without it, the map misses them. With no `Packages/manifest.json` to read, go by the types the code under review uses. Done when every stack that code uses has its reference read.
 
-- **NGO** (Netcode for GameObjects): `com.unity.netcode.gameobjects` is a direct dependency in `Packages/manifest.json`. Read [references/ngo.md](references/ngo.md). NGO 3.x pulls in `com.unity.netcode` itself, so `Packages/packages-lock.json` proves nothing.
-- **Unity Netcode** (formerly Netcode for Entities): `com.unity.netcode` is a direct dependency, or the project's assets and scripts use `GhostObject` or `GhostAuthoringComponent`. Read [references/unity-netcode.md](references/unity-netcode.md).
+- **NGO** (Netcode for GameObjects): `com.unity.netcode.gameobjects` is a direct dependency in `Packages/manifest.json`. Read [references/ngo.md](references/ngo.md).
+- **Unity Netcode** (formerly Netcode for Entities): `com.unity.netcode` is a direct dependency, or the project's assets and scripts use `GhostObject` or `GhostAuthoringComponent`. NGO 3.x pulls in `com.unity.netcode` itself, so an entry in `Packages/packages-lock.json` alone does not count. Read [references/unity-netcode.md](references/unity-netcode.md).
 - **Any other gameplay netcode**: take the steps below in its terms, with no reference.
 
-Read the topology (a listen host and clients, a dedicated server, or authority shared among clients) from the code. Label anything from memory as memory.
+Read the topology (a listen host and clients, a dedicated server, or authority shared among clients) from the code. Mark a fact as unverified in the line that uses it when it comes from memory or no lookup confirmed it at the project's version.
 
 ## 2. Map the authority
 

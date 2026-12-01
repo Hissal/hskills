@@ -9,7 +9,7 @@ Rules for setting up or changing how a Unity project imports assets. Build only 
 - [Approved-assets test](#approved-assets-test)
 - [Official skills](#official-skills)
 
-Checked on Editor 6000.3, against its docs and a fixture project. For another version, confirm through [Docs lookup](../SKILL.md#docs-lookup).
+Checked on Editor 6000.3, against its docs and a fixture project, and rechecked against the 6000.6 docs. For another version, confirm through [Docs lookup](../SKILL.md#docs-lookup).
 
 ## Choosing a mechanism
 
@@ -55,8 +55,6 @@ using UnityEngine;
 public class FolderPresets : AssetPostprocessor
 {
     const string KeyPrefix = "FolderPresets/";
-
-    public override uint GetVersion() => 1;
 
     void OnPreprocessAsset()
     {

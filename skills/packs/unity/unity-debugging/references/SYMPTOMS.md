@@ -30,6 +30,6 @@ With domain reload off, statics and static event subscriptions survive into the 
 
 - The order in which one event function (`Update`, `Start`) runs across objects is not guaranteed, even for instances of one script. Script Execution Order and `[DefaultExecutionOrder]` order types, the Editor setting wins over the attribute, equal orders stay undefined, and neither affects `[RuntimeInitializeOnLoadMethod]`, `OnDisable` or `OnDestroy`.
 - The order between resumed coroutines and async continuations is not guaranteed.
-- `Destroy` takes effect at the end of the frame; the object is still there for the rest of it.
+- `Destroy` takes effect after the current Update loop, before rendering; until then the object is still there.
 
 These show up as flakiness across runs or machines, not a fixed failure: raise the reproduction rate (loop the scenario, vary the object count), then make the order explicit.

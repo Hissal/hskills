@@ -1,6 +1,6 @@
 # UI worst cases
 
-A fixture and evidence checklist for a Unity UI: what to exercise, and what the result may claim. The official `ui-uitk`, `ui-ugui` and `localization` skills own building and configuring the UI. The caller owns the workflow and the report; this file adds the conditions and the evidence labels.
+A fixture and evidence checklist for a Unity UI: what to exercise, and what the result may claim. The official `create-ui` and `localize-unity-project` skills own building and configuring the UI. The caller owns the workflow and the report; this file adds the conditions and the evidence labels.
 
 The checklist is done when every item ends as **exercised**, **not exercised** with the reason, or **unsupported** with where the product says so. Read support from the product's docs, Player settings and localization settings. When they do not settle an item, it is not exercised and the report says the support is unknown.
 

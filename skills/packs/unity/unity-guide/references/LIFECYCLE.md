@@ -69,7 +69,7 @@ So reset per-use state where the pool hands the object out or in `OnEnable`, sub
 
 For 6.5 and later.
 
-- **`[AutoStaticsCleanup]` on the member** is the default for a static field, property or event that should return to its initializer. **Documented:** the initializer runs again (`= new()` builds a fresh instance), a member with no initializer gets `default`, and a `static readonly` collection or any type with a parameterless `Clear()` keeps its instance and gets `Clear()`. It needs no per-assembly opt-in.
+- **`[AutoStaticsCleanup]` on the member** is the default for a static field, property or event that should return to its initializer. **Documented:** the initializer runs again (`= new()` builds a fresh instance), a member with no initializer gets `default`, and a `static readonly` field whose type has a parameterless `Clear()` keeps its instance and gets `Clear()`. From 6.6, a non-`readonly` field whose type has an accessible parameterless `Dispose()` is disposed before the reset, a struct's even when it holds `default`. It needs no per-assembly opt-in.
 - **`[OnEnteringPlayMode]`** on a static method is for what the generator cannot do: a reset that needs a method call, setup in a static constructor (the generator never re-runs one), and real work on the transition. It also runs once at Player startup. `[OnExitingPlayMode]` only for state nothing touches in Edit mode, because code running in Edit mode can dirty statics after exit.
 - **One mechanism per static.** The reset is itself a lifecycle callback, so its place among other callbacks on the same transition is an observation, not a documented order.
 - **Field-level by default.** `[AutoStaticsCleanup]` on the type only when every static in it is session state.
@@ -79,8 +79,8 @@ For 6.5 and later.
 
 **Observed** on 6000.5.11f1, 6000.6.5f1 and 6000.7.0b2, except where a line names another version.
 
-- **A `static readonly` field whose type has no `Clear()`** resets in `[OnEnteringPlayMode]`, never under `[AutoStaticsCleanup]`. Under the attribute the generator throws, the compile passes with only warning `CS8785`, and the generator emits nothing for that whole assembly: every other `[AutoStaticsCleanup]` in it silently stops resetting. Another assembly's cleanup is unaffected.
-- **`CS8785` shows only in the log of the run that compiled that assembly.** A later run with no recompile does not repeat it. `unity recompile --json` reported `compilationFailed: false` and no warnings for it (observed on 6000.6.2f1, not rechecked).
+- **A `static readonly` field whose type has no `Clear()`** resets in `[OnEnteringPlayMode]`, never under `[AutoStaticsCleanup]`. On 6000.6.11f1 the attribute there fails the compile with error `UAC0034`, naming the type and field, and `unity recompile` exits 6; the 6.6 Manual says only that type is skipped. Earlier Editors compiled with only warning `CS8785`, and the generator emitted nothing for that whole assembly: every other `[AutoStaticsCleanup]` in it silently stopped resetting, while other assemblies were unaffected.
+- **Where it still appears, `CS8785` shows only in the log of the run that compiled that assembly.** A later run with no recompile does not repeat it. `unity recompile --json` reported `compilationFailed: false` and no warnings for it (observed on 6000.6.2f1, not rechecked).
 - **The declaring type is `partial`, always.** A lifecycle callback in a non-`partial` type fails with `UAC0031`, and `[AutoStaticsCleanup]` in one fails with `CS0260`. The 6.7 Manual also documents `UAL0012` for this when the analyzer is on; 6000.7.0b2 gave `CS0260`.
 - **The initializer of a `static readonly` collection** must be omitted, `new()`, or the exact declared type (documented).
 - **The attribute takes no arguments:** there is no enter-only or exit-only form. It reset on both entering and exiting Play mode, where the Manual says entering and the API page says entering or exiting.
@@ -108,9 +108,9 @@ For 6.5 and later.
 | Attribute | Namespace | Fires | Older API it replaces |
 |---|---|---|---|
 | `[OnCodeLoaded]` | `Unity.Scripting.LifecycleManagement` | After assemblies load: initial load (Editor and Player), and after each code reload (Editor) | None |
-| `[OnCodeInitializing]` | `Unity.Scripting.LifecycleManagement` | After managed objects are deserialized, before `Awake`/`OnEnable`; on initial load, before the first scene loads | `[InitializeOnLoad]`, `[InitializeOnLoadMethod]` |
+| `[OnCodeInitializing]` | `Unity.Scripting.LifecycleManagement` | After managed objects are deserialized, before `Awake`/`OnEnable`; on initial load, before the first scene loads (observed) | `[InitializeOnLoad]`, `[InitializeOnLoadMethod]` |
 | `[OnCodeDeinitializing]` | `Unity.Scripting.LifecycleManagement` | Before managed objects are serialized for a code reload | None |
-| `[OnCodeUnloading]` | `Unity.Scripting.LifecycleManagement` | Before assemblies unload for a code reload, and on shutdown | `AssemblyReloadEvents.beforeAssemblyReload` |
+| `[OnCodeUnloading]` | `Unity.Scripting.LifecycleManagement` | Before assemblies unload for a code reload, and on shutdown (observed) | `AssemblyReloadEvents.beforeAssemblyReload` |
 | `[OnEnteringPlayMode]` | `UnityEngine` | Entering Play mode, after a code reload in Play mode, and at Player startup | `PlayModeStateChange.EnteredPlayMode`; timing of `[InitializeOnEnterPlayMode]`; `SubsystemRegistration` as a per-Play reset |
 | `[OnExitingPlayMode]` | `UnityEngine` | Exiting Play mode, before a code reload in Play mode, and before Player quit | `PlayModeStateChange.ExitingPlayMode` |
 | `[OnEnteringEditMode]` | `UnityEditor.Scripting.LifecycleManagement` | Returning to Edit mode, and after a code reload in Edit mode | `PlayModeStateChange.EnteredEditMode` |
@@ -178,5 +178,5 @@ A fallback reset assigns every static back by hand, event fields included (`= nu
 Running these belongs to `unity-verification`, through the guide's table.
 
 - **Text check**, on every new or changed static in the diff (fields, properties, events, singleton instance fields): each has a reset path (`[AutoStaticsCleanup]`, a callback or the fallback) or a deliberate `[NoAutoStaticsCleanup]`. Every type carrying a lifecycle attribute or `[AutoStaticsCleanup]` is `partial`.
-- **Compile:** after adding `[AutoStaticsCleanup]`, grep the Editor log for `CS8785`, per [Generator traps](#generator-traps).
+- **Compile:** after adding `[AutoStaticsCleanup]`, read the compile's errors for `UAC0034` and grep the Editor log for `CS8785`, per [Generator traps](#generator-traps).
 - **Runtime**, when the change alters cleanup or state that persists between Play sessions: check that state across two Play sessions, through PlayMode tests that cover it, else `unity-debugging`'s Play loop. Nothing unrelated to the changed state runs. When neither can run, report the change as unvalidated: not checked across two Play sessions.

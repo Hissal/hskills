@@ -74,7 +74,7 @@ The shape is in [EXAMPLES.md](references/EXAMPLES.md#waiting-on-a-condition). As
 ## EditMode traps
 
 - **No lifecycle.** A plain MonoBehaviour added in an EditMode test gets no `Awake`, `OnEnable`, `Start` or `Update`, even across `yield return null`. Call its public or `internal` methods directly, or test it in PlayMode, where `Awake` and `OnEnable` run inside `AddComponent`, and `Start` and `Update` after one `yield return null`.
-- **`DestroyImmediate` in EditMode.** `Object.Destroy` there logs "Destroy may not be called from edit mode!", leaves the object alive and fails the test. In PlayMode `Destroy` is deferred: the object stays non-null until the next frame.
+- **`DestroyImmediate` in EditMode.** `Object.Destroy` there logs "Destroy may not be called from edit mode!", leaves the object alive and fails the test. In PlayMode `Destroy` is deferred: the object stays non-null until the current Update loop ends, so check it after a `yield return null`.
 - **An unexpected error log fails the test**: `Debug.LogError`, an exception log and an assertion log alike. A test that expects one calls `LogAssert.Expect(LogType.Error, "<message or Regex>")` before the code that logs. The check runs at the end of each frame, so an expectation placed after a yield comes too late.
 - **Cleanup beyond Undo.** The EditMode runner opens a fresh scene and afterwards reverts Undo-recorded changes, which covers little. Each test's `[TearDown]` destroys the GameObjects it created and deletes or restores the files, assets and settings it wrote.
 
@@ -116,7 +116,7 @@ For each behaviour, name the class that owns it and its EditMode `[Test]` seam; 
 
 ## Friction signals
 
-When scanning Unity code for architectural friction: logic stuck in MonoBehaviours, out of EditMode's reach; and scene lookups (`Find*`, `FindObjectOfType`) standing in for dependencies that could be passed in. Report where they are; changing the design is the owner's call.
+When scanning Unity code for architectural friction: logic stuck in MonoBehaviours, out of EditMode's reach; and scene lookups (`Find*`: `FindAnyObjectByType`, `FindFirstObjectByType`, the deprecated `FindObjectOfType`) standing in for dependencies that could be passed in. Report where they are; changing the design is the owner's call.
 
 ## Reviewing tests
 

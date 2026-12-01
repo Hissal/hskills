@@ -22,7 +22,7 @@ An inventory is done when every channel below is either reconciled or named as a
 | Unity registry | Lock `source: registry`, `url` `https://packages.unity.com`; `source: builtin` ships with the Editor | Unity |
 | Scoped registry, such as OpenUPM | `scopedRegistries` in the manifest; the lock's `url` is that registry | That registry's publishers |
 | Git URL | Lock `source: git` with a `hash` | Whoever can push to the repository |
-| Embedded or local | Lock `source: embedded` or `local`; a package folder under `Packages/`, or `file:` in the manifest | This repo, or a path on one machine |
+| Embedded or local | Lock `source: embedded`, `local` or `local-tarball`; a package folder under `Packages/`, or `file:` in the manifest | This repo, or a path on one machine |
 | Asset Store | Files under `Assets/`, sometimes an `AssetOrigin` block in their `.meta` | The publisher, with no lock |
 | Vendored DLL | `.dll` under `Assets/`, or inside a package | Unknown unless the repo records it |
 | Native plugin | `.so`, `.a`, `.dylib`, `.bundle`, `.framework`, `.xcframework`, `.aar`, `.jar` or an unmanaged `.dll` | Unknown unless the repo records it |

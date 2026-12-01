@@ -96,7 +96,7 @@ public static class SerializationScope
             .Select(a => a.name)
             .ToHashSet();
         foreach (var type in hosts.Where(t => !found.Contains(t) && !t.IsAbstract && projectAssemblies.Contains(t.Assembly.GetName().Name)))
-            notes.Add($"# no script asset for {type.FullName}: files using it cannot be found by GUID (file name must match the class name)");
+            notes.Add($"# no script asset for {type.FullName}: files using it cannot be found by GUID (keep one class per file, named after the file, in a block namespace)");
 
         // 3. GUIDs to files, to a fixpoint: every matched prefab adds its own GUID, which pulls in
         // nested instances, variants and scene instances whose overrides may carry the old name.

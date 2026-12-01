@@ -18,7 +18,7 @@ Check only whether the required material loads; the installer verifies identity 
 
 The Unity mechanics of an investigation: reproducing, observing, tracing what wrote a value, logs and Players, visual evidence. The discipline (hypotheses, the fix, cleanup) belongs to `diagnosing-bugs` or whichever workflow is running; this skill supplies its Unity form. A caller keeps its own job: a review stays read-only, and a lookup answered from here starts nothing.
 
-The Unity CLI owns command names and flags, and they change between package versions. Find them with `unity command --query <term>` in the project, and take the ordered Play recipe from `unity skill show --path references/playmode-verification-loop.md`. Names below come from CLI 1.0.0-beta.15 with `com.unity.pipeline` 0.9.1-exp.1.
+The Unity CLI owns command names and flags, and they change between package versions. Find them with `unity command --query <term>` in the project, and take the ordered Play recipe from `unity skill show --path references/playmode-verification-loop.md`. Names below come from the CLI 1.1.0 and `com.unity.pipeline` 1.0.1 docs; behaviour was observed on CLI 1.0.0-beta.15 with Pipeline 0.9.1-exp.1 unless a line cites the docs.
 
 ## The procedure
 
@@ -36,7 +36,7 @@ The Inspector in Edit mode shows what is serialized. A run may use something els
 
 1. **Read the value in the run**, and compare it with the serialized one. Equal values end this branch.
 2. **List candidate writers.** Search past the field's name: its property and any interface that property implements, `SerializedObject` and reflection by string, `JsonUtility.FromJsonOverwrite` and other loaders, Animation clips that bind the property, `[RuntimeInitializeOnLoadMethod]`, and other scripts reaching the same object.
-3. **Let the run pick the writer.** A search finds code that could write; a disabled component or an unused branch never does. Log the call: a tagged line with the old value, the new value and `Time.frameCount` in the setter, which `Debug.Log`'s stack then names. For a write after Play starts, `job wait` on the member with `op: changed` and `on_met` pause stops in that frame. A write in `Awake` or earlier has already happened by the time a wait is armed, so use the log.
+3. **Let the run pick the writer.** A search finds code that could write; a disabled component or an unused branch never does. Log the call: a tagged line with the old value, the new value and `Time.frameCount` in the setter, which `Debug.Log`'s stack then names. For a write after Play starts, `job wait` on the member with `op: changed` and `on-met.pause` stops in that frame. A write in `Awake` or earlier has already happened by the time a wait is armed, so use the log.
 4. **Fix the writer**: its condition, its source or its existence. The scene and prefab files stay byte-identical, even a reference the fix orphans: Unity drops the stale line at its next save, so name it in your report instead of editing it. When the overwrite is deliberate, `diagnosing-bugs`' divergent-fix rule applies: take the chain and the conflict to the user.
 
 The same reading applies to measured defaults: serialized overrides, runtime writers and remote configuration can each supersede an edited default. `unity-verification` holds the note on which values a run really used, under the guide's need for measuring a change against real data.
@@ -74,11 +74,11 @@ Compare against an oracle the project gives you: the serialized value, the last 
 **Traps:**
 
 - Entering Play is not proof it runs. An unfocused Editor can sit at frame 1 while status says playing: the CLI's recipe covers auto-tick, run-in-background and frame-stepping. Stepped frames suit logic bugs, not timing, feel or `ProfilerRecorder` numbers.
-- A reload is asynchronous. A command sent as it starts can fail (`EDITOR_NOT_RUNNING` on Pipeline 0.9.1): pause a second, then let the CLI wait it out. Mark the domain (`AppDomain.CurrentDomain.SetData`) and wait for the mark to be gone, since nothing else tells the old domain from the fresh one.
-- `job wait` polls every `poll_interval_ms` (100 by default), so `equals` on a per-frame counter can skip its value, and the interval has a floor of 16: use `greaterThan` or `changed`.
+- A reload is asynchronous. A command sent as it starts can fail (`EDITOR_NOT_RUNNING` on Pipeline 0.9.1): pause a second, then let the CLI wait it out. `unity command` retries a busy Editor within its `--timeout`, then fails with `EDITOR_NOT_READY` (exit 6, CLI 1.1.0 docs). Mark the domain (`AppDomain.CurrentDomain.SetData`) and wait for the mark to be gone, since nothing else tells the old domain from the fresh one.
+- `job wait` polls every `poll-interval-ms` (100 by default), so `equals` on a per-frame counter can skip its value, and the interval has a floor of 16: use `greaterThan` or `changed`.
 - A synchronous `job wait` holds the command queue. When the condition depends on another command, pass `--async true` and poll `job wait_status`.
 - An exception in `Update` does not stop Play: read the console, not Play state.
-- A headless Editor runs frames uncapped, so frame-count logic runs far faster than on a device. It can log `No graphic device is available...` at error level (seen on 6000.6, not on 6000.3), which is noise. It can't capture the view: `No GPU available`.
+- A headless Editor runs frames uncapped, so frame-count logic runs far faster than on a device. It can log `No graphic device is available...` at error level (seen on 6000.6, not on 6000.3), which is noise. Without a graphics device it can't capture: `No GPU available`. With one, `capture game_view` works in batch mode and `capture scene_view` does not (Pipeline 1.0 docs).
 
 ## Bug classes
 
@@ -105,7 +105,7 @@ Locations, crash folders, what each build option adds and IL2CPP stacks: [logs a
 
 ## Visual evidence
 
-Capture after proving frames advance, since a capture can show the last frame a frozen view drew. Use `capture game_view` with `--save_path` and pass `--source` explicitly: `screen` includes overlay UI and needs an unlocked desktop, `camera` works unattended and misses Screen Space - Overlay canvases. A single-colour image is suspect. Saying what state the image shows, and how that state was reached, makes it evidence. Save it outside tracked folders unless the project keeps captures in the repo. Where a headless Editor can't capture, name that as the missing evidence class.
+Capture after proving frames advance, since a capture can show the last frame a frozen view drew. Use `capture game_view` with `--output-path` and pass `--source` explicitly: `screen` includes overlay UI and needs an unlocked desktop; `camera` works unattended and draws Screen Space - Overlay canvases only on URP or HDRP (`--overlay`), never on the Built-in Render Pipeline (Pipeline 1.0 docs). A single-colour image is suspect. Saying what state the image shows, and how that state was reached, makes it evidence. Save it outside tracked folders unless the project keeps captures in the repo. Where a headless Editor can't capture, name that as the missing evidence class.
 
 ## Who and what a bug needs
 

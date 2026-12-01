@@ -102,7 +102,7 @@ Neither goes in the build profile's scene list, since `EditorSceneManager.OpenSc
 
 ## Check it, then hand it over
 
-Ask `unity-guide` for checking a change compiles or works. With an Editor already connected: compile clean, run `EditorApplication.ExecuteMenuItem("Prototypes/<name>")`, confirm Play started with the prototype scene active and a clean console, switch a variant, exit Play. Pass any Game view capture a path outside `Assets/`, or it creates an asset folder. With none connected, compile headless once and report the Play check as unvalidated: the user's own try covers it, so a prototype never earns opening an Editor or scripting a Play run. When Unity cannot run here, report the compile as unvalidated too.
+Ask `unity-guide` for checking a change compiles or works. With an Editor already connected: compile clean, run `EditorApplication.ExecuteMenuItem("Prototypes/<name>")`, confirm Play started with the prototype scene active and a clean console, switch a variant, exit Play. Give any Game view capture an `--output-path` outside `Assets/`, where it would be imported as an asset; with none, the image comes back inline. With none connected, compile headless once and report the Play check as unvalidated: the user's own try covers it, so a prototype never earns opening an Editor or scripting a Play run. When Unity cannot run here, report the compile as unvalidated too.
 
 These hold before hand-over, and any miss gets fixed first:
 

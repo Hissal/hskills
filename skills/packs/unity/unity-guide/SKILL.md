@@ -63,7 +63,7 @@ Write the invocation as installed in this harness: `/setup-project` on Claude Co
 | Classifying stack involvement (`triage`) | `skill: unity-verification` |
 | Environment gaps the session hit that are specific to this stack (`retro`) | `skill: unity-verification` |
 | Measuring a change against real data for this stack: which values the run really used, and evidence selection (`risky-changes`) | `skill: unity-verification` |
-| Gameplay authority, replication or observing multiple participants, once a session exists (session, Relay, Lobby or matchmaking setup is no match); `code-review` lookups where the change touches networked code | `skill: unity-networking` |
+| Reviewing, diagnosing or planning tests for networked gameplay: authority, replication or what each participant sees (building multiplayer, or session, Relay, Lobby or matchmaking setup, is no match); `code-review` lookups where the change touches networked code | `skill: unity-networking` |
 | Assembly boundaries, script placement, references or compilation problems, including a compile error about a type that exists or a Player build failing where the Editor compiles; `code-review`, `blast-radius`, `migrating`, `refactoring`, `codebase-design`, `architecture-review` and `to-tickets` lookups where assemblies are relevant | [Assembly rules](references/ASSEMBLIES.md) |
 | Checking a UI against worst-case data | [UI worst cases](references/UI-WORST-CASES.md) |
 | Building a feedback loop, instrumenting or profiling for this stack: reproduction, live observation, logs (`diagnosing-bugs`) | `skill: unity-debugging` |
@@ -94,12 +94,12 @@ A missing CLI or flag sends you to the next step. Close the answer with one of t
 - `Version match: not confirmed (docs <version>, repo <version>).` Any other page.
 - `Unverified: <fact>. No official page found.` Nothing found. Anything you add from memory is labelled as memory and carries no version claim.
 
-Traps observed on CLI 1.0.0-beta.15:
+Traps observed on CLI 1.1.0:
 
-- In a subfolder of the project or outside it, the CLI prints the newest docs and says nothing. A version the site lacks falls back to another with a one-line notice. So read the version off the page: the `version:` field of the Markdown, or `--json`.
+- In a subfolder of the project or outside it, an API or Manual lookup prints the newest docs, even an alpha's, and says nothing. A version the site lacks falls back to another with a one-line notice. So read the version off the page: the `version:` field of the Markdown, or `--json`.
 - `--url` on a miss exits 0 with a `search?q=` address, `resolvedBy: search`. That is a results list, so it is no page: go on.
 - The Manual has no name lookup: `--content --manual` fails and `--url --manual` returns a search. Take the page's `url` from `unity docs toc --manual`.
-- `--package` takes no topic and no `--editor-version`. It reads `Packages/packages-lock.json` from the project folder, and with no lock entry gives the registry's newest. Its `--content` often has no Markdown to print, and its `--url` is the manual's index: reach the page through that page's links or step 3.
+- `--package` takes no topic and no `--editor-version`. It reads `Packages/packages-lock.json` from the project folder, and with no lock entry gives the registry's newest. Its `--content` prints an installed package's `Documentation~` Markdown and usually nothing for one not installed, and its `--url` is the manual's index: reach the page through that page's links or step 3.
 
 ## Choosing a workflow
 

@@ -26,7 +26,7 @@ user-invoked workflow; wait for the human to invoke that workflow.
 
 This is the Unity layer on core `verifying`, which owns the process, the definition of done and the status words. Here: which check establishes what, where it can run, how to read what it says, and how to report it. Done when each claim rests on a check that establishes it, every result was read past its exit code, and the [report](#report) is written. A [lookup](#lookups-from-other-workflows) is done when its answer is given.
 
-The CLI is beta and moves every few weeks. The commands named here mark traps. Take their current form from `unity commands --grep <term>`, `unity <command> --help`, `unity skill show` and, for Editor commands, `unity command --query <term>`.
+The CLI and the Pipeline package change every few weeks. The commands named here mark traps. Take their current form from `unity commands --grep <term>`, `unity <command> --help`, `unity skill show` and, for Editor commands, `unity command --query <term>`.
 
 ## Project facts
 

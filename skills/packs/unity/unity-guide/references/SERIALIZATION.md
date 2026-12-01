@@ -1,6 +1,6 @@
 # Unity serialization rules
 
-Changing serialized data: trace what is saved, choose a compatible migration, check preservation after import. Evidence and tested versions: `research/unity-serialization.md` and `research/unity-merging.md` in the `Hissal/hskills` GitHub repo. Unless a line names a version, it comes from the Unity 6.0 docs; "observed" means run on the named version. When a version gate matters, read the version the guide's docs lookup names.
+Changing serialized data: trace what is saved, choose a compatible migration, check preservation after import. Evidence and tested versions: `research/unity-serialization.md` and `research/unity-merging.md` in the `Hissal/hskills` GitHub repo. Unless a line names a version, it comes from the Unity 6.0 docs, rechecked against the 6.6 docs on 2026-12-01; "observed" means run on the named version. When a version gate matters, read the version the guide's docs lookup names.
 
 Load only the sections the need reaches.
 
@@ -61,11 +61,11 @@ A field serializes when it is `public` or `[SerializeField]`, is not `static`, `
 
 Not serialized: properties (an auto-property's backing field is, with `[field: SerializeField]`, as `<Name>k__BackingField`), multidimensional and jagged arrays, nested containers (wrap the inner list in a `[Serializable]` class), and dictionaries before 6.6.
 
-**Inline.** A `[Serializable]` class in a plain field is stored by value, as the field's declared type: a null field comes back as a new default instance, a derived instance in a base-typed field saves as the base and loses the derived data, two fields sharing one instance load as two copies, and self-reference cycles stop after 10 levels with a warning.
+**Inline.** A `[Serializable]` class in a plain field is stored by value, as the field's declared type: a null field comes back as a new default instance, a derived instance in a base-typed field saves as the base and loses the derived data, two fields sharing one instance load as two copies, a field of its own class's type is silently skipped and always loads null, and an indirect cycle (A to B to A) stops after 10 levels with a warning (6.6 docs).
 
 **`[SerializeReference]`** stores the object by reference, in a `references` block after the host's fields, one entry per object with its class, namespace and assembly. It allows null, polymorphism (interface, abstract or `System.Object` fields), shared references and cycles. The stored object must be a `[Serializable]` class, not a `UnityEngine.Object`, a value type or a dictionary. Sharing works only within one host object. It costs more storage and load time than inline, so use it only for what inline cannot do.
 
-**Dictionaries, from 6.6.** A `Dictionary<TKey, TValue>` field serializes only with `[SerializeField]`, and the declared type must be exactly that. Keys cannot implement `IEnumerable` (`string` excepted); keys and values cannot be interfaces or abstract types (except `UnityEngine.Object` types). No `[SerializeReference]` on one, and none directly inside another collection. Prefab instances override single entries. Before 6.6 a dictionary silently does not serialize, attribute or not.
+**Dictionaries, from 6.6.** A `Dictionary<TKey, TValue>` field serializes only with `[SerializeField]`, and the declared type must be exactly that. Keys cannot implement `IEnumerable` (`string` excepted); keys and values cannot be interfaces or abstract types (except `UnityEngine.Object` types). No `[SerializeReference]` on one, and none directly inside another collection. A struct holding a `[SerializeReference]` field at any depth is neither key nor value (`UAC1019`), and such a class is no key (`UAC1020`). Prefab instances override single entries. Before 6.6 a dictionary silently does not serialize, attribute or not.
 
 Unity 6.6 also ships a compile-time analyzer (rules UAC1000 to UAC1022): `[SerializeReference]` on a struct or dictionary, public fields skipped because their type lacks `[Serializable]`, cycles, unsupported collections, and a field name clashing with a `FormerlySerializedAs` argument (UAC1018). Its rule list is a useful review checklist on older versions too.
 
@@ -77,7 +77,7 @@ Serialized data is keyed by name. Every rename below carries its attribute in th
 
 - **A serialized field**, including one inside a `[Serializable]` class: `[FormerlySerializedAs("oldName")]` on the renamed field. Unity reads the old name everywhere on load, prefab overrides included, but files keep it on disk until reserialized.
 - **A field turned into an auto-property** with `[field: SerializeField]` serializes as `<Name>k__BackingField`: add `[field: FormerlySerializedAs("oldName")]`. Back to a field: `[FormerlySerializedAs("<Name>k__BackingField")]`.
-- **A `[SerializeReference]` type** renamed, or moved to another namespace or assembly: `[MovedFrom(false, sourceNamespace: ..., sourceAssembly: ..., sourceClassName: ...)]` on the type, naming only what changed. Without it the reference loads as null, and re-saving the host drops its data for good. Fix the type before any host is re-saved.
+- **A `[SerializeReference]` type** renamed, or moved to another namespace or assembly: `[MovedFrom(false, sourceNamespace: ..., sourceAssembly: ..., sourceClassName: ...)]` on the type, naming only what changed. Without it the reference loads as null, and re-saving the host drops its data for good: `ForceReserializeAssets` on any host, or saving an edited ScriptableObject, writes the field as `rid: -2` with no data, while a Prefab Mode save kept it (observed on 6000.6.11f1, though the 6.6 docs say Unity keeps it through re-saves). Until a reimport, the loaded object can still show the data once the type returns, so read the file. Fix the type before any host is re-saved.
 - **A serialized enum** stores its integer value: give it explicit values, append new members, and never reorder, remove or reuse a value.
 - **A serialized field's type** changing is not a rename: treat it as data loss unless you check the conversion in the Editor.
 
@@ -197,13 +197,13 @@ Stops are **batched**: resolve everything else first, then one ask listing each 
 **A driver that misfired.** Trust Git state over markers: `git diff --name-only --diff-filter=U` lists every unmerged path, and a Smart-Merged file carries no markers. `git check-attr merge -- <path>` names the file's driver and `git config --get merge.<driver>.driver` its command. Leave the config as it is and name a missing or broken driver in the final report.
 
 - **Command defined, exe missing** (a stale editor path): Git marks every file with that attribute unmerged, each holding our side untouched with no markers (observed on Git 2.55). Nothing was merged: run Smart Merge by hand on each.
-- **A `.meta` sent to the driver**: UnityYAMLMerge cannot parse it and exits 1, so every `.meta` both sides changed is unmerged, holding our side with no markers. Line-merge it from the index stages: `git merge-file ours base theirs` writes the merge into `ours`.
+- **A `.meta` sent to the driver**: UnityYAMLMerge cannot parse it and exits 1, `--force` or not (observed through 6000.3.27f1 and 6000.6.11f1, though the 6.6 Manual lists `.meta` as merged), so every `.meta` both sides changed is unmerged, holding our side with no markers. Line-merge it from the index stages: `git merge-file ours base theirs` writes the merge into `ours`.
 - **A command with no dest**: UnityYAMLMerge takes base, theirs, ours, dest, and Git reads only `%A`, so the command ends `%O %B %A %A`. Without a dest the tool prints to stdout and exits 0, and Git records our side as cleanly merged: their changes are gone with no conflict shown.
 - **Rebase swaps the sides.** During a rebase, stage 2 (`--ours`) is the branch being rebased onto and stage 3 (`--theirs`) is your commit being replayed. Read which side the file holds before calling it resolved.
 
 ### Smart Merge by hand
 
-The exe ships with the editor: `<editor>/Editor/Data/Tools/UnityYAMLMerge.exe` on Windows, `Unity.app/Contents/Tools/UnityYAMLMerge` on macOS; use the project's editor version.
+The exe ships with the editor: `<editor>/Editor/Data/Tools/UnityYAMLMerge.exe` on Windows, `<editor>/Editor/Data/Tools/UnityYAMLMerge` on Linux, `Unity.app/Contents/Helpers/UnityYAMLMerge` on macOS; use the project's editor version.
 
 ```bash
 git show :1:<path> > base; git show :2:<path> > ours; git show :3:<path> > theirs
@@ -214,9 +214,10 @@ git show :1:<path> > base; git show :2:<path> > ours; git show :3:<path> > their
 - Argument order is base, **theirs**, **ours**, dest. During a rebase, swap stages 2 and 3.
 - **Exit 0**: clean; `merged` holds both sides. Copy it over the path and `git add`.
 - **Exit 2**: conflicts. `report.txt` lists each as `Left <fileID>.<Class>.<property> change to <theirs>` and `Right ... change to <ours>`. `merged` holds everything else merged and the **base** value for each conflicted property, with no markers. Set each with a surgical edit, then copy it over the path and `git add`. A property on the structural list above is a stop.
-- **Exit 1**: refused or failed (without `--force` it refuses anything but `.unity` and `.prefab`); `merged` is untouched. A failure such as `Could not determine the transform parent` means a structural conflict: stop. `--force` on `.controller` and `.anim` imported and loaded cleanly on 6000.6.2f1.
+- **Exit 3**: conflicts that depend on Unity type rules, such as a required component; `merged` can break those rules. Stop.
+- **Exit 1**: refused or failed (without `--force` it refuses anything but `.unity`, `.prefab` and `.meta`); `merged` is untouched. A failure such as `Could not determine the transform parent` means a structural conflict: stop. `--force` on `.controller` and `.anim` imported and loaded cleanly on 6000.6.2f1.
 
-(Observed with the UnityYAMLMerge of 6000.3.20f1 and 6000.6.2f1; Unity does not document the exit codes or the dest contents.)
+(Observed with the UnityYAMLMerge of 6000.3.20f1 and 6000.6.2f1. The exit codes, exit 3 and the base value in `merged` are documented from the 6.6 Manual; 6.3's has no exit-code table.)
 
 ### Checking the merged result
 
@@ -248,7 +249,7 @@ These name what to check; `unity-verification` owns how Unity runs it and how to
 - **No lost values**: a renamed field's value read back through `SerializedObject` on a sample prefab, variant and scene instance matches the value before the change.
 - **No missing scripts**: no new `m_Script: {fileID: 0}` in the changed files; in the Editor, `GameObjectUtility.GetMonoBehavioursWithMissingScriptCount` on each affected object is 0.
 - **No missing references**: every `guid:` added in the diff resolves to a `.meta` in the repo or a package.
-- **No managed references with missing types**: every `type: {class: ..., ns: ..., asm: ...}` line in the changed files' `references:` blocks names a type that exists. `SerializationUtility.HasManagedReferencesWithMissingTypes` is documented for this, but returned false on 6000.6.2f1 while a reference loaded as null, so treat a false as unconfirmed.
+- **No managed references with missing types**: every `type: {class: ..., ns: ..., asm: ...}` line in the changed files' `references:` blocks names a type that exists. `SerializationUtility.HasManagedReferencesWithMissingTypes` is documented for this, but returned false for a prefab's component while its reference loaded as null (observed on 6000.6.2f1 and 6000.6.11f1; a ScriptableObject host read true), so treat a false as unconfirmed.
 - **Every move kept its `.meta`**: `git status` or `git diff -M --name-status` pairs each moved or renamed asset with its `.meta`, and no `.meta` was deleted and re-added under a new GUID.
 - **No old GUID left** after a GUID swap: a grep for it finds nothing.
 

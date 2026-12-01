@@ -15,7 +15,7 @@ Building multiplayer belongs to the official `build-multiplayer-game` skill: cho
 
 ## 1. Find the stack
 
-Find the stacks the project uses, then read exactly their references, both for a project that uses both. A reference holds that stack's checks for steps 2 and 3; without it, the map misses them. With no `Packages/manifest.json` to read, go by the types the code under review uses. Done when every stack that code uses has its reference read.
+Settle the stacks the project uses by the tests below before you read any reference; with no `Packages/manifest.json` to read, go by the types the code under review uses. Then read exactly their references, both for a project that uses both. A reference holds that stack's checks for steps 2 and 3; without it, the map misses them. Done when every stack that code uses has its reference read.
 
 - **NGO** (Netcode for GameObjects): `com.unity.netcode.gameobjects` is a direct dependency in `Packages/manifest.json`. Read [references/ngo.md](references/ngo.md).
 - **Unity Netcode** (formerly Netcode for Entities): `com.unity.netcode` is a direct dependency, or the project's assets and scripts use `GhostObject` or `GhostAuthoringComponent`. NGO 3.x pulls in `com.unity.netcode` itself, so an entry in `Packages/packages-lock.json` alone does not count. Read [references/unity-netcode.md](references/unity-netcode.md).

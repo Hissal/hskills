@@ -26,7 +26,8 @@ function githubClient(repo) {
     const args = ['api', '--method', method, 'repos/' + repo + '/issues' + suffix];
     if (fields) args.push('--input', '-');
     else args.push('--paginate', '--slurp');
-    const result = spawnSync('gh', args, { encoding: 'utf8', input: fields && JSON.stringify(fields) });
+    const result = spawnSync('gh', args, { encoding: 'utf8', input: fields && JSON.stringify(fields), maxBuffer: 64 * 1024 * 1024 });
+    if (result.error) throw new Error('GitHub request failed: ' + result.error.message);
     if (result.status !== 0) throw new Error(result.stderr || 'GitHub request failed');
     return JSON.parse(result.stdout);
   }
@@ -47,4 +48,4 @@ if (require.main === module) {
     process.exitCode = 2;
   }
 }
-module.exports = { publishReport };
+module.exports = { publishReport, githubClient };

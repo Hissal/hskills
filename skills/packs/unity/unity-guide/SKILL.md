@@ -63,7 +63,7 @@ Write the invocation as installed in this harness: `/setup-project` on Claude Co
 | Classifying stack involvement (`triage`) | `skill: unity-verification` |
 | Environment gaps the session hit that are specific to this stack (`retro`) | `skill: unity-verification` |
 | Measuring a change against real data for this stack: which values the run really used, and evidence selection (`risky-changes`) | `skill: unity-verification` |
-| Reviewing, diagnosing or planning tests for networked gameplay: authority, replication or what each participant sees (building multiplayer, or session, Relay, Lobby or matchmaking setup, is no match); `code-review` lookups where the change touches networked code | `skill: unity-networking` |
+| Reviewing, diagnosing or planning tests for networked gameplay on NGO, Unity Netcode or another gameplay netcode: authority, replication or what each participant sees (building multiplayer, or session, Relay, Lobby or matchmaking setup, is no match); `code-review` lookups where the change touches networked code | `skill: unity-networking` |
 | Assembly boundaries, script placement, references or compilation problems, including a compile error about a type that exists or a Player build failing where the Editor compiles; `code-review`, `blast-radius`, `migrating`, `refactoring`, `codebase-design`, `architecture-review` and `to-tickets` lookups where assemblies are relevant | [Assembly rules](references/ASSEMBLIES.md) |
 | Checking a UI against worst-case data | [UI worst cases](references/UI-WORST-CASES.md) |
 | Building a feedback loop, instrumenting or profiling for this stack: reproduction, live observation, logs (`diagnosing-bugs`) | `skill: unity-debugging` |

@@ -99,7 +99,14 @@ A resident headless Editor runs only when the project allows it. Name one you st
 
 Each checkout keeps its own `Library/`, generated state being per checkout. A checkout with none needs one before its first run:
 
-- **Warm copy**, the default when another checkout of the project has a `Library/`: copy that folder in before Unity first opens the new checkout, with a parallel copy such as `robocopy <src> <dst> /E /MT`, since a file-by-file copy of a large `Library/` can outlast the import. Prefer a source no Editor holds, since an Editor can write mid-copy. Then delete `EditorInstance.json` and `ProtocolInstance.json` from the copy when present: while the source Editor lives, the copy's marker makes the CLI refuse the checkout as already open. The first run recompiles once and reimports what differs between the commits.
+- **Warm copy**, the default when another checkout of the project has a `Library/`: copy that folder in before Unity first opens the new checkout. Prefer a source no Editor holds, since an Editor can write mid-copy.
+  - **Leave out `Bee/` and `*.pid`.** Unity runs a copied `Bee/` build graph before rebuilding it, and scripts in the assemblies that stale pass compiles can lose their class. It also kills processes a copied `*.pid` names, such as the source Editor's compiler servers (both observed on 6000.6.5f1).
+  - **Command**, with both paths absolute and ending in `Library`:
+    - Windows, in PowerShell: `robocopy "<src>" "<dst>" /E /MT /XD "<src>\Bee" /XF *.pid`. It copies in parallel, since a file-by-file copy of a large `Library/` can outlast the import. A relative `/XD` path, or Git Bash rewriting the arguments, can copy `Bee/` with no error.
+    - Elsewhere: `rsync -a --exclude=/Bee/ --exclude='*.pid' "<src>/" "<dst>/"`.
+  - **Then delete `EditorInstance.json` and `ProtocolInstance.json`** from the copy when present: while the source Editor lives, the copy's marker makes the CLI refuse the checkout as already open.
+  - **The first open** recompiles every script and reimports what differs between the commits.
+  - **Missing scripts or a null `MonoScript.GetClass()` after a clean compile** can come from a copied `Bee/`, and restarting the Editor does not repair it. Run `AssetDatabase.ImportAsset(<script>, ImportAssetOptions.ForceUpdate)` on one script of each affected assembly, and save scenes and prefabs only once their scripts resolve: saving earlier makes the loss permanent.
 - **Cold import**, when no warm copy exists: ask the user once before the first run, since a full import can take many minutes, unless the project permits it. A run creating several worktrees asks once for all of them and imports one at a time: two at once ran a 15 GB machine out of memory and crashed the Editor. Warm runs in separate checkouts can run side by side.
 
 ## Reading results

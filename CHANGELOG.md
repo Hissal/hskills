@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.2.0](https://github.com/Hissal/hskills/compare/v0.1.1...v0.2.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** move full-stop, full-send and babysit-pr into core ([#424](https://github.com/Hissal/hskills/issues/424))
+
+### Features
+
+* **core:** move full-stop, full-send and babysit-pr into core ([#424](https://github.com/Hissal/hskills/issues/424)) ([599190a](https://github.com/Hissal/hskills/commit/599190a3b92704a4386ea6e261f6376feb65fc1f))
+* **experimental-pack:** add the prune-landed trial ([#434](https://github.com/Hissal/hskills/issues/434)) ([2ffe075](https://github.com/Hissal/hskills/commit/2ffe0757f32c71be61ef61015014723f07f39e22))
+* **unity-pack:** make unity-networking general with stack references ([#442](https://github.com/Hissal/hskills/issues/442)) ([c1762ea](https://github.com/Hissal/hskills/commit/c1762ea3c66ecb49cdb121d94f7d8de6e41f6366))
+
+
+### Bug Fixes
+
+* **full-send:** review before the PR and report skipped process calls ([d4360ac](https://github.com/Hissal/hskills/commit/d4360ac058a97df7ffeca30cb50a08051c145913))
+* **full-stop:** review before the PR and report skipped process calls ([d4360ac](https://github.com/Hissal/hskills/commit/d4360ac058a97df7ffeca30cb50a08051c145913))
+* **handoff:** make loading the listed skills the reader's one instruction ([#425](https://github.com/Hissal/hskills/issues/425)) ([080dbb6](https://github.com/Hissal/hskills/commit/080dbb601cb199f9f1cb9065038ff26e746ca48b))
+* **implement-spec:** judge diff-check findings before a fix round ([#447](https://github.com/Hissal/hskills/issues/447)) ([834e04e](https://github.com/Hissal/hskills/commit/834e04ec7503fdc012800d7155629787b1914840))
+* **implement:** review small diffs and report skipped process calls ([d4360ac](https://github.com/Hissal/hskills/commit/d4360ac058a97df7ffeca30cb50a08051c145913))
+* **pr:** give each closing issue its own keyword and read links back ([#429](https://github.com/Hissal/hskills/issues/429)) ([d7682ea](https://github.com/Hissal/hskills/commit/d7682ea7f0e2f51f74c9bc759743df6ca918db04))
+* **setup-project:** keep template text out of written project docs ([#448](https://github.com/Hissal/hskills/issues/448)) ([9cff889](https://github.com/Hissal/hskills/commit/9cff88957bc3ee27cf274e688ddbb0af3625c009))
+* **unity-pack:** fact-check the skills against the current releases ([#440](https://github.com/Hissal/hskills/issues/440)) ([8ca5e2a](https://github.com/Hissal/hskills/commit/8ca5e2ad748aaa3f2429a5ebfc2a64391300dccd))
+* **unity-pack:** leave Bee and pid files out of a warm copy ([#445](https://github.com/Hissal/hskills/issues/445)) ([913f7da](https://github.com/Hissal/hskills/commit/913f7da1d287835b4e29b9056de09ee07cb3ad34))
+* **vendoring:** read issue lists over 1 MiB in the drift report ([#443](https://github.com/Hissal/hskills/issues/443)) ([89e34c5](https://github.com/Hissal/hskills/commit/89e34c54b1cbcc62cc8079f1d0b28cd7f1451e63))
+
 ## [0.1.1](https://github.com/Hissal/hskills/compare/v0.1.0...v0.1.1) (2026-11-14)
 
 

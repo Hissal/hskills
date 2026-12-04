@@ -169,7 +169,7 @@ Default posture: these skills were designed for GitHub. If a `git remote` points
 - **Local markdown**: issues live as files under `.scratch/<feature>/` in this repo (good for solo projects or repos without a remote)
 - **Other** (Jira, Linear, etc.): ask the user to describe the workflow in one paragraph; the skill will record it as freeform prose
 
-Record the choice in `docs/agents/issue-tracker.md`, from its seed: [issue-tracker-github.md](./issue-tracker-github.md), [issue-tracker-gitlab.md](./issue-tracker-gitlab.md) or [issue-tracker-local.md](./issue-tracker-local.md). For an "other" tracker, write the file from scratch using the user's description. The GitHub and GitLab templates describe a "PRs as a request surface" flag, defaulted **off**, which only a `yes` writes. Leave it off and don't raise it: a user who wants external PRs in the triage queue can add the flag the file describes later.
+Record the choice in `docs/agents/issue-tracker.md`, from its seed: [issue-tracker-github.md](./issue-tracker-github.md), [issue-tracker-gitlab.md](./issue-tracker-gitlab.md) or [issue-tracker-local.md](./issue-tracker-local.md). For an "other" tracker, write the file from scratch using the user's description. When writing the file for a GitHub repo, check `gh repo view <owner>/<repo> --json isFork,parent`, naming the repo because `gh` can default to a fork's parent. For a fork, or when the user asks for external pull requests in the triage queue, read [tracker-options.md](references/tracker-options.md) and add the part it gives. External pull requests are off by default: don't raise them.
 
 An existing file's list command can stop short: `gh issue list` with no `--limit` and `glab issue list` with no `--per-page` return 30 issues with no warning. Put each such line in the draft with its seed's flag and cut-off wording added. This reopens no choice.
 
@@ -185,7 +185,7 @@ Default to **single-context** (one `GLOSSARY.md` + `docs/adr/` at the repo root)
 
 Offer **multi-context** (a root `GLOSSARY-MAP.md` pointing to per-context `GLOSSARY.md` files) only when exploration found monorepo signals. Then confirm which layout they want.
 
-Record the layout in `docs/agents/domain.md`, from its seed: [domain.md](./domain.md).
+Record the layout in `docs/agents/domain.md`, from its seed: [domain.md](./domain.md). The seed is single-context; for multi-context, change it as [multi-context.md](references/multi-context.md) says.
 
 ### Check commands
 

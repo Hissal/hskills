@@ -14,5 +14,3 @@ The skills speak in terms of five canonical triage roles, plus `agent-autofiled`
 | `agent-autofiled` | `agent-autofiled` | Filed by an agent; no person confirmed it before filing |
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
-
-Add a row for any other role whose label differs.

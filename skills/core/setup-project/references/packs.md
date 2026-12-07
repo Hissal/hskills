@@ -46,12 +46,14 @@ For a guide on disk alone, read both files from its folder. For a pick not yet d
 ```markdown
 ### Packs
 
+These are the project's pack guides. When a skill says to ask them for a need, load each one whose domain fits as a skill and state the need.
+
 - `<guide's exact callable name>`: <its domain in a few words>. See `docs/agents/<pack>.md`.
 ```
 
 Copy the callable name from [where you found the guide](#find-the-guides), plugin prefix included. Take the domain from the `SETUP.md` or the guide's description. A pack with no `SETUP.md` has no fact file, so its line ends at the domain.
 
-Update the list in place. An existing line stays word for word unless its name or pointer is now wrong.
+The opening sentence tells a working agent what a pack guide is and how to ask one, so the list always starts with it, word for word. Update the list in place: add that sentence when it is missing, and keep each existing pack line word for word unless its name or pointer is now wrong.
 
 ## The fact file
 

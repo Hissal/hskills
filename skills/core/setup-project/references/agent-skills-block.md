@@ -35,6 +35,8 @@ One sub-block per section that writes one, in this order:
 
 ### Packs
 
+These are the project's pack guides. When a skill says to ask them for a need, load each one whose domain fits as a skill and state the need.
+
 - `<guide's exact callable name>`: <its domain in a few words>. See `docs/agents/<pack>.md`.
 
 ### Vendor docs

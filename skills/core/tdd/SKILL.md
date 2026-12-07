@@ -13,7 +13,7 @@ TDD is the red → green loop, and this skill governs all test work, test-first 
 
 When exploring the codebase, read `GLOSSARY.md` (if it exists; follow `GLOSSARY-MAP.md` to the right one when the repo has several) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
 
-For *writing, setting up and running tests for this stack*, ask the pack guides this project lists; the answer is knowledge for this work, and when none answers, carry on silently. A pack lookup never starts authoring: a review that consults this stack's test idioms stays a review.
+**Ask for the stack's test rules before the first test.** Before you write or change the first test of the task, ask the pack guides this project lists for *writing, setting up and running tests for this stack*, and apply the answer to every test in the task: code review holds tests to the same stack rules, so a test written without them comes back as findings. When none answers, carry on silently. A pack lookup never starts authoring: a review that consults this stack's test idioms stays a review.
 
 The calls below to `codebase-design` and `refactoring` are process calls, not requirements: when one is not installed, say so once and carry on with this skill's own rules.
 

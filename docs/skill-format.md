@@ -465,7 +465,9 @@ and [#100](https://github.com/Hissal/hskills/issues/100).
 
 ### Pack guides and needs tables
 
-A pack has at most one guide, named `<pack>-guide`, model-invoked. Put its needs
+A pack has at most one guide, named `<pack>-guide`, model-invoked. Its
+description carries the branch "when a skill asks the pack guides this project
+lists", the words extension points use, so an extension point reaches it. Put its needs
 table in the `SKILL.md` body, so knowledge lookups see it immediately. Each row
 maps a specific need to concrete knowledge: a reference file in the guide's own
 folder, another skill in the same pack, or vendor guidance selected by the

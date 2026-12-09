@@ -18,6 +18,8 @@ The tickets are not a list of steps. They are a **task graph** with blocking rel
 
 Ask the project's listed pack guides for running work in parallel worktrees, and use the answer when you create worktrees; when none answers, carry on silently.
 
+Remove each worktree with `git worktree remove`, keeping its branch, as soon as no agent will work in it again: a ticket's once it merges or goes to the report, step 7's once its fixes merge, a split boundary's once its checks return. A ticket in a fix round keeps its worktree. Each worktree is a full checkout, so a run that holds them all to the end can fill the disk.
+
 Start every subagent with a fresh context window.
 
 The calls below to `research`, `tdd`, `verifying`, `code-review`, `receiving-review` and `pr` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
@@ -90,4 +92,4 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
    When you run for a parent agent, make no offer: return the observed follow-up needs, and the parent decides what to offer the user.
 
-10. Clean up all **implementer subagent** worktrees.
+10. Remove any worktree this run created that is still left.

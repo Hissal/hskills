@@ -6,7 +6,7 @@ A ticket is here because step 5 judged a gap in it worth a round. This file hold
 
 A fresh implementer, briefed as in step 4 but working in the ticket's worktree and continuing its branch instead of resetting it, gets the ticket and the gaps to fix. A fresh diff-check reviewer then re-checks, and step 5 judges what it returns.
 
-**The re-check covers the fix and what the fix reaches**, not the ticket again. Its brief gives the fix's diff (`git diff <head last checked>..<head>`), and it checks that:
+**The re-check covers the fix and what the fix reaches**, not the ticket again. Its brief gives the fix's diff (`git diff <head last checked>..<head>`) and the round's run records, read as step 5 says, and it checks that:
 
 - each gap the round took on is fixed at its cause, not only at the place reported;
 - everything the fix changed still works, directly or through its callers, shared state, ordering and configuration.

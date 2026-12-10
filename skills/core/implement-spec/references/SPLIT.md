@@ -16,9 +16,10 @@ The merger's brief points at the integration branch, the task graph with each ti
 2. Replays the groups in position order, 1 first. Each ticket of the group is one commit, in the order its merge commit sits on the integration branch: the first-parent diff of that merge commit (`git diff <merge>^1 <merge>`), with a subject naming the ticket.
 3. Splits by file every other commit on the integration branch's first-parent chain: the fix commits from steps 7 and 9, and any commit from a ticket whose group is `none`. Each file's change goes onto the lowest group whose tickets touched that file, as one commit after that group's ticket commits; a file no grouped ticket touched goes onto the top group. Each `none` ticket's commit is named in the return, with the groups its files went to.
 4. Creates a branch at each group's last commit, named by the repo's branch convention, carrying the group's position and name (where the repo has no convention, `<integration branch>-<position>-<group name in kebab-case>`). A group with no merged ticket gets no commit, no branch and no PR. When no group has a merged ticket, nothing is split. Commits still on the integration branch (a `none` ticket's, or fixes) go out as the single integration-branch PR, by the fallback below; with none, open no PR. Either way, report each ticket's blocker.
-5. Resolves a conflict while replaying like any merge conflict, keeping both sides' intent; the tree check below catches a wrong resolution. After a resolution, it checks that the group's commit carries only its own tickets' change (`git diff` of the new commit against that ticket's merge diff); work from a later group moved into it fails the split, like a failing boundary.
+5. Resolves a conflict while replaying like any merge conflict, keeping both sides' intent; the tree check below catches a wrong resolution. After a resolution, it checks that the group's commit carries only its own tickets' change (`git diff` of the new commit against that ticket's merge diff). Work from a later group stays out of it: a commit that needs such work is an order failure, for step 6.
+6. Repairs an order failure by moving a group. A ticket's change that cannot stand without a later group's change (its commit will not apply without it, or its group's boundary fails for want of it) was built on a ticket that merged first, with no blocker between the two to show it. Move that later group, whole, to just below the group that needs it, and replay from there. The move holds only when no ticket of the moved group is blocked by a ticket of a group it passes (following blockers through `none` tickets), the moved group's commits stand in their new place, and that group has not moved before; otherwise the split fails, like a failing boundary. From a move on, position, lowest and below mean the delivered order, in every section here; the tickets keep their PR group fields.
 
-Its return names each group's branch and head SHA in order, and where each `none` ticket's commit went.
+Its return names each group's branch and head SHA in order, where each `none` ticket's commit went, and each group it moved, with the ticket and the change that forced the move.
 
 ## Check
 
@@ -37,7 +38,7 @@ Step 9 then handles each PR as its Draft PR, for its own group's tickets: once e
 
 With no forge remote that takes PRs, build the branches locally and open nothing; the report names the branches in order.
 
-The report names the stack's PRs, or its branches, in order from the bottom, and where each `none` ticket's commit went.
+The report names the stack's PRs, or its branches, in order from the bottom, and where each `none` ticket's commit went. It names each moved group with its approved position and what forced the move, since the owner approved the other order; that group's PR body says the same.
 
 ## Linking
 

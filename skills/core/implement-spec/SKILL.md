@@ -51,11 +51,12 @@ Communication to and from subagents should be sparse. Communicate primarily thro
    Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
    - calls the Skill tool with `tdd` to build the ticket;
-   - merges the integration branch tip into its own branch before reporting done
+   - merges the integration branch tip into its own branch before reporting done;
+   - returns a **run record** for each check's last run: the command, the commit it ran on and whether the tree was clean, the exit code, and the run's whole output saved to a file outside the repo.
 
 5. Once an **implementer subagent** completes, its report is a claim. One that returned blocked or needs more scope gets no diff check: its ticket is not merged and goes in the report.
 
-   For every other completed ticket, start a **diff-check reviewer**. Its brief points at the spec, the ticket, and the ticket's worktree and branch, where it runs its checks. It carries the ticket's checks from step 4 and names the criteria that wait for step 7 or for a human, which the reviewer marks `unvalidated` with that reason. The reviewer reads the branch's diff from its merge base with the integration branch (`git diff <integration>...<branch>`) and checks each acceptance criterion through `verifying`, in the use the ticket describes: a criterion that holds there and fails only in a rarer case is verified, and the rarer case is a gap. Tell it to report every gap now, because a re-check covers only the fix. Its Return is `delegating`'s, with these lines added:
+   For every other completed ticket, start a **diff-check reviewer**. Its brief points at the spec, the ticket, and the ticket's worktree and branch. It carries the ticket's checks from step 4, each with the implementer's run record, and names the criteria that wait for step 7 or for a human, which the reviewer marks `unvalidated` with that reason. Tell it that a run record on the branch's head, with a clean tree, stands for its own run of that check: it reads the saved output itself, not the implementer's account of it, and reports a criterion that output backs as `verified`, naming the run as the implementer's. It runs a check in the ticket's worktree only when no such record covers it, or when the saved output cannot show what a criterion needs; step 8 runs the project's checks again on the merged tree. The reviewer reads the branch's diff from its merge base with the integration branch (`git diff <integration>...<branch>`) and checks each acceptance criterion through `verifying`, in the use the ticket describes: a criterion that holds there and fails only in a rarer case is verified, and the rarer case is a gap. Tell it to report every gap now, because a re-check covers only the fix. Its Return is `delegating`'s, with these lines added:
 
    ```md
    Verdict: merge | fix | needs decision

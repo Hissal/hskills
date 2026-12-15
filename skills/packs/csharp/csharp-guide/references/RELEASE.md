@@ -2,7 +2,7 @@
 
 What must hold before a .NET library or package is called ready to ship, and how to check it as a fresh consumer would meet it. The baseline and break rules are the [compatibility reference](COMPATIBILITY.md)'s; this file applies them to a release.
 
-**Versions.** Run on SDK 10.0.116 (Linux): `dotnet pack` with `-p:PackageVersion`, the nupkg and `.snupkg` layout, SourceLink and `Deterministic`/`ContinuousIntegrationBuild`, package validation with and without `EnableStrictModeForBaselineValidation`, a PublicApiAnalyzers 5.6.0 baseline, and a fresh consumer from a local feed. Read, not run: strong naming, `dotnet-validate`, NuGet Package Explorer, trusted publishing and a `net48` consumer.
+**Versions.** Run on SDK 10.0.116 (Linux): `dotnet pack` with `-p:PackageVersion`, the nupkg and `.snupkg` layout, SourceLink and `Deterministic`/`ContinuousIntegrationBuild`, package validation with and without `EnableStrictModeForBaselineValidation`, a PublicApiAnalyzers 5.6.0 baseline, a fresh consumer from a local feed, and on SDK 10.0.405 per-target public key tokens and a local `dotnet-validate` 0.0.1-preview.582. Read, not run: NuGet Package Explorer, trusted publishing and a `net48` consumer.
 
 - [Ship-readiness](#ship-readiness)
 - [Publishing](#publishing)

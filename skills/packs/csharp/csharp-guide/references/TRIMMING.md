@@ -2,7 +2,7 @@
 
 How to clear trimming (`IL2xxx`) and Native AOT (`IL3050` and up) warnings in SDK-style .NET so that a clean build still means a working trimmed app.
 
-**Versions.** Run on SDK 10.0.116 (Linux): the analyzer warnings, annotation flow, `#pragma` and `UnconditionalSuppressMessage` behaviour, and a trimmed `linux-x64` publish of a `TrimmerRootAssembly` app. Read, not run: `PublishAot` (no native toolchain here) and the `net6.0`/`net8.0` analysis floors.
+**Versions.** Run on SDK 10.0.116 and 10.0.405 (Linux): the analyzer warnings, annotation flow, `#pragma` and `UnconditionalSuppressMessage` behaviour, a trimmed `linux-x64` publish of a `TrimmerRootAssembly` app, the analysis floors on `net5.0` to `net8.0`, the attribute polyfills on `netstandard2.0` and `net6.0`, and a `PublishAot` publish of an app referencing an `IsAotCompatible` library (clang 23 from conda-forge), run as a native binary.
 
 ## The warnings tell the truth
 
@@ -26,6 +26,6 @@ Start at the reflection call itself, the deepest warning in the call chain, and 
 
 ## Validate every target
 
-- A library turns the analyzers on with `<IsTrimmable>true</IsTrimmable>` or `<IsAotCompatible>true</IsAotCompatible>`; an app with `PublishTrimmed` or `PublishAot`. Trim analysis needs a `net6.0` or later target, AOT analysis `net8.0` or later. In a multi-targeted library, condition the property on that floor, for example `Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))"` for `IsAotCompatible`, and older targets that lack the attributes need polyfills of them.
+- A library turns the analyzers on with `<IsTrimmable>true</IsTrimmable>` or `<IsAotCompatible>true</IsAotCompatible>`; an app with `PublishTrimmed` or `PublishAot`. Trim analysis needs a `net6.0` or later target, AOT analysis `net7.0` or later; below its floor a property warns `NETSDK1212` or `NETSDK1210` in a single-target project, is silent in a multi-targeted one, and `IsAotCompatible` on `net6.0` also turns trim analysis off. In a multi-targeted library, condition each property on its floor or later, for example `Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))"` for `IsAotCompatible`, and older targets that lack the attributes need polyfills of them.
 - Build every target framework (`dotnet build` with no `-f` builds all of them). The targets with analysis on must show zero IL warnings; every other target must still build clean.
 - A library's own build analyzes only the library. Its proof is a publish: a small app that references it and roots it with `<TrimmerRootAssembly Include="MyLibrary" />`, published for a runtime identifier with `PublishTrimmed` or `PublishAot` set in the app's project file (as `-p:` it also reaches a `netstandard2.0` library, which fails with `NETSDK1124`), with zero warnings. The app compiles against one of the library's targets, so when the library's code differs by target (`#if`), publish one such app per trim-capable target. An app's proof is its own trimmed or AOT publish. Run the published output, since an ordinary `dotnet test` run is on the JIT, untrimmed.

@@ -2,6 +2,8 @@
 
 Topic file of the [performance catalog](PERFORMANCE.md); its severity and hot-path rules apply. Each pattern is Moderate at most unless the catalog says otherwise.
 
+**Versions.** Run on BenchmarkDotNet 0.15.8 on .NET 10.0.16 and 8.0.34, SDK 10.0.405, one AMD Ryzen 5 1600 under Linux: every allocation and speed claim below, as a benchmark per pattern; the figures are that machine's.
+
 - **A constant `byte[]` (or other primitive array) built for reading**: a `ReadOnlySpan<byte>` property or local over the literal, `ReadOnlySpan<byte> data = [0x48, 0x65];`. .NET 5+ (collection expressions need C# 12). The data comes straight from the assembly: no allocation.
 - **A small fixed-size temporary array** (a 64-char formatting buffer): `Span<char> buffer = stackalloc char[64];`. .NET Core+. No heap allocation. Keep it small and out of loops (the catalog's Critical `stackalloc` pattern).
 - **Interpolating into a string only to copy it into a buffer**: `MemoryExtensions.TryWrite` into the `Span<char>` directly. .NET 6+. No string allocated.

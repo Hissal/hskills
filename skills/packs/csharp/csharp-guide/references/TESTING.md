@@ -2,7 +2,7 @@
 
 Writing, running and reviewing tests in SDK-style .NET, and finding their coverage.
 
-**Versions.** Run on .NET SDK 10.0.116, 10.0.405 and 11.0.101 (Linux, runtimes 8.0 and 10.0) with xUnit v3 4.0.4 and 3.2.2, xUnit v2 2.9.3, NUnit 4.3.2, MSTest 3.8.3, 3.9.0 and 4.0.1, coverlet 10.1.1 and Microsoft.Testing.Extensions.CodeCoverage 18.12.0: the commands, filters, a `net8.0;net10.0` run with per-target results and coverage, the table APIs, the SDK 11 `DOTNET_TEST_RUNNER` override and the MTP 1.7 floor. Run on Windows 11 with SDK 11.0.100, xUnit v2 2.9.3 and v3 3.2.1: a `net48;net11.0` run and `-f net48`. Not run: a `net48` target on Linux or macOS. A line that names a version holds from that version on.
+**Versions.** Run on .NET SDK 10.0.116, 10.0.405 and 11.0.101 (Linux, runtimes 8.0 and 10.0) with xUnit v3 4.0.4 and 3.2.2, xUnit v2 2.9.3, NUnit 4.3.2, MSTest 3.8.3, 3.9.0 and 4.0.1, coverlet 10.1.1 (`coverlet.MTP` included) and Microsoft.Testing.Extensions.CodeCoverage 18.12.0: the commands, filters, a `net8.0;net10.0` run with per-target results and coverage, the table APIs, the SDK 11 `DOTNET_TEST_RUNNER` override and the MTP 1.7 floor. Run on Windows 11 with SDK 11.0.100, xUnit v2 2.9.3 and v3 3.2.1: a `net48;net11.0` run and `-f net48`. Not run: a `net48` target on Linux or macOS. A line that names a version holds from that version on.
 
 - [Run every target](#run-every-target)
 - [Runner and filters](#runner-and-filters)
@@ -71,8 +71,8 @@ Each of these can turn a run green without fixing anything. Writing one to reach
 
 ## Coverage
 
-- Coverage comes from coverlet or from MTP coverage. Read which one the test project references before collecting or looking for a report:
-  - **coverlet**: `coverlet.collector` on VSTest, `dotnet test --collect "XPlat Code Coverage"`, which writes `TestResults/<guid>/coverage.cobertura.xml`; or `coverlet.msbuild`, also VSTest only since it collects nothing under MTP v2, `dotnet test -p:CollectCoverage=true`, which writes `coverage.json` (or the format `CoverletOutputFormat` names) beside the test project, with the target in the name (`coverage.net8.0.json`) when the project is multi-targeted.
-  - **MTP coverage**, for a project on MTP: `Microsoft.Testing.Extensions.CodeCoverage`, `--coverage --coverage-output-format cobertura` (after `--` in bridge mode).
+- Coverage comes from coverlet or from Microsoft's MTP extension. Read which package the test project references before collecting or looking for a report:
+  - **On VSTest**: `coverlet.collector`, `dotnet test --collect "XPlat Code Coverage"`, which writes `TestResults/<guid>/coverage.cobertura.xml`; or `coverlet.msbuild`, which collects nothing under MTP v2, `dotnet test -p:CollectCoverage=true`, which writes `coverage.json` (or the format `CoverletOutputFormat` names) beside the test project, with the target in the name (`coverage.net8.0.json`) when the project is multi-targeted.
+  - **On MTP** (options after `--` in bridge mode): `Microsoft.Testing.Extensions.CodeCoverage` takes `--coverage --coverage-output-format cobertura`; `coverlet.MTP` takes `--coverlet`.
 - To find a report the project already produced, look under `TestResults/`, for `coverage.*` or `*.cobertura.xml`, and in the CI configuration for an artifact path. A multi-targeted project writes one report per target.
 - Collect coverage once per target framework that matters: a branch only one target compiles shows as uncovered, or is absent, in the others.

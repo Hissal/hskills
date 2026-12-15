@@ -2,7 +2,7 @@
 
 The performance anti-patterns of SDK-style .NET, how severe each is, and what not to flag. This is knowledge for the caller's job: a reviewer stays a reviewer and keeps its own process and output format.
 
-**Versions.** Run on SDK 10.0.116 and 10.0.405: the named APIs here and in the topic files compiled against `netcoreapp3.1` to `net9.0` (each .NET floor from 5 up fails one version lower, except `ReadAsync(Memory<byte>)`, which compiles on 3.1) and the C# floors under each target's default language version; the comparer, `NonBacktracking` and `[GeneratedRegex]` behaviours on .NET 10; and every figure and speed or allocation claim here as a BenchmarkDotNet 0.15.8 benchmark on .NET 10.0.16 and 8.0.34 (`Sum` and `JsonSerializerOptions` also on 6.0.36 and 7.0.20), on one AMD Ryzen 5 1600 under Linux. Not run: floors below 3.1, read from the API documentation, since no older SDK or runtime was installed.
+**Versions.** Run on SDK 10.0.116 and 10.0.405: the named APIs here and in the topic files compiled against `netcoreapp3.1` to `net9.0` (each .NET floor from 5 up fails one version lower) and the C# floors under each target's default language version; the comparer, `NonBacktracking` and `[GeneratedRegex]` behaviours on .NET 10; and every figure and speed or allocation claim here as a BenchmarkDotNet 0.15.8 benchmark on .NET 10.0.16 and 8.0.34 (`Sum` and `JsonSerializerOptions` also on 6.0.36 and 7.0.20), on one AMD Ryzen 5 1600 under Linux. Not run: floors below 3.1, read from the API documentation, except `ReadAsync(Memory<byte>)`, compiled on `netcoreapp2.1`.
 
 - [Before flagging anything](#before-flagging-anything)
 - [Severity and the hot-path rule](#severity-and-the-hot-path-rule)

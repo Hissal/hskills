@@ -65,7 +65,7 @@ Which `#if` branches compile depends on who compiles the code:
 - **A prebuilt DLL:** the SDK fixed its branches when it built the DLL. The SDK defines target-framework symbols (`NETSTANDARD2_1`, `NETSTANDARD2_0_OR_GREATER`, `NET8_0_OR_GREATER` and the like) and no `UNITY_*` symbol, so a `#if UNITY_...` branch in a DLL built by `dotnet build` is compiled out unless the project defines that symbol itself.
 - **Source Unity compiles:** Unity defines its own set: `UNITY_EDITOR` (Editor only), `ENABLE_MONO` (or `ENABLE_IL2CPP`, read), version symbols such as `UNITY_6000_0_OR_NEWER`, and for the API level: at .NET Standard 2.1, `NETSTANDARD`, `NETSTANDARD2_1`, `NET_STANDARD`, `NET_STANDARD_2_0` and `NET_STANDARD_2_1`; at .NET Framework, `NET_4_6` and `NET_UNITY_4_8`. The predefined Editor assembly (`Assembly-CSharp-Editor`) gets the .NET Framework pair at either level. None of `NETSTANDARD2_0`, `NETFRAMEWORK`, `NET8_0_OR_GREATER` or any `_OR_GREATER` symbol was defined, so a branch guarded by one is dead and its negation (`#if !NETSTANDARD2_0_OR_GREATER`) is live unless the project defines the symbol itself (`csc.rsp`, Player Settings, a build profile): a polyfill guard can flip. Check the symbols of the build in question.
 
-For each `#if` in code that reaches Unity, work out the branch under Unity's symbols, not the SDK's. A green `dotnet test` covers only the branches the SDK targets compiled.
+For each `#if` in source Unity compiles, work out the branch under Unity's symbols, not the SDK's. A green `dotnet test` covers only the branches the SDK targets compiled.
 
 ## Proving it in Unity
 

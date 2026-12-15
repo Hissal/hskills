@@ -10,7 +10,7 @@ What must hold before a .NET library or package is called ready to ship, and how
 
 ## Ship-readiness
 
-A package is ready only when every check below has run on the release configuration. Report each one as passed, failed, or not run with its reason; a check that could not run here leaves the release **unvalidated** on that point, never passed.
+A package is ready only when every check below has run on the release configuration. Report each one as passed, failed, or not run with its reason; a check that could not run here leaves the release **unvalidated** on that point, never passed. On a first release, the comparisons with the last one (3 and 5) do not apply.
 
 1. **Build every target.** Build the solution in `Release` and confirm the output names each framework in `TargetFramework`/`TargetFrameworks`. A target this machine cannot build (a missing SDK or workload) is reported as an environment gap and the release as unvalidated for it.
 2. **Pack and inspect the nupkg.** `dotnet pack -c Release -o <dir>`, then list the package (it is a zip archive) and read its `.nuspec`:

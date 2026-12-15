@@ -66,7 +66,7 @@ Apply this, and core's adding-a-dependency rule when `dependency-audit` is insta
 
 1. **Identity and source.** Name the package ID, the exact version, and the source it resolves from, with the source mapping that sends a fresh download there. A package already in the global packages folder is not fetched again and mapping does not apply to it: its `.nupkg.metadata` names the source it came from when NuGet 5.9 or later installed it, and otherwise the source is unknown.
 2. **Executable assets.** Open the `.nupkg` outside the project and read its `build/`, `buildTransitive/`, `buildMultiTargeting/` and `tools/` files, its `analyzers/` and its native `runtimes/` payloads. Flag every target or task that runs a process, downloads, or writes outside `obj/`. A compiled task, analyzer or native binary cannot be read as text: report it as not read, or decompile it with the owner's agreement.
-3. **Private or packed.** Decide whether consumers need any of its compile, runtime or build assets. A dependency they need none of takes `PrivateAssets="all"`; the rest must flow to consumers: confirm them in the packed `.nuspec`.
+3. **Private or packed.** Decide whether consumers need any of its compile, runtime or build assets. A dependency they need none of takes `PrivateAssets="all"`; the rest must flow to consumers.
 
 **Adding:** through the existing version authority: a `<PackageVersion>` under central package management (or the reference's own `VersionOverride` where it carries one), else the place the project already keeps versions. The project keeps its current scheme: adding a package is never the moment to introduce a lockfile or central package management.
 

@@ -2,7 +2,9 @@
 
 How to measure a change to SDK-style .NET code with BenchmarkDotNet (BDN). The calling skill owns the verdict, run counts and report; this file supplies the tool, the shape of a benchmark and the traps that make its numbers lie.
 
-BDN behaviour below was run on BDN 0.15.8, SDK 10.0.116 (Linux), with Dry and Short jobs: the switcher, `--filter`, `--list`, `--memory` columns, `Ratio`, validators, exit codes, declared plus command-line jobs and `--apples`. On SDK 10.0.405 with runtimes 8.0 and 10.0: `--runtimes`, package-version and before-and-after jobs, `[IterationSetup]` and `OperationsPerInvoke`, and the default, Medium and Long timings for one nanosecond-scale case. BDN changes between versions. When the installed BDN disagrees (a flag missing from `--help`, a column renamed), the installed version wins: say which claim it contradicted.
+**Versions.** Run on BDN 0.15.8 with SDK 10.0.116 and 10.0.405 (Linux, runtimes 8.0 and 10.0): the switcher, `--filter`, `--list`, `--memory` columns, `Ratio`, validators, exit codes, declared plus command-line jobs, `--apples`, `--runtimes`, package-version and before-and-after jobs, `[IterationSetup]`, `OperationsPerInvoke`, and the Dry, Short, default, Medium and Long timings for one case under a microsecond.
+
+BDN changes between versions. When the installed BDN disagrees (a flag missing from `--help`, a column renamed), the installed version wins: say which claim it contradicted.
 
 - [When BDN is the tool](#when-bdn-is-the-tool)
 - [Choose the comparison axis first](#choose-the-comparison-axis-first)

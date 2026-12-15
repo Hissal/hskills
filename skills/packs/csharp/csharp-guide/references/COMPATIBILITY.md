@@ -40,7 +40,7 @@ Never skip a step to tidy up, and never remove a shipped member because every in
 
 ## Strong names
 
-When an assembly is strong-named, its public key is part of its identity. Keep the key (`.snk`) stable. On .NET Framework, which binds by full strong name, a new key, or adding or removing strong naming, breaks every compiled consumer. On every runtime, a new key breaks each `InternalsVisibleTo` that names the old public key.
+When an assembly is strong-named, its public key is part of its identity. Keep the key (`.snk`) stable. On .NET Framework, which binds by full strong name, a new key, or adding or removing strong naming, breaks every compiled consumer (`FileLoadException`, 0x80131040); .NET loads the changed assembly. On every runtime, a new key breaks each `InternalsVisibleTo` that names the old public key.
 
 ## netstandard consumers
 

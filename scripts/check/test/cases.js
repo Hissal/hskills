@@ -535,3 +535,17 @@ module.exports.push(
 module.exports.push(...require('./release-steering-cases')({ skill }));
 // ---- schema examples (#246) ---------------------------------------------------
 module.exports.push(...require('./schema-examples-cases')({ skill }));
+// A new pack reference opens with a Versions line.
+const packRef = (ref) => skill('skills/packs/web/gamma', { body: 'Read [ref](REF.md).\n', files: { 'REF.md': ref } });
+const noted = '# Ref\n\n**Versions.** Run on widget 2.1: every command below.\n\n## One\n';
+const bare = '# Ref\n\n## One\n';
+module.exports.push(
+  { name: 'a new pack reference with no Versions line fails', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(released, packRef(bare)), expect: ['fail versions-note skills/packs/web/gamma/REF.md'] },
+  { name: 'an uncommitted new pack reference with no Versions line fails', history: [{ files: released, tag: 'v1.0.0' }], committed: released, files: packRef(bare), expect: ['fail versions-note skills/packs/web/gamma/REF.md'] },
+  { name: 'a new pack reference opening with a Versions line passes', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(released, packRef(noted)), expect: [] },
+  { name: 'a Versions line after the first section fails', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(released, packRef('# Ref\n\n## One\n\n**Versions.** Run on widget 2.1.\n')), expect: ['fail versions-note skills/packs/web/gamma/REF.md'] },
+  { name: 'a Versions line that says nothing fails', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(released, packRef('# Ref\n\n**Versions.**\n\n## One\n')), expect: ['fail versions-note skills/packs/web/gamma/REF.md'] },
+  { name: 'a pack reference the last release carried needs no Versions line', history: [{ files: tree(released, packRef(bare)), tag: 'v1.0.0' }], committed: tree(released, packRef(bare + 'More.\n')), expect: [] },
+  { name: 'a new core reference needs no Versions line', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(released, skill('skills/core/delta', { body: 'Read [ref](REF.md).\n', files: { 'REF.md': bare } })), expect: [] },
+  { name: 'with no release tag a pack reference needs no Versions line', committed: packRef(bare), expect: [] }
+);

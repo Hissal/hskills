@@ -233,6 +233,7 @@ It exits 1 on any `FAIL`; warnings never fail the run. Rules:
 | `skill-body-length` | warn | a `SKILL.md` body over 500 lines |
 | `reference-contents` | warn | a reference over 100 lines with no contents list |
 | `reference-unlinked` | warn | a reference not linked straight from `SKILL.md` (`NOTICE.md` excepted) |
+| `versions-note` | fail | a pack skill's reference that the last release tag did not carry has no line starting `**Versions.**` before its first section heading (the form is in `writing-for-agents`' `SKILL-MECHANICS.md`, "Versioned claims"); silent until the first release tag |
 | `schema-examples` | fail | a skill's `<stem>.schema.json` is not JSON or uses a keyword outside the subset [`json-schema.js`](../scripts/check/json-schema.js) implements, or a JSON file in a `<stem>-examples/` folder beside it is not JSON or breaks the schema; an examples folder with no schema beside it fails too |
 | `skill-metadata` | fail | missing or invalid schema/ID, malformed requirements or duplicate ID |
 | `skill-requirements` | fail | a requirement outside the resolved set or a requirement cycle |

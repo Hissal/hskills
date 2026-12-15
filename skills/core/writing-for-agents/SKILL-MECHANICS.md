@@ -29,7 +29,11 @@ A model-invoked description is a **trigger**: it says when to reach for the skil
 - **Freedom matches fragility.** Where a wrong move breaks something, give exact steps. Where many paths work, state the goal and leave the path to judgement. State the skill's autonomy once, as one policy (what it may do without asking and when it stops), rather than as permissions scattered through the steps.
 - **Scripts are black boxes.** Tell the agent to run a bundled script with `--help` first, never to read it. Put detection in a script that prints `KEY: value` lines, and branch the prose on those keys. Name every dependency the script needs installed.
 - **Discover before asking.** Mark no input required when the agent can find it in the repository, its configuration or the environment; ask only for what it cannot find.
-- **Versioned claims.** A skill about a versioned library states the version its claims were checked against, and whether each was run or only read. Compile or probe every API claim the skill leans on.
+- **Versioned claims.** Run every command, flag and API name the skill states about a versioned library or tool, on a named version, before you write it down. One you are sure of is still a claim: written from memory, it reads well and fails on the current version. Each file holding such claims opens, before its first section, with one line in this form:
+
+  `**Versions.** Run on <library or tool, and version>: <what was run>. Not run: <which claims, where each was read instead, and what stopped the run>.`
+
+  Leave out `Not run` when everything ran. A reference file with no such claims opens with `**Versions.** No versioned claims.`
 
 ## Splitting by invocation
 

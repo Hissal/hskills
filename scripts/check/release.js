@@ -18,8 +18,9 @@ function git(root, args, input) {
   return spawnSync('git', args, { cwd: root, input, maxBuffer: 1 << 30 });
 }
 
-// Returns null, or { tag, skills: [{ dir, skillMd, id }] } for every skill at
-// the tag carrying a valid ID.
+// Returns null, or { tag, skills: [{ dir, skillMd, id }], paths } for every
+// skill at the tag carrying a valid ID; `paths` is the set of every file under
+// skills/ at the tag.
 function lastRelease(root) {
   const describe = git(root, ['describe', '--tags', '--abbrev=0', '--match', RELEASE_TAG, 'HEAD']);
   if (describe.status !== 0) return null;
@@ -27,8 +28,9 @@ function lastRelease(root) {
 
   const ls = git(root, ['ls-tree', '-r', '-z', '--name-only', tag + '^{commit}', '--', 'skills']);
   if (ls.status !== 0) throw new Error('git ls-tree failed at ' + tag + ': ' + ls.stderr.toString('utf8').trim());
-  const paths = ls.stdout.toString('utf8').split('\0').filter((f) => /^skills\/(.+\/)?SKILL\.md$/.test(f));
-  if (!paths.length) return { tag, skills: [] };
+  const all = new Set(ls.stdout.toString('utf8').split('\0').filter(Boolean));
+  const paths = [...all].filter((f) => /^skills\/(.+\/)?SKILL\.md$/.test(f));
+  if (!paths.length) return { tag, skills: [], paths: all };
 
   // one cat-file process for every SKILL.md: "<oid> <type> <size>\n<content>\n"
   const cat = git(root, ['cat-file', '--batch'], paths.map((p) => tag + ':' + p).join('\n') + '\n');
@@ -46,7 +48,7 @@ function lastRelease(root) {
     const { id, errors } = parseMetadata(splitFrontmatter(text).frontmatter);
     if (id && !errors.length) skills.push({ dir: path.posix.dirname(skillMd), skillMd, id });
   }
-  return { tag, skills };
+  return { tag, skills, paths: all };
 }
 
 // Map of skill folder name to the latest release tag carrying it, over every

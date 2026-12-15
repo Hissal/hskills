@@ -11,7 +11,11 @@ Checks for an SDK-style library that Unity projects consume. Use this file only 
 
 ## How Unity takes the library
 
-Unity either loads a prebuilt DLL (a managed plug-in) or compiles the library's source itself (a package with assembly definitions). Find out which the library ships, or both: the C# limits and the conditional-compilation rules below differ between the two.
+Find out which of these routes the library ships through: the C# limits and the conditional-compilation rules below differ between a DLL the SDK compiled and source Unity compiles.
+
+- **NuGet package, installed with NuGetForUnity.** The Unity project lists it in `packages.config`, and NuGetForUnity copies the package's `lib/netstandard2.1` DLL under `Assets/Packages` at the .NET Standard 2.1 level. Installed from the Editor, it brings the package's dependencies; its command-line restore (`dotnet nugetforunity restore`) installs only what `packages.config` lists.
+- **UPM package from a git URL**, carrying a DLL or source with assembly definitions.
+- **Both, split:** a pure C# core on NuGet targeting `netstandard2.0` and `netstandard2.1`, and the Unity-specific code in a separate add-on installed as a UPM git package, as Cysharp's R3 and ZLinq ship. Check the core as a prebuilt DLL and the add-on as source Unity compiles.
 
 ## Target framework
 
@@ -31,7 +35,8 @@ Unity's API compatibility levels are **.NET Standard 2.1** (the default) and **.
 Unity compiles C# with Roslyn at **C# 9.0**, with these features unsupported (using one is a compile error): suppressing the `localsinit` flag, covariant return types, module initializers, extensible calling conventions for unmanaged function pointers, and init-only setters. Records need `System.Runtime.CompilerServices.IsExternalInit`, which Unity's class libraries lack; the manual's workaround is to declare that type in the project. Unity's serialization does not support records, so a serialized type is never a record.
 
 - These limits bind every piece of source Unity compiles: a source package, and the code a source generator emits into the consumer's project. Check that code's `LangVersion`-dependent features against the list above, not against the SDK project's `LangVersion`.
-- A prebuilt DLL is compiled by the SDK, not by Unity. Prove it in Unity (below) rather than assume a feature the SDK accepted also runs there.
+- A DLL the SDK compiled is bound by the SDK's C# for its `netstandard` target, not by Unity's: with `LangVersion` latest and PolySharp's polyfill attributes, records, `readonly record struct`, `required` and `init` members, primary constructors, file-scoped namespaces, raw string literals, collection expressions, list patterns and (on `netstandard2.1` only; `netstandard2.0` fails with CS8701) default interface methods all ran when called from Unity scripts, in the Editor and in a Mono Player. Static abstract interface members fail in the SDK on both targets (CS8919).
+- A Unity script can use such a DLL's types: `with` on its records, setting its `init` members, and constructing a type with `required` members; Unity's compiler enforces those (CS9035 when one is left unset).
 - The Roslyn version a generator must be built against: [Unity's Roslyn version](SOURCE-GENERATORS.md#unitys-roslyn-version).
 
 ## IL2CPP and code stripping

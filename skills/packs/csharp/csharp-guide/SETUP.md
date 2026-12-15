@@ -2,6 +2,8 @@
 
 `setup-project` follows this file as the C# pack's section, and reads it to recommend the pack before anything is installed. It writes `docs/agents/csharp.md` and the pack line through `setup-project`'s draft. The pack installs no language server: the guide works with the tools the session already has.
 
+**Versions.** No versioned claims.
+
 ## Detection signals
 
 - A `.csproj` that references a project SDK (an `Sdk` attribute on `<Project>`, an `<Sdk>` element, or an `<Import>` with an `Sdk` attribute), or a solution (`.sln`, `.slnx`) holding one.
@@ -15,7 +17,7 @@ A Unity project (one with `ProjectSettings/ProjectVersion.txt`) is no match: its
 
 `setup-project`'s Style guide section offers one guide per project. This pack's offers:
 
-- **Light default:** [style-guide.md](style-guide.md), copied word for word to `docs/agents/style-guide.md`.
+- **Light default:** [style-guide.md](style-guide.md), copied word for word, minus its **Versions** line, to `docs/agents/style-guide.md`.
 - **Owner's kit:** not written yet. Show it as unavailable in one line.
 
 **Tooling configuration**, for the pointer and the conflict check: `.editorconfig` and any `.globalconfig`, and the `Nullable`, `LangVersion`, `AnalysisLevel` and `TreatWarningsAsErrors` properties in project files or `Directory.Build.props`. `.editorconfig` wins over the written guide, and each disagreement is flagged as that section says.

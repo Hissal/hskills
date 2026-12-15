@@ -2,6 +2,8 @@
 
 The coding guidance for this project's C#. Where `.editorconfig` and this guide disagree, `.editorconfig` wins.
 
+**Versions.** No versioned claims.
+
 - **Match what is here.** Follow the existing code and `.editorconfig`.
 - **The language version is the limit.** Use language features up to the project's language version, counting the polyfills the project ships. A `netstandard2.0` target alone does not rule out records or `init` when the project ships their polyfills.
 - **Microsoft's guidelines** set names and API shape: the .NET naming guidelines and the Framework Design Guidelines.

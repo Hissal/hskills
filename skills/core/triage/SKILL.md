@@ -113,9 +113,18 @@ Ask the project's listed pack guides for classifying stack involvement, reproduc
      - **Rejected (enhancement)**: write to `.out-of-scope/`, link to it from a comment, then close ([OUT-OF-SCOPE.md](OUT-OF-SCOPE.md)).
    - `needs-triage`: apply the role. Optional comment if there's partial progress.
 
+   An agent that picks up the issue may read only its body, so when you post a brief, link it from the top of the body. Once any `agent-autofiled` note is gone, prepend this note and a blank line, leaving the rest of the body as written:
+
+   ```md
+   > [!NOTE]
+   > Triaged: the [agent brief](<brief comment URL>) is the contract for this work. The text below is the original request, kept as context.
+   ```
+
+   When the body already opens with a `Triaged:` note, point its link at the new brief instead of adding a second note. When an outcome moves the issue to a state with no brief, delete that note and the blank line after it.
+
 ## Quick state override
 
-If the maintainer says "move #42 to ready-for-agent", trust them and apply the role directly, clearing the [`agent-autofiled` mark](#roles) when the issue carries its label. Confirm what you're about to do (role changes, comment, close), then act. Skip grilling. If moving to `ready-for-agent` without a grilling session, ask whether they want to write an agent brief.
+If the maintainer says "move #42 to ready-for-agent", trust them and apply the role directly, clearing the [`agent-autofiled` mark](#roles) when the issue carries its label. Confirm what you're about to do (role changes, comment, close), then act. Skip grilling. If moving to `ready-for-agent` without a grilling session, ask whether they want to write an agent brief; post one and link it from the body as step 5 does.
 
 ## Needs-info template
 

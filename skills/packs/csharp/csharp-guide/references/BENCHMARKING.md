@@ -2,7 +2,7 @@
 
 How to measure a change to SDK-style .NET code with BenchmarkDotNet (BDN). The calling skill owns the verdict, run counts and report; this file supplies the tool, the shape of a benchmark and the traps that make its numbers lie.
 
-BDN behaviour below was run on BDN 0.15.8, SDK 10.0.116 (Linux), with Dry and Short jobs: the switcher, `--filter`, `--list`, `--memory` columns, `Ratio`, validators, exit codes, declared plus command-line jobs and `--apples`. Read, not run: `--runtimes`, package-version and before-and-after jobs, the default, Medium and Long timings. BDN changes between versions. When the installed BDN disagrees (a flag missing from `--help`, a column renamed), the installed version wins: say which claim it contradicted.
+BDN behaviour below was run on BDN 0.15.8, SDK 10.0.116 (Linux), with Dry and Short jobs: the switcher, `--filter`, `--list`, `--memory` columns, `Ratio`, validators, exit codes, declared plus command-line jobs and `--apples`. On SDK 10.0.405 with runtimes 8.0 and 10.0: `--runtimes`, package-version and before-and-after jobs, `[IterationSetup]` and `OperationsPerInvoke`, and the default, Medium and Long timings for one nanosecond-scale case. BDN changes between versions. When the installed BDN disagrees (a flag missing from `--help`, a column renamed), the installed version wins: say which claim it contradicted.
 
 - [When BDN is the tool](#when-bdn-is-the-tool)
 - [Choose the comparison axis first](#choose-the-comparison-axis-first)
@@ -22,7 +22,7 @@ A lone BDN number says little beyond its order of magnitude: it moves with the m
 | Axis | Setup |
 |---|---|
 | Two approaches | Two `[Benchmark]` methods in one class, one marked `[Benchmark(Baseline = true)]`. Prefer this whenever both versions compile side by side. |
-| Runtimes | `<TargetFrameworks>` (plural) listing every runtime, each runtime's SDK installed, then `dotnet run -c Release --framework <newest> -- --runtimes net8.0 net9.0`. The first runtime listed is the baseline. |
+| Runtimes | `<TargetFrameworks>` (plural) listing every runtime, each runtime installed (the newest SDK builds the older targets), then `dotnet run -c Release --framework <newest> -- --runtimes net8.0 net9.0`. The first runtime listed is the baseline. |
 | Package versions | The `PackageReference` version comes from an MSBuild property; one job per version with `.WithMsBuildArguments("/p:<Prop>=<version>")`, one job `.AsBaseline()`. The API used must exist in every version. |
 | Before and after a change | Build the old code to a folder first (`dotnet build -c Release -o <dir>`); the benchmark project references that DLL under one MSBuild property and the project under another; one job per side, the old one `.AsBaseline()`. |
 | Runtime settings (GC mode, tiered compilation, PGO) | One job per setting (`.WithGcServer(true)`, `.WithEnvironmentVariable(...)`), one `.AsBaseline()`. |
@@ -64,7 +64,7 @@ A wrong benchmark still prints a confident table. Check every benchmark against 
 - **Return the result.** A `void` method whose result goes unused can be removed by the JIT. Return the value; a method with an observable side effect (an in-place sort) may stay `void`.
 - **Materialize deferred work.** Returning `IEnumerable<T>`, `IQueryable<T>` or `Lazy<T>` measures building the query, not running it. Return `.ToList()`/`.ToArray()`, or consume it with `.Consume(consumer)`.
 - **Inputs in fields, `[Params]` or `[Arguments]`.** A literal or `const` input lets the JIT fold the computation away.
-- **Setup in `[GlobalSetup]`.** Anything inside the benchmark method is measured. Use `[IterationSetup]` only when the method mutates state that must be reset (an in-place sort); it forces one invocation per iteration, so the operation must then run for hundreds of milliseconds to measure reliably.
+- **Setup in `[GlobalSetup]`.** Anything inside the benchmark method is measured. Use `[IterationSetup]` only when the method mutates state that must be reset (an in-place sort); it forces one invocation per iteration, so the operation must then run for at least 100 ms to measure reliably (BDN warns `MinIterationTime` below that).
 - **No loops inside the method.** BDN chooses the invocation count. When setup cannot leave the method (a `Span<T>` is stack-only), repeat the operation unrolled and declare the count with `[Benchmark(OperationsPerInvoke = N)]`.
 - **Same cost every call.** A method that grows a collection or cache on each call gets slower as it runs. Reset state with `[IterationSetup]` or restructure it.
 - **Async only when the code is async.** BDN awaits `Task` and `ValueTask` results itself. Wrapping synchronous code in `async` measures the state machine. `[IterationSetup]` and `[IterationCleanup]` cannot be async.

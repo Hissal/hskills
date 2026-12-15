@@ -2,7 +2,7 @@
 
 The checks SDK-style .NET has for a quality bar, where each typically runs, and the edits that quietly lower one. The project's check-commands file holds the actual commands and their cost tiers; this file names the tools.
 
-**Versions.** Run on SDK 10.0.116 (Linux): `TreatWarningsAsErrors` against `-warnaserror` and `WarningsAsErrors`, `EnforceCodeStyleInBuild`, `AnalysisLevel`, both coverlet 10.1.1 forms with `Threshold`, and NuGet Audit's `NU1902` and `NU1903`. Read, not run: `NU1901` and `NU1904`.
+**Versions.** Run on SDK 10.0.116 and 10.0.405 (Linux): `TreatWarningsAsErrors` against `-warnaserror` and `WarningsAsErrors`, `EnforceCodeStyleInBuild`, `AnalysisLevel`, both coverlet 10.1.1 forms with `Threshold`, and NuGet Audit's `NU1901` to `NU1904`.
 
 - [Tools](#tools)
 - [Typical placement](#typical-placement)

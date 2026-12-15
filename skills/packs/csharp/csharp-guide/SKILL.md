@@ -21,9 +21,13 @@ Otherwise, read the `### Packs` section of the `## Agent skills` block in the pr
 
 Write the invocation as installed in this harness: `/setup-project` on Claude Code (`/plugin:setup-project` from a plugin), `$setup-project` on Codex.
 
+**Fact file.** `docs/agents/csharp.md`, which `setup-project` writes through [SETUP.md](SETUP.md). Its **Targets Unity** field says whether the library is built for Unity to consume; anything but yes, a missing file or field included, means no. Read it when a row below names the field.
+
+**Style.** Code style comes from the guide the project's `### Style guide` pointer names, not from this guide; [style-guide.md](style-guide.md) is setup's template for it.
+
 ## Answer a need
 
-- **A caller asks.** Another skill names its need. Find the row with that need below, load only that row's reference, and answer from it inside the caller's job: a reviewer stays a reviewer, a refactor stays a refactor. Never start or invoke another workflow, and never load a reference for a need nobody asked about.
+- **A caller asks.** Another skill names its need. Find the rows with that need below, load only their references (a review's need takes only the rows its change touches), and answer from them inside the caller's job: a reviewer stays a reviewer, a refactor stays a refactor. Never start or invoke another workflow, and never load a reference for a need nobody asked about.
 - **No caller.** The work itself is SDK-style .NET (a public API change, a rename). Take the rows whose need matches the work and load those references.
 - **No row fits.** Return nothing from this pack: no announcement and no general advice. The caller carries on with its own process.
 - **Choosing a workflow.** This pack has no workflows of its own. Say so; the core workflows apply unchanged, with this guide answering their needs.
@@ -40,3 +44,22 @@ Write the invocation as installed in this harness: `/setup-project` on Claude Co
 | This stack's sources of friction (`architecture-review`) | [Compatibility](references/COMPATIBILITY.md) |
 | What a change can break outside the diff for this stack (`blast-radius`) | [Compatibility](references/COMPATIBILITY.md) |
 | This stack's rename and move hazards and how to validate a refactor (`refactoring`) | [Renames](references/RENAMES.md) |
+| Writing, setting up and running tests for this stack (`tdd`) | [Testing](references/TESTING.md) |
+| This stack's test idioms; collecting test coverage for this stack (`test-review`) | [Testing](references/TESTING.md) |
+| `code-review` Standards, Failure and Spec, `architecture-review` and `blast-radius` lookups where the change touches tests, or code that differs by target framework (`#if`, a per-target file) | [Testing](references/TESTING.md) |
+| Checking a change compiles or works for this stack (`verifying`) | [Testing](references/TESTING.md) |
+| Trimming or Native AOT warnings (`IL2xxx`, or `IL3050` and up), or a change to a project that sets `IsTrimmable`, `IsAotCompatible`, `PublishTrimmed` or `PublishAot`, in any lookup this table names | [Trimming and AOT](references/TRIMMING.md) |
+| Building a feedback loop, instrumenting or profiling for this stack (`diagnosing-bugs`) | [Build and debugging](references/DEBUGGING.md) |
+| A `verifying` lookup, or a `code-review`, `architecture-review` or `blast-radius` lookup where the change touches a `.csproj`, `.props`, `.targets`, `.sln` or `.slnx` file: building from a shell | [Build and debugging](references/DEBUGGING.md) |
+| Measuring performance for this stack (`verifying`, `hillclimb`) | [Benchmarking](references/BENCHMARKING.md) |
+| This stack's performance anti-patterns and what not to flag (`performance-review`) | [Performance catalog](references/PERFORMANCE.md) |
+| Ship-readiness for this kind of project (`verifying`) | [Release readiness](references/RELEASE.md) |
+| Packing, installing and running a library as a fresh consumer on this stack (`consumer-review`) | [Release readiness](references/RELEASE.md#fresh-consumer) |
+| The stack's check tools and their cost tiers (`constraints`) | [Check tools](references/CHECK-TOOLS.md) |
+| A `codebase-design`, `code-review`, `blast-radius`, `tdd` or `test-review` lookup where the work touches a source generator (an `IIncrementalGenerator` or `ISourceGenerator`, its project or its tests) | [Source generators](references/SOURCE-GENERATORS.md) |
+| A `codebase-design`, `code-review`, `blast-radius`, `verifying`, `diagnosing-bugs` or `consumer-review` lookup, or a source-generator lookup, when the fact file's **Targets Unity** is yes. With it no or missing, this row never loads | [Unity consumer](references/UNITY-CONSUMER.md) |
+| This stack's dependency ecosystem: version authority, resolved graph, NuGet Audit coverage and the adding rule (`dependency-audit`) | [Dependencies](references/DEPENDENCIES.md) |
+
+The catalog's topic files load from its signal table, each only when its signal is in the code: [async](references/PERFORMANCE-ASYNC.md), [memory and strings](references/PERFORMANCE-MEMORY.md), [regex](references/PERFORMANCE-REGEX.md), [collections and LINQ](references/PERFORMANCE-COLLECTIONS.md), [I/O and serialization](references/PERFORMANCE-IO.md).
+
+Before adding a NuGet package or moving one to another version, apply [the adding rule](references/DEPENDENCIES.md#adding-a-dependency): a package's build and analyzer assets can run inside the builds that restore it.

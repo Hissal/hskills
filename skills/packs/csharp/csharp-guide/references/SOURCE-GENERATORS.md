@@ -1,0 +1,60 @@
+# C# source generators
+
+Rules for writing, reviewing and testing a Roslyn source generator so that it stays incremental and loads in every compiler that runs it. API versions below are the first Microsoft.CodeAnalysis version with the member, compiled on SDK 10.0.116 against it and the version before (the 4.13 obsolete marking read from the decompiled assembly); the RS rules, CS9057, the pack layout and the caching test were run there. The Unity section stays read, not run.
+
+- [Project](#project)
+- [Pipeline models](#pipeline-models)
+- [Emitting source](#emitting-source)
+- [Tests](#tests)
+- [Unity's Roslyn version](#unitys-roslyn-version)
+
+## Project
+
+- **Target `netstandard2.0` only.** The compiler runs on .NET Framework or on .NET depending on how it is invoked, and a generator built for `netstandard2.0` loads in both; Roslyn's rule RS1041 warns on any other target. Keep the generator in its own project, even when the library it ships with is multi-targeted.
+- **Reference the oldest `Microsoft.CodeAnalysis` you support.** A compiler older than the version the generator references refuses to load it (CS9057), whatever the target framework. That version, not the newest, bounds which APIs below you can use.
+- **Set `<EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>`** in the generator project (RS1036 asks for it). It turns on RS1035, which fails on APIs banned in compiler extensions. These rules and RS1041 come from `Microsoft.CodeAnalysis.Analyzers` (3.3.4 and later; RS1041 from 3.11), which `Microsoft.CodeAnalysis.CSharp` 4.3.1 alone brings only at 3.3.3: reference it directly.
+- **Implement `IIncrementalGenerator`** (4.0 and later). `ISourceGenerator`'s `Initialize` and `Execute` are marked obsolete from 4.13.
+- **Pack the generator as an analyzer:** its DLL goes in the package's `analyzers/dotnet/cs` folder, never in `lib`. A library the generator itself calls while generating ships beside it in that folder; the compiler's own `Microsoft.CodeAnalysis` assemblies never ship. A library the generated code calls is a normal package dependency, which the consumer then references. A generator-only package sets `IncludeBuildOutput` to false.
+
+## Pipeline models
+
+The driver compares each step's output with the previous run's; an equal value stops the pipeline there and reuses the cached output. Every value that flows between steps must therefore be value-equatable.
+
+- **Models are `record`s or `record struct`s** of strings, primitives and other equatable models. On `netstandard2.0` a record needs an `IsExternalInit` polyfill (otherwise `CS0518`).
+- **No symbols in the pipeline.** An `ISymbol` belongs to one compilation: it never compares equal to the next compilation's symbol for the same declaration, and it keeps its compilation in memory. In the first transform, extract the names and facts the generator needs into strings.
+- **No `SyntaxNode` or `Location` past the first steps.** Any edit to their file breaks their equality; drop them from the model as early as possible.
+- **Collections compare by reference.** Arrays, `List<T>` and `ImmutableArray<T>` (by its backing array) are equal only to the same instance, so a collection rebuilt each run with equal contents compares unequal. Wrap it in a type with value equality, or give the step a comparer with `WithComparer`.
+- **Find targets with `ForAttributeWithMetadataName`** (4.3 and later), with a predicate that checks syntax shape only; semantic work goes in the transform.
+- **Select before you combine.** Take only what you need from `CompilationProvider` (`.Select(static (c, _) => c.AssemblyName)`) and combine that. The compilation changes on nearly every keystroke, so combining all of it reruns everything downstream.
+- **No state on the generator.** The compiler may use a new instance each pass: no instance fields or mutable statics.
+
+## Emitting source
+
+- Output is deterministic: sort with ordinal comparers, never emit in dictionary or hash-set order, and keep hint names stable.
+- Write type names in generated code fully qualified with `global::`. Generated code compiles inside the consumer's namespaces, where a consumer type with the same name as one of your namespaces hides it.
+- Pass the `CancellationToken` through parsing and emitting.
+
+## Tests
+
+- **Output.** Run the generator through a `CSharpGeneratorDriver` (or the `Microsoft.CodeAnalysis.CSharp.SourceGenerators.Testing` package, which the Roslyn cookbook recommends) on a small source, compare the generated files with approved expected text, and assert that the compilation with the generated code has no errors.
+- **Caching.** Two runs that give the same output do not prove the cache was used; a step with a non-equatable model reruns and still emits the same text. Instead:
+  1. Name each step with `WithTrackingName`.
+  2. Create the driver with `GeneratorDriverOptions` and `trackIncrementalGeneratorSteps: true` (4.1 and later).
+  3. Run the generator, keep the driver `RunGenerators` returns, make an edit that makes the model-producing step run again but yield an equal model (for example, a change inside a method body of a target type), and run that driver again.
+  4. From the second run's `GetRunResult().Results[0].TrackedSteps`, assert that each named step is present with outputs, that the model-producing step's outputs have reason `Unchanged`, and that the next step's have `Cached`. `Modified` means the new value differed from the old: find out why before blaming the comparer.
+  5. Walk each tracked output model's fields and assert none holds an `ISymbol`, a `SyntaxNode` or a `Compilation`.
+- **Review cheat.** A caching test that compares only generated text, or tracks no named step, proves nothing about incrementality: report it as missing coverage.
+
+## Unity's Roslyn version
+
+Only when the fact file's **Targets Unity** is yes. Unity's manual says a generator must use the Microsoft.CodeAnalysis version it names to work with Unity, so that version, not the newest, bounds which APIs above you can use. From the manual's source-generator page, read 2026-12-14, not run:
+
+| Unity | Required version |
+|---|---|
+| 2022.3 | Microsoft.CodeAnalysis 3.8 |
+| 6000.3 | Microsoft.CodeAnalysis.CSharp 4.3 |
+
+- 3.8 predates `IIncrementalGenerator` and `ForAttributeWithMetadataName`. To support 2022.3, either write an `ISourceGenerator` against 3.8 or prove the incremental generator loads in the oldest Unity version you support before relying on it.
+- For any other Unity version, read that version's manual page "Create and use a source generator"; do not extrapolate from this table.
+- In the Unity project, the generator DLL is an asset labelled exactly `RoslynAnalyzer` (case-sensitive), with every platform unchecked in its import settings. In the `Assets` root it applies to every assembly without an assembly definition; inside an assembly definition's folder it applies to that assembly and to the assemblies that reference it.
+- Unity compiles the generated code with its own compiler, so the emitted code uses only the C# Unity supports: see [the Unity-consumer reference](UNITY-CONSUMER.md#c-and-roslyn-versions).

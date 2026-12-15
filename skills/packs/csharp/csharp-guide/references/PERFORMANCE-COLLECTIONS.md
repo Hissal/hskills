@@ -1,0 +1,13 @@
+# Collections and LINQ patterns
+
+Topic file of the [performance catalog](PERFORMANCE.md); its severity and hot-path rules apply. Each pattern is Moderate at most unless the catalog says otherwise.
+
+- **A lookup table built once and only read afterwards** (`static readonly Dictionary<,>` or `HashSet<>` never mutated): `FrozenDictionary`/`FrozenSet` via `.ToFrozenDictionary()`/`.ToFrozenSet()`, passing the source's comparer when it has a custom one (the conversion otherwise uses the default comparer). .NET 8+. Faster lookups, at a higher one-time build cost, so only for tables read often.
+- **Allocating a string key to look up a dictionary** (`Substring` then `TryGetValue`): `dict.GetAlternateLookup<ReadOnlySpan<char>>()` and look up the span, when the dictionary's comparer supports span keys; otherwise the call throws. .NET 9+. No string per lookup: a big win in parsers.
+- **Read, then write back the same key** (`TryGetValue` then the indexer, to increment a count): `ref var v = ref CollectionsMarshal.GetValueRefOrAddDefault(dict, key, out _); v++;`, adding or removing no entries while the ref is in use. .NET 6+. One lookup instead of two. Hot paths only, as the catalog's what-not-to-flag table says of `CollectionsMarshal`.
+- **A short-lived array of values used as a span**: a collection expression assigned to `Span<T>`/`ReadOnlySpan<T>`, `Span<int> values = [a, b, c];`. C# 12 / .NET 8+. No heap array.
+- **Adding many items to a `List<T>`, `Stack<T>` or `Queue<T>` whose final size is known**: pass the capacity, or call `EnsureCapacity` first. .NET 6+. No repeated grow-and-copy. When the source may know its count, `TryGetNonEnumeratedCount` gives it without enumerating.
+- **A collection of fixed data built inside a method body** (a `Dictionary` of constants or of lambdas, created on every call): hoist it to a `static readonly` field (frozen, when read-only). .NET Core+. Removes the collection, its storage and any closures from every call.
+- **A `params T[]` method whose callers mostly pass one or two arguments**: add 1- and 2-argument overloads, or `params ReadOnlySpan<T>` on .NET 9+. One array per call removed.
+
+Searching: `static readonly Dictionary<` against `static readonly FrozenDictionary<` (the ratio); `new List<` and `new Dictionary<` on lines without `static` or `readonly` (method-body allocations; field initializers slip in, so spot-check); `StringComparer.CurrentCulture` (nearly always wrong for keys); `\.(Select|Where|Cast|Take|Aggregate)\(` for LINQ call sites. LINQ hits matter in code every call passes through (extension methods, formatters, per-request paths) and seldom in one-time setup. A `ContainsKey` followed by the indexer spans statements, so read for it.

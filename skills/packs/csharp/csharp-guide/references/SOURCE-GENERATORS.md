@@ -1,6 +1,8 @@
 # C# source generators
 
-Rules for writing, reviewing and testing a Roslyn source generator so that it stays incremental and loads in every compiler that runs it. API versions below are the first Microsoft.CodeAnalysis version with the member, compiled on SDK 10.0.116 against it and the version before (the 4.13 obsolete marking read from the decompiled assembly); the RS rules, CS9057, the pack layout and the caching test were run there. The Unity section was run 2026-12-15 in Unity 6000.3.27f1 and 6000.7.0f1 Editors on Mono; the lines marked read were not run.
+Rules for writing, reviewing and testing a Roslyn source generator so that it stays incremental and loads in every compiler that runs it.
+
+**Versions.** Run on SDK 10.0.116 (Linux) and Unity 6000.3.27f1 and 6000.7.0f1 Editors on Mono (2026-12-15): each API version below is the first Microsoft.CodeAnalysis version with the member, compiled against it and the version before; the RS rules, CS9057, the pack layout and the caching test; in Unity, generators built against Microsoft.CodeAnalysis.CSharp 3.8.0 to 5.13.0, the `RoslynAnalyzer` label and generator scope. Not run: the 4.13 obsolete marking (read from the decompiled assembly), and the 6000.0 manual sentence and the 6000.6 compiler version in the Unity section (read from the manual and the Editor's DLL; no 6000.0 Editor installed, no 6000.6 run made).
 
 - [Project](#project)
 - [Pipeline models](#pipeline-models)

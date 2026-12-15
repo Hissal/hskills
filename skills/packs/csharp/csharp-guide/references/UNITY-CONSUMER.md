@@ -1,6 +1,8 @@
 # Unity consumers
 
-Checks for an SDK-style library that Unity projects consume. Use this file only when the fact file's **Targets Unity** is yes. Unity facts below were run 2026-12-15 in Unity 6000.3.27f1 and 6000.7.0f1 Editors on Mono, and on 6000.3 in a Mono Linux Player at Medium and High stripping; lines marked read come from the 6000.0 or 6000.3 manual and were not run, and no IL2CPP item was run. For a Unity version not listed, a pre-6 one included, read that version's manual pages; do not extrapolate.
+Checks for an SDK-style library that Unity projects consume. Use this file only when the fact file's **Targets Unity** is yes. For a Unity version not listed below, a pre-6 one included, read that version's manual pages; do not extrapolate.
+
+**Versions.** Run on Unity 6000.3.27f1 and 6000.7.0f1 Editors on Mono with SDK 10.0.116 and NuGetForUnity 4.5.0 (2026-12-15): installing NuGet packages with NuGetForUnity, prebuilt `netstandard` DLLs and their consumers, Unity's C# limits, a `net8.0` and a `net48` DLL, the defined symbols at both API levels, and on 6000.3 a Mono Linux Player at Medium and High stripping. Not run: the lines marked read, from the 6000.0 or 6000.3 manual: the target-framework table, serialization of records, the IL2CPP restrictions and stripping defaults (no IL2CPP module or C++ toolchain on this machine), `ENABLE_IL2CPP`, and the R3 and ZLinq git add-ons (read from their READMEs).
 
 - [How Unity takes the library](#how-unity-takes-the-library)
 - [Target framework](#target-framework)

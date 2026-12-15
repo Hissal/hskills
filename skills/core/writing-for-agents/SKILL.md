@@ -9,8 +9,8 @@ metadata:
 
 Reference for writing any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make each one predictable, since the agent takes the same _process_ every run rather than producing the same output.
 
-When the document you're writing is a skill, read [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md) for frontmatter, invocation choice, and router skills.
-It also holds the rules for descriptions, modes, freedom, scripts, inputs and versioned-library claims; skip it and the skill you write will read well and trigger wrongly.
+When the document you're writing is a skill or a file inside one, read [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md) for frontmatter, invocation choice, and router skills.
+It also holds the rules for descriptions, modes, freedom, scripts, inputs and versioned-library claims; skip it and the skill you write will read well, trigger wrongly, and state commands from memory that fail when run.
 
 When the document is a steering file (`AGENTS.md`, `CLAUDE.md` or the like), read [`STEERING-FILES.md`](STEERING-FILES.md): what earns a line, the pointer table, verifying paths and commands, and the layout for repos both harnesses use. Skip it and the file fills with lines every session pays for and no session needs.
 

@@ -2,7 +2,7 @@
 
 Building a feedback loop for a .NET bug, instrumenting it, and looking inside a dependency.
 
-**Versions.** Run on SDK 10.0.116 (Linux): `dotnet run app.cs`, `-p:`, `-bl`, `-v:detailed`, the `project.assets.json` layout, a local `ilspycmd` 11.3 (`-t`, `-il`, a `ref/` assembly), and the VSTest and MTP 2.5.3 dump flags. Read, not run: the MSYS `/p:` mangling, the global diagnostic tools and `dotnet tool install -g`.
+**Versions.** Run on SDK 10.0.116 (Linux): `dotnet run app.cs`, `-p:`, `-bl`, `-v:detailed`, the `project.assets.json` layout, a local `ilspycmd` 11.3 (`-t`, `-il`, a `ref/` assembly), the VSTest and MTP 2.5.3 dump flags, and on SDK 10.0.405 local `dotnet-counters`, `dotnet-trace` and `dotnet-dump` 10.0.750501 against a running app. Read, not run: the MSYS `/p:` mangling and `dotnet tool install -g`.
 
 ## The loop
 
@@ -18,7 +18,7 @@ Building a feedback loop for a .NET bug, instrumenting it, and looking inside a 
 ## Instrument
 
 - Log through what the code already uses: `ILogger` at a raised level, or `Console.Error` / `Debug.WriteLine` in a scratch repro.
-- For a hang, a crash or memory growth, the diagnostic tools `dotnet-counters`, `dotnet-trace` and `dotnet-dump` attach to a running process. A test run collects dumps itself: `--blame-hang` and `--blame-crash` on VSTest, `--hangdump` and `--crashdump` on MTP when the test project references `Microsoft.Testing.Extensions.HangDump` or `Microsoft.Testing.Extensions.CrashDump`; without the package, MTP rejects the option. The tools are global tools, so ask before installing one, as below.
+- For a hang, a crash or memory growth, the diagnostic tools `dotnet-counters`, `dotnet-trace` and `dotnet-dump` attach to a running process. A test run collects dumps itself: `--blame-hang` and `--blame-crash` on VSTest, `--hangdump` and `--crashdump` on MTP when the test project references `Microsoft.Testing.Extensions.HangDump` or `Microsoft.Testing.Extensions.CrashDump`; without the package, MTP rejects the option. A `dotnet run app.cs` app turns `EventSource` off, so `dotnet-counters` reads nothing from it until the file sets `#:property EventSourceSupport=true`. The tools install from NuGet like any .NET tool (a local manifest, `--tool-path` or `-g`), so ask before installing one, as below.
 
 ## Look inside a dependency
 

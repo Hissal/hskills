@@ -2,7 +2,7 @@
 
 Building a feedback loop for a .NET bug, instrumenting it, and looking inside a dependency.
 
-**Versions.** Run on SDK 10.0.116 (Linux): `dotnet run app.cs`, `-p:`, `-bl`, `-v:detailed`, the `project.assets.json` layout, a local `ilspycmd` 11.3 (`-t`, `-il`, a `ref/` assembly), the VSTest and MTP 2.5.3 dump flags, and on SDK 10.0.405 local `dotnet-counters`, `dotnet-trace` and `dotnet-dump` 10.0.750501 against a running app. Read, not run: the MSYS `/p:` mangling and `dotnet tool install -g`.
+**Versions.** Run on SDK 10.0.116 and 10.0.405 (Linux): `dotnet run app.cs`, `-p:`, `-bl`, `-v:detailed`, the `project.assets.json` layout, a local `ilspycmd` 11.3 (`-t`, `-il`, a `ref/` assembly), the VSTest and MTP 2.5.3 dump flags, and local `dotnet-counters`, `dotnet-trace` and `dotnet-dump` 10.0.750501 against a running app. Not run: the MSYS `/p:` mangling, read from documentation, since this host is Linux; `dotnet tool install -g`, read from the .NET documentation, since no tool was installed globally here.
 
 ## The loop
 

@@ -32,7 +32,11 @@ Unity's API compatibility levels are **.NET Standard 2.1** (the default) and **.
 
 ## C# and Roslyn versions
 
-Unity compiles C# with Roslyn at **C# 9.0**, with these features unsupported (using one is a compile error): suppressing the `localsinit` flag, covariant return types, module initializers, extensible calling conventions for unmanaged function pointers, and init-only setters. Records need `System.Runtime.CompilerServices.IsExternalInit`, which Unity's class libraries lack; the manual's workaround is to declare that type in the project. Unity's serialization does not support records, so a serialized type is never a record.
+Unity compiles C# source at **C# 9.0** (`-langversion:9.0` in 6000.3 and 6000.7, whose compilers are Roslyn 4.3.1 and 5.6.0). In both:
+
+- **Compile errors:** C# 10 and later syntax (CS8773, for example file-scoped namespaces and record structs), covariant return types (CS8830), and function pointers declared `unmanaged` with no calling convention or with an extensible one such as `[Cdecl, SuppressGCTransition]` (CS8889).
+- **Compile and run once the project declares the type the compiler asks for:** records and init-only setters (`System.Runtime.CompilerServices.IsExternalInit`; without it, CS0518), module initializers (`ModuleInitializerAttribute`) and `[SkipLocalsInit]` (`SkipLocalsInitAttribute`). The manual lists these as unsupported; that held only while the type was missing.
+- Unity's serialization does not support records (manual, read), so a serialized type is never a record.
 
 - These limits bind every piece of source Unity compiles: a source package, and the code a source generator emits into the consumer's project. Check that code's `LangVersion`-dependent features against the list above, not against the SDK project's `LangVersion`.
 - A DLL the SDK compiled is bound by the SDK's C# for its `netstandard` target, not by Unity's: with `LangVersion` latest and PolySharp's polyfill attributes, records, `readonly record struct`, `required` and `init` members, primary constructors, file-scoped namespaces, raw string literals, collection expressions, list patterns and (on `netstandard2.1` only; `netstandard2.0` fails with CS8701) default interface methods all ran when called from Unity scripts, in the Editor and in a Mono Player. Static abstract interface members fail in the SDK on both targets (CS8919).

@@ -2,7 +2,7 @@
 
 What must hold before a .NET library or package is called ready to ship, and how to check it as a fresh consumer would meet it. The baseline and break rules are the [compatibility reference](COMPATIBILITY.md)'s; this file applies them to a release.
 
-**Versions.** Run on SDK 10.0.116 and 10.0.405 (Linux): `dotnet pack` with `-p:PackageVersion`, the nupkg and `.snupkg` layout, SourceLink and `Deterministic`/`ContinuousIntegrationBuild`, package validation with and without `EnableStrictModeForBaselineValidation`, a PublicApiAnalyzers 5.6.0 baseline, a fresh consumer from a local feed, per-target public key tokens and a local `dotnet-validate` 0.0.1-preview.582. Not run, each read from its own documentation: NuGet Package Explorer (a Windows app), trusted publishing (needs a nuget.org account) and a `net48` consumer (needs Windows).
+**Versions.** Run on SDK 10.0.116 and 10.0.405 (Linux): `dotnet pack` with `-p:PackageVersion`, the nupkg and `.snupkg` layout, SourceLink and `Deterministic`/`ContinuousIntegrationBuild`, package validation with and without `EnableStrictModeForBaselineValidation`, a PublicApiAnalyzers 5.6.0 baseline, a fresh consumer from a local feed, per-target public key tokens and a local `dotnet-validate` 0.0.1-preview.582. Run on Windows 11 with SDK 11.0.100: a `net48` consumer of a `netstandard2.0;net8.0` package. Not run, each read from its own documentation: NuGet Package Explorer (a Windows app) and trusted publishing (needs a nuget.org account).
 
 - [Ship-readiness](#ship-readiness)
 - [Publishing](#publishing)
@@ -37,7 +37,7 @@ Check the package as someone who has only its README would meet it: from the pac
 
 1. **Pack to a local feed** with a version no cache or feed has seen, such as `-p:PackageVersion=<next>-local.<n>` (a `PackageVersion` the project sets wins over `-p:Version`). NuGet caches packages by id and version, so reusing a version installs the old bits.
 2. **Work outside the repository**, in a new temporary folder, so the repo's `Directory.Build.props`, `Directory.Packages.props` and `nuget.config` do not shape the consumer. Add a `nuget.config` there whose package sources start with `<clear />`, then name the local feed, nuget.org and any feed the README tells consumers to add, so no inherited feed takes part.
-3. **One fresh project per target framework the package ships.** Create a console or test project on a framework that selects each target's assets (run a `net48` consumer on Windows only), then `dotnet add package <id> --version <version>`. Read the consumer's `obj/project.assets.json` to confirm each consumer restored that `-local` version, which only the local feed has, and which asset it took.
+3. **One fresh project per target framework the package ships.** Create a console or test project on a framework that selects each target's assets (run a `net48` consumer on Windows only; retargeted to `net48`, the console template builds only with `Nullable`, `ImplicitUsings` and its top-level statements removed), then `dotnet add package <id> --version <version>`. Read the consumer's `obj/project.assets.json` to confirm each consumer restored that `-local` version, which only the local feed has, and which asset it took.
 4. **Run the quickstart** from the README as written, built and run in each consumer. A step that needs an edit to work is a finding, quoted with the edit.
 5. **Report per consumer**: framework, asset restored, build warnings, and the quickstart's result. A consumer this machine cannot build or run is an environment gap.
 

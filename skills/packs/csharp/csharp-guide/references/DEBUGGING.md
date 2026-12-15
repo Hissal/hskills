@@ -2,7 +2,7 @@
 
 Building a feedback loop for a .NET bug, instrumenting it, and looking inside a dependency.
 
-**Versions.** Run on SDK 10.0.116 and 10.0.405 (Linux): `dotnet run app.cs`, `-p:`, `-bl`, `-v:detailed`, the `project.assets.json` layout, a local `ilspycmd` 11.3 (`-t`, `-il`, a `ref/` assembly), the VSTest and MTP 2.5.3 dump flags, and local `dotnet-counters`, `dotnet-trace` and `dotnet-dump` 10.0.750501 against a running app. Not run: the MSYS `/p:` mangling, read from documentation, since this host is Linux; `dotnet tool install -g`, read from the .NET documentation, since no tool was installed globally here.
+**Versions.** Run on SDK 10.0.116 and 10.0.405 (Linux): `dotnet run app.cs`, `-p:`, `-bl`, `-v:detailed`, the `project.assets.json` layout, a local `ilspycmd` 11.3 (`-t`, `-il`, a `ref/` assembly), the VSTest and MTP 2.5.3 dump flags, and local `dotnet-counters`, `dotnet-trace` and `dotnet-dump` 10.0.750501 against a running app. Run on Windows 11 with SDK 11.0.100 and Git Bash 5.3 (MSYS 3.6): the `/p:` mangling, and one `netstandard2.0` DLL under .NET Framework 4.8 and .NET 8 and 11. Not run: `dotnet tool install -g`, read from the .NET documentation, since no tool was installed globally here.
 
 ## The loop
 
@@ -12,7 +12,7 @@ Building a feedback loop for a .NET bug, instrumenting it, and looking inside a 
 
 ## Build from a shell
 
-- **Use `-p:`, never `/p:`.** In Git Bash and other MSYS shells on Windows, an argument beginning with `/` is rewritten as a path, so `/p:Configuration=Release` reaches `dotnet` mangled. The dash form works in every shell, so write every MSBuild switch with a dash: `-p:`, `-t:`, `-v:`, `-bl`.
+- **Use `-p:`, never `/p:`.** In Git Bash and other MSYS shells on Windows, a switch with one letter before its colon (`/p:`, `/t:`, `/v:`) reaches `dotnet` without its slash, and one with no colon (`/bl`, `/restore`, `/m`) as a path, so the build fails with MSB1009. The dash form works in every shell, so write every MSBuild switch with a dash: `-p:`, `-t:`, `-v:`, `-bl`.
 - **Read why MSBuild did something** with a binary log: `dotnet build -bl` writes `msbuild.binlog`. Raise `-v:detailed` when only the console output is available.
 
 ## Instrument

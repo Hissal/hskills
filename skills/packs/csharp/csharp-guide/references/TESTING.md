@@ -2,7 +2,7 @@
 
 Writing, running and reviewing tests in SDK-style .NET, and finding their coverage.
 
-**Versions.** Run on .NET SDK 10.0.116, 10.0.405 and 11.0.101 (Linux, runtimes 8.0 and 10.0) with xUnit v3 4.0.4 and 3.2.2, xUnit v2 2.9.3, NUnit 4.3.2, MSTest 3.8.3, 3.9.0 and 4.0.1, coverlet 10.1.1 and Microsoft.Testing.Extensions.CodeCoverage 18.12.0: the commands, filters, a `net8.0;net10.0` run with per-target results and coverage, the table APIs, the SDK 11 `DOTNET_TEST_RUNNER` override and the MTP 1.7 floor. Not run: .NET Framework targets, read from the .NET documentation, since this host is Linux. A line that names a version holds from that version on.
+**Versions.** Run on .NET SDK 10.0.116, 10.0.405 and 11.0.101 (Linux, runtimes 8.0 and 10.0) with xUnit v3 4.0.4 and 3.2.2, xUnit v2 2.9.3, NUnit 4.3.2, MSTest 3.8.3, 3.9.0 and 4.0.1, coverlet 10.1.1 and Microsoft.Testing.Extensions.CodeCoverage 18.12.0: the commands, filters, a `net8.0;net10.0` run with per-target results and coverage, the table APIs, the SDK 11 `DOTNET_TEST_RUNNER` override and the MTP 1.7 floor. Run on Windows 11 with SDK 11.0.100, xUnit v2 2.9.3 and v3 3.2.1: a `net48;net11.0` run and `-f net48`. Not run: a `net48` target on Linux or macOS. A line that names a version holds from that version on.
 
 - [Run every target](#run-every-target)
 - [Runner and filters](#runner-and-filters)

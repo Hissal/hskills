@@ -2,7 +2,7 @@
 
 Rules for writing, reviewing and testing a Roslyn source generator so that it stays incremental and loads in every compiler that runs it.
 
-**Versions.** Run on SDK 10.0.116 (Linux) and Unity 6000.3.27f1 and 6000.7.0f1 Editors on Mono (2026-12-15): each API version below is the first Microsoft.CodeAnalysis version with the member, compiled against it and the version before; the RS rules, CS9057, the pack layout and the caching test; in Unity, generators built against Microsoft.CodeAnalysis.CSharp 3.8.0 to 5.13.0, the `RoslynAnalyzer` label and generator scope. Not run: the 4.13 obsolete marking (read from the decompiled assembly), and the 6000.0 manual sentence and the 6000.6 compiler version in the Unity section (read from the manual and the Editor's DLL; no 6000.0 Editor installed, no 6000.6 run made).
+**Versions.** Run on SDK 10.0.116 (Linux) and Unity 6000.3.27f1 and 6000.7.0f1 Editors on Mono (2026-12-15): each API version below is the first Microsoft.CodeAnalysis version with the member, compiled against it and the version before; the RS rules, CS9057, the pack layout and the caching test; in Unity, generators built against Microsoft.CodeAnalysis.CSharp 3.8.0 to 5.13.0, the `RoslynAnalyzer` label and generator scope. Run on Windows with SDK 11.0.100 and Visual Studio 18.12 (Roslyn 5.12): a `netstandard2.0` and a `net8.0` generator under the .NET-hosted and the .NET Framework-hosted compiler. Not run: the 4.13 obsolete marking (read from the decompiled assembly), and the 6000.0 manual sentence and the 6000.6 compiler version in the Unity section (read from the manual and the Editor's DLL; no 6000.0 Editor installed, no 6000.6 run made).
 
 - [Project](#project)
 - [Pipeline models](#pipeline-models)
@@ -12,7 +12,7 @@ Rules for writing, reviewing and testing a Roslyn source generator so that it st
 
 ## Project
 
-- **Target `netstandard2.0` only.** The compiler runs on .NET Framework or on .NET depending on how it is invoked, and a generator built for `netstandard2.0` loads in both; Roslyn's rule RS1041 warns on any other target. Keep the generator in its own project, even when the library it ships with is multi-targeted.
+- **Target `netstandard2.0` only.** The compiler runs on .NET or, where the build selects it (`RoslynCompilerType=Framework`, deprecated in SDK 11), on .NET Framework, and a generator built for `netstandard2.0` loads in both. A `net8.0` generator loads only in the .NET-hosted compiler: the .NET Framework one skips it with CS8032 and the code it would generate is missing. Roslyn's rule RS1041 warns on any other target. Keep the generator in its own project, even when the library it ships with is multi-targeted.
 - **Reference the oldest `Microsoft.CodeAnalysis` you support.** A compiler older than the version the generator references refuses to load it (CS9057), whatever the target framework. That version, not the newest, bounds which APIs below you can use.
 - **Set `<EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>`** in the generator project (RS1036 asks for it). It turns on RS1035, which fails on APIs banned in compiler extensions. These rules and RS1041 come from `Microsoft.CodeAnalysis.Analyzers` (3.3.4 and later; RS1041 from 3.11), which `Microsoft.CodeAnalysis.CSharp` 4.3.1 alone brings only at 3.3.3: reference it directly.
 - **Implement `IIncrementalGenerator`** (4.0 and later). `ISourceGenerator`'s `Initialize` and `Execute` are marked obsolete from 4.13.

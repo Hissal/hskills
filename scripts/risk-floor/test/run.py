@@ -81,9 +81,17 @@ class RiskFloor(unittest.TestCase):
         self.write({"src/app.py": "x = 2\n" * 600, "src/app_test.py": "x\n"})
         self.assertEqual(self.run_floor(), ("floor: 1", []))
 
-    def test_scene_change_is_not_untested_code(self) -> None:
-        self.write({"Assets/Scenes/Main.unity": "x\n" * 900, "Assets/Hero.prefab.meta": "x\n"})
+    def test_serialized_files_count_as_behaviour(self) -> None:
+        self.write({"levels/main.unity": "x\n" * 900})
+        self.assertEqual(self.run_floor(), ("floor: 2", ["untested"]))
+
+    def test_media_is_floor_one(self) -> None:
+        self.write({"art/hero.png": "x\n", "audio/theme.ogg": "x\n", "art/hero.fbx": "x\n"})
         self.assertEqual(self.run_floor(), ("floor: 1", []))
+
+    def test_text_manifest_is_a_dependency(self) -> None:
+        self.write({"requirements.txt": "a==1\n", "requirements-dev.txt": "b==1\n"})
+        self.assertEqual(self.run_floor(), ("floor: 2", ["deps"]))
 
 
 if __name__ == "__main__":

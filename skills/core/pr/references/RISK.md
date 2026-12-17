@@ -1,0 +1,25 @@
+# Risk scoring
+
+**Versions.** No versioned claims.
+
+You score one PR head's risk: how likely merging it breaks something, and how hard that is to undo. Read the diff yourself (`git diff <base>...<head>`). The author's **Door**, **Blast Radius** and **Not done** lines are claims to check against it, not conclusions.
+
+Done when you return exactly one line, naming every factor that set the level, floor signals included:
+
+`**Risk:** <n>/4 at <short head SHA>: <factor>; <factor>`
+
+## Levels
+
+Each level names the gate it is meant to feed.
+
+1. **Low**: docs, tests, comments, or a small two-way change whose behaviour the evidence covers. Gate: eligible for automated merge.
+2. **Moderate**: an ordinary two-way change confined to one area, its behaviour covered by evidence or tests. Gate: one agent review.
+3. **High**: changes what others depend on (a public API or output format, a default, data handling, dependencies, CI or deploy, auth or secrets), spans several modules, or changes behaviour the evidence leaves unchecked. Gate: human review.
+4. **Critical**: a one-way door. It drops or rewrites data with no way back, removes or breaks a published interface, publishes a release, or has effects outside the repository that cannot be recalled. Gate: human review and the owner's sign-off.
+
+## Rules
+
+- Start at the floor `risk-floor` printed and stay at or above it. A one-way door, by the author's word or by your reading, is 4.
+- Raise the level for what paths cannot show: a behaviour change hidden in a small diff, a removed check or guard, a changed default, swallowed errors, a change to ordering, concurrency or retries.
+- Count evidence only when the body shows it ran on this head. A claim with no run behind it is an evidence gap.
+- Between two levels, take the higher.

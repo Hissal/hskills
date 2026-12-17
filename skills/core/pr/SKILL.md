@@ -7,7 +7,7 @@ metadata:
   opencode/autoinvoke: "true"
 ---
 
-Done when the body follows this template, every result in it comes from evidence already gathered, every issue it delivers carries the link its state calls for, every gap is on the **Not done** line, and every detail from a source more private than the PR is restated as [Private details](#private-details) sets. Writing or updating a body runs nothing.
+Done when the body follows this template, every result in it comes from evidence already gathered, every issue it delivers carries the link its state calls for, every gap is on the **Not done** line, the **Risk** line names the current head, and every detail from a source more private than the PR is restated as [Private details](#private-details) sets. Writing or updating a body runs nothing but [risk scoring](#risk).
 
 When the PR is part of a stack (the host has linked it into a native stack, its base is another open PR's head, or its head is another open PR's base), read [the stack reference](references/STACK.md) before writing, pushing or merging: how a lower PR is changed and the stack pushed, which PRs keep their checks after a restack, and how each PR links its tickets. Skip it and the PRs above a change go stale, or a push overwrites someone else's work.
 
@@ -36,6 +36,8 @@ Use this template for writing the PR body, and when updating one:
 **Blast Radius:** <one-word description>
 
 <optional: potential ramifications of merge>
+
+**Risk:** <1-4>/4 at <short head SHA>: <factors that set it>
 
 **Not done:** <optional: what was left out or left unfixed, and what each needs from a human>
 
@@ -188,6 +190,16 @@ Ask the project's listed pack guides for capturing visual evidence and reading t
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+
+### Risk
+
+Every body carries a risk level for its current head, scored by an agent other than the author, so a reviewer or automation can gate on it. Score it after the rest of the body is drafted, and again on every new head:
+
+1. Run [risk-floor](scripts/risk-floor.py) with `--help` first, then with `--base` set to the PR's base branch. It needs python3 (python on Windows) and git. Its `floor:` is the lowest level the diff's paths allow.
+2. Dispatch a fresh subagent on a small, fast model. Give it the path to [the scoring brief](references/RISK.md), the base and head, the risk-floor output, and the body's **Door**, **Blast Radius** and **Not done** lines, and nothing of your own reasoning. It returns the **Risk** line.
+3. Write that line into the body. Where the host has labels, set `risk:<n>` (creating it if missing) and remove every other `risk:` label.
+
+Where you cannot dispatch a subagent, score it yourself by the brief and end the line with `(self-scored)`.
 
 ### Not done
 

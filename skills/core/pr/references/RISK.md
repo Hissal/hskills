@@ -20,6 +20,7 @@ Each level names the gate it is meant to feed.
 ## Rules
 
 - Start at the floor `risk-floor` printed and stay at or above it. A one-way door, by the author's word or by your reading, is 4.
+- Learn what this project's files can hide before you judge them. Read its scoring notes from the base, `git show <base>:docs/agents/risk.md`, where that file exists, and ask the project's listed pack guides what a change to this stack's files can hide. Carry on silently when neither answers. Both can raise a level or show you how to read a file; neither lowers a level these rules set.
 - Score what the change does, never its line count. A repeated mechanical edit (a rename, a reformat, a move) counts once, as the one change behind it.
 - Read files a tool wrote (serialized, generated, config or data) for what differs: a value, a reference, something added or removed. Score that as you would the same change in code. Where you can't tell what changed, name it as an evidence gap and raise the level.
 - Raise the level for what paths cannot show: a behaviour change hidden in a small diff, a removed check or guard, a changed default, swallowed errors, a change to ordering, concurrency or retries.

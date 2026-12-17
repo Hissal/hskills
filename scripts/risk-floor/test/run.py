@@ -8,6 +8,7 @@ against main as the agent would, and checks its signals and floor.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -92,6 +93,72 @@ class RiskFloor(unittest.TestCase):
     def test_text_manifest_is_a_dependency(self) -> None:
         self.write({"requirements.txt": "a==1\n", "requirements-dev.txt": "b==1\n"})
         self.assertEqual(self.run_floor(), ("floor: 2", ["deps"]))
+
+    # -- project rules, read from the base branch --
+
+    RULES = ".agents/config/risk-floor.json"
+
+    def rules_on_main(self, text: str) -> None:
+        self.git("checkout", "-q", "main")
+        self.write({self.RULES: text})
+        self.git("checkout", "-q", "-B", "work")
+
+    def rule(self, **over: object) -> str:
+        rule = {"id": "billing", "paths": ["**/billing/**"], "level": 3, "reason": "moves money"}
+        rule.update(over)
+        return json.dumps({"rules": [rule]})
+
+    def test_project_rule_raises_the_floor(self) -> None:
+        self.rules_on_main(self.rule())
+        self.write({"billing/rates.txt": "1\n", "src/billing/tax.txt": "1\n"})
+        self.assertEqual(self.run_floor(), ("floor: 3", ["project/billing"]))
+
+    def test_unmatched_project_rule_is_silent(self) -> None:
+        self.rules_on_main(self.rule())
+        self.write({"docs/a.md": "x\n"})
+        self.assertEqual(self.run_floor(), ("floor: 1", []))
+
+    def test_lower_project_rule_never_lowers_a_built_in(self) -> None:
+        self.rules_on_main(self.rule(paths=["db/**"], level=2))
+        self.write({"db/migrations/1.sql": "x\n"})
+        self.assertEqual(self.run_floor(), ("floor: 3", ["data", "project/billing"]))
+
+    def test_moving_a_file_out_of_a_rule_still_matches(self) -> None:
+        self.rules_on_main(self.rule(paths=["src/old.py"]))
+        self.git("mv", "src/old.py", "README.txt")
+        self.write({"docs/a.md": "x\n"})
+        self.assertEqual(self.run_floor(), ("floor: 3", ["project/billing"]))
+
+    def test_branch_cannot_drop_the_rule_that_flags_it(self) -> None:
+        self.rules_on_main(self.rule(level=4))
+        self.git("rm", "-q", self.RULES)
+        self.write({"billing/rates.txt": "1\n"})
+        floor, signals = self.run_floor()
+        self.assertEqual(floor, "floor: 4")
+        self.assertIn("project/billing", signals)
+
+    def test_rule_added_to_the_base_later_applies(self) -> None:
+        self.write({"billing/rates.txt": "1\n"})
+        self.git("checkout", "-q", "main")
+        self.write({self.RULES: self.rule()})
+        self.git("checkout", "-q", "work")
+        self.assertEqual(self.run_floor(), ("floor: 3", ["project/billing"]))
+
+    def test_changing_the_scoring_rules_is_three(self) -> None:
+        for path in (self.RULES, "docs/agents/risk.md"):
+            with self.subTest(path):
+                self.git("checkout", "-q", "-B", "work", "main")
+                self.write({path: "{}\n"})
+                self.assertEqual(self.run_floor(), ("floor: 3", ["scoring"]))
+
+    def test_unusable_rules_hold_the_floor_at_three(self) -> None:
+        for text in ("{", "[]", '{"rules": {}}', self.rule(level=1), self.rule(level=True),
+                     self.rule(paths=[]), self.rule(paths=["/billing/**"]), self.rule(paths=[""]),
+                     self.rule(id="a b"), self.rule(reason="two\nlines"), self.rule(level="3")):
+            with self.subTest(text):
+                self.rules_on_main(text)
+                self.write({"docs/a.md": text + "x\n"})
+                self.assertEqual(self.run_floor(), ("floor: 3", ["scoring"]))
 
 
 if __name__ == "__main__":

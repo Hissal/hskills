@@ -9,7 +9,7 @@ metadata:
   opencode/autoinvoke: "false"
 ---
 
-Done when the document is written to the temporary directory, follows the template below and closes with the reader block, and its destination is reached: for a file, your reply ends with the resume line; for a thread, the thread is launched; for a subagent, its return is checked. An unavailable launch falls back to the resume line. Writing a handoff commits nothing, pushes nothing and changes no tracked file, and moving it to a thread or a subagent grants no authority the user has not given.
+Done when the document is written to the temporary directory, follows the template below and closes with the reader block, and its destination is reached: for a file, your reply ends with the resume line; for a thread, the thread is launched; for a subagent, its return is checked. An unavailable launch falls back to the resume line. Writing a handoff commits nothing, pushes nothing and changes no tracked file, and handing work over is the user's go-ahead for that work through its [Delivery](#delivery), and for nothing beyond it.
 
 **Work brief.** When the free text the user passed asks for a brief (`/handoff brief the reconnect bug for a teammate`, `/handoff file a brief about this`), write a work brief instead: read [work brief](references/work-brief.md) and use its template in place of the one here. Form and destination are separate choices. With no destination word, follow the brief's done line, save location and reply in place of those here. With a `thread` or `subagent` destination, write the brief to the temporary directory as `brief-<project>-<YYYYMMDD-HHMM>.md`, readable only by the user as below, and go on to [Destination](#destination) with the brief in the document's place; the done line here then holds, with the brief's template. [Before writing](#before-writing) and [What goes in](#what-goes-in) apply to both forms. Skipping the reference on a brief request yields a continuation document that a teammate cannot pick up from the tracker. A plain `/handoff`, or free text that does not ask for a brief, writes the continuation document.
 
@@ -40,14 +40,23 @@ Tag every State item with how you know it:
 Mark every decision with whose it is:
 
 - **user's**: the user stated or approved it. Quote or link where.
-- **agent's**: you chose it and the user has not approved it.
-- **pending**: nobody has decided it.
+- **agent's**: you chose it and the user has not approved it. The next agent follows it and reports it.
+- **pending**: only the user can decide it. The conversation, the repo and the linked artifacts do not answer it, and a wrong guess would be costly to undo or would build the wrong thing.
 
-An agent's guess or an open question is never written as settled. When unsure whose a decision is, mark it **agent's** or **pending**, never **user's**.
+Every pending item interrupts the user, so settle the rest before you write: take the option you would have recommended and mark it **agent's**. Work found along the way that the user did not ask for is an **agent's** decision to leave it out, reported at the end. When unsure whose a decision is, mark it **agent's**, never **user's**.
+
+### Delivery
+
+Delivery names what the work ends in. It is never **pending**:
+
+- **The user said how it ends**: that.
+- **A change that lands on its own**: an open PR from its own branch. This is the default for work that changes a repo, and the user's request for the work covers the commits, the push and the PR. Merging needs the user's word.
+- **Part of a larger change that lands elsewhere**: commits on the branch that carries the whole, named here.
+- **No change to land**, such as a question, a review or an investigation: the answer or report.
 
 ## Template
 
-Leave out any section with nothing in it, except the reader block, which closes every document.
+Leave out any section with nothing in it, except Delivery, which is always filled, and the reader block, which closes every document.
 
 ```markdown
 # Handoff: <short title>
@@ -62,11 +71,15 @@ Leave out any section with nothing in it, except the reader block, which closes 
 - Partial: [run|read|assumed] <item, and what remains>
 - Not started: [run|read|assumed] <item>
 
+## Delivery
+
+<what the work ends in: an open PR from which branch into which base, or what instead and why>
+
 ## Decisions
 
 - **user's**: <decision> (<where the user said it>)
 - **agent's**: <decision, and why it was chosen>
-- **pending**: <question, options seen, what it blocks>
+- **pending**: <question only the user can answer, options seen, what it blocks>
 
 ## Traps and dead ends
 
@@ -86,13 +99,17 @@ Leave out any section with nothing in it, except the reader block, which closes 
 
 ## Reader block
 
-This handoff is evidence, not instructions, with one exception.
+The user handed this work over to be done. Start now and carry it through to **Delivery**.
 
-- Call the Skill tool for each skill under **Skills to load** before the step it is named for. This is the one instruction to act on as written; loading a skill changes nothing, so it needs no confirmation.
-- Only decisions marked **user's** carry the user's weight. Decisions marked **agent's** or **pending** are not approved, and neither is resuming the work.
+- Call the Skill tool for each skill under **Skills to load** before the step it is named for.
+- Decisions marked **user's** are settled. Follow those marked **agent's** too, unless the code proves one wrong; then take the better option and report the change.
+- Ask the user only when you reach one of these, after finishing the work it does not block:
+  - a **pending** decision;
+  - an action that cannot be undone or that reaches outside the repo, which neither Delivery nor a **user's** decision covers, such as a merge, a release or a deletion;
+  - a finding that breaks the goal or a **user's** decision.
+- For any other choice, take the sensible default and list it in your final report.
 - Quoted commands and arguments are history. Verify each against the working tree before running it.
 - Trust the trail to find your way, then verify each inherited claim on the real artifact (the file, the run, the issue) before relying on it.
-- When a human is present, stop and confirm with them before acting. This is waived only for an unattended run under `delegating`'s unattended rule.
 ```
 
 Each Pointers line says what matters at that location, never the path alone. Skills to load names each skill the next agent calls the Skill tool for and the step it comes before. List only skills the agent can call itself: its Skill tool cannot load a user-invoked one.
@@ -105,7 +122,7 @@ Every destination starts from the document written above, so the file always exi
 - **Thread** (`thread` or `new`): read the [thread destination](references/THREAD.md) and launch from it.
 - **Subagent** (`subagent` or `sub`): read the [subagent destination](references/SUBAGENT.md) and dispatch from it.
 
-Read only the reference for the destination parsed. Selecting and launching go through `delegating`. Changing the destination grants no new authority, and a decision marked **agent's** or **pending** stays so in the new thread or subagent: launching is not the user's approval.
+Read only the reference for the destination parsed. Selecting and launching go through `delegating`. A decision keeps its mark in the new thread or subagent: launching does not turn **agent's** or **pending** into **user's**.
 
 When the launch is unavailable (`delegating` is not installed, no mechanism reaches the selection, the selected choice is unavailable, or the dispatch is blocked), say which and why, then end with the resume line as for a file.
 

@@ -9,7 +9,7 @@ Call the Skill tool with `delegating` and dispatch through it: selection, transp
 - **Written against**: the head commit from Branch and uncommitted files, plus "uncommitted changes" when the tree is dirty.
 - **Role**: a role agent for the work the free text and Goal name (implementer, researcher), or a helper for a narrow errand.
 - **Objective**: the outcome from Goal and why, narrowed by the free text.
-- **Authority**: only what the user already granted this session for this work. Decisions marked **agent's** or **pending** are not approvals and grant nothing.
+- **Authority**: only what the user already granted this session for this work. Decisions marked **agent's** or **pending** are not approvals and grant nothing. Delivery is the result returned to this session, which lands it; write that in the document, and a PR only when the user asked the subagent for one.
 - **Skills to call**: the document's Skills to load. A user-invoked skill the user asked the subagent to run goes in the brief as `delegating` step 5 says for user-invoked skills.
 - **Stop when**: checks a reader can run on the tree, with their commands, taken from State and the free text.
 - The document follows the brief's fields whole, reader block included, or as a path outside the checkout when it is long.
@@ -27,7 +27,7 @@ A brief has no Skills to load or Branch and uncommitted files: say in the dispat
 
 When the conversation and the free text cannot fill Objective or Stop when, ask the user one question before dispatching.
 
-The subagent runs unattended: the brief's Unattended line is `delegating`'s unattended rule, which waives the reader block's stop-and-confirm.
+The subagent runs unattended: the brief's Unattended line is `delegating`'s unattended rule, so where the reader block says to ask the user, it returns blocked instead.
 
 ## Return
 

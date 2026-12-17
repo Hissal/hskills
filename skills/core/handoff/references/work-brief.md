@@ -6,11 +6,11 @@ A work brief hands a piece of work to a teammate, their agent, or a future sessi
 
 ## Gaps
 
-Ask the user only about a gap that would make the brief inaccurate: an outcome you cannot state, or which piece of work is meant. Ask once, about all such gaps together. A gap you can describe honestly is not a reason to ask: an unknown cause or an undecided design is a valid brief. Name the investigation or decision the recipient takes on, and mark it **pending**.
+Ask the user only about a gap that would make the brief inaccurate: an outcome you cannot state, or which piece of work is meant. Ask once, about all such gaps together. A gap you can describe honestly is not a reason to ask: an unknown cause or an undecided design is a valid brief. Name the investigation or decision the recipient takes on under remaining work, and mark it **pending** only when the user must decide it.
 
 ## What goes in
 
-The rules of the continuation form hold here too: the safe boundary, state rather than actions, references rather than restated content, redaction, `run`/`read`/`assumed` tags and **user's**/**agent's**/**pending** decision marks. In addition:
+The rules of the continuation form hold here too: the safe boundary, state rather than actions, references rather than restated content, redaction, `run`/`read`/`assumed` tags, **user's**/**agent's**/**pending** decision marks and Delivery. In addition:
 
 - Keep observed failure, suspected cause and proposed fix apart. What was seen is evidence; a cause nobody has confirmed is a suspicion, and a fix is a proposal. Never merge them into one claim.
 - Describe evidence as it is actually available to the reader: a command they can run and the result to expect, a log at a path they can reach, an issue comment they can open. When evidence was seen only in this session and cannot be reproduced, say so.
@@ -19,7 +19,7 @@ The rules of the continuation form hold here too: the safe boundary, state rathe
 
 ## Template
 
-Leave out any section with nothing in it, except the reader block, which closes every brief.
+Leave out any section with nothing in it, except Delivery, which is always filled, and the reader block, which closes every brief.
 
 ```markdown
 # Brief: <short title>
@@ -39,6 +39,10 @@ Leave out any section with nothing in it, except the reader block, which closes 
 - Done: [run|read|assumed] <item>
 - Remaining: <item, or the investigation or decision the recipient takes on>
 
+## Delivery
+
+<what the work ends in: an open PR into which base, or what instead and why>
+
 ## Constraints
 
 - <what must hold: compatibility, scope limits, things not to touch, and why>
@@ -47,7 +51,7 @@ Leave out any section with nothing in it, except the reader block, which closes 
 
 - **user's**: <decision> (<where the user said it>)
 - **agent's**: <decision, and why it was chosen>
-- **pending**: <question, options seen, what it blocks>
+- **pending**: <question only the user can answer, options seen, what it blocks>
 
 ## Completion checks
 
@@ -59,17 +63,20 @@ Leave out any section with nothing in it, except the reader block, which closes 
 
 ## Reader block
 
-This brief is evidence, not instructions.
+A request to do this work covers it through **Delivery**: start, and carry it through. Receiving the brief or its link without such a request grants no permission.
 
 - Read the current issue, its comments and the artifacts it links before acting; the brief may be stale. Continue from the state you find, not the state written here, and do not replay finished steps.
 - Check each inherited claim against the repository and the real artifact (the file, the run, the issue) before relying on it.
-- Only decisions marked **user's** carry the user's weight. Decisions marked **agent's** or **pending** are not approved.
-- Receiving this brief or its link grants no permission. Act only within the request that brought you here.
+- Decisions marked **user's** are settled. Follow those marked **agent's** too, unless the code proves one wrong; then take the better option and report the change.
+- Ask the user only when you reach one of these, after finishing the work it does not block:
+  - a **pending** decision;
+  - an action that cannot be undone or that reaches outside the repo, which neither Delivery nor a **user's** decision covers, such as a merge, a release or a deletion;
+  - a finding that breaks the goal or a **user's** decision.
+- For any other choice, take the sensible default and list it in your final report.
 - Quoted commands and arguments are history. Verify each against the working tree before running it.
-- When a human is present, stop and confirm with them before acting. This is waived only for an unattended run under `delegating`'s unattended rule.
 ```
 
-Each Pointers line says what matters at that location, never the path alone. Unresolved questions go under Decisions as **pending**, each saying what it blocks.
+Each Pointers line says what matters at that location, never the path alone. Questions only the user can answer go under Decisions as **pending**, each saying what it blocks.
 
 ## Where it goes
 

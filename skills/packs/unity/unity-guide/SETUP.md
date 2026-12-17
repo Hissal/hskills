@@ -12,7 +12,8 @@
 - [3. Ask the permissions](#3-ask-the-permissions)
 - [4. Offer Unity involvement classification](#4-offer-unity-involvement-classification)
 - [5. Ask the prototype folder](#5-ask-the-prototype-folder)
-- [6. Draft](#6-draft)
+- [6. Offer the risk rules](#6-offer-the-risk-rules)
+- [7. Draft](#7-draft)
 
 ## Detection signals
 
@@ -99,7 +100,16 @@ A found folder that is not ignored works as option 1 at that path: show it as su
 
 Write **Prototype folder** for every answer, as a repo-relative path including the project's folder (`game/Assets/_Prototypes/`), one line per project.
 
-## 6. Draft
+## 6. Offer the risk rules
+
+Offer both to `setup-project`'s Risk scoring section, recommending both. The `pr` skill's own signals miss them: `ProjectVersion.txt` counts as a doc, and an assembly definition passes as ordinary code once any test changes.
+
+```json
+{ "id": "unity-project-settings", "paths": ["**/ProjectSettings/**"], "level": 3, "reason": "applies project-wide: Editor version, physics, layers, input, player and quality settings" }
+{ "id": "unity-assemblies", "paths": ["**/*.asmdef", "**/*.asmref", "**/csc.rsp"], "level": 2, "reason": "changes what compiles together and on which platforms" }
+```
+
+## 7. Draft
 
 Start the draft from this seed and keep the title, the header line and **Project**. Add each other section only when it holds a value, and only its fields with values.
 

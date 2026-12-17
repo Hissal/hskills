@@ -196,7 +196,7 @@ The blast radius is the potential impact or scope of the changes introduced by t
 Every body carries a risk level for its current head, scored by an agent other than the author, so a reviewer or automation can gate on it. Score it after the rest of the body is drafted, and again on every new head:
 
 1. Run [risk-floor](scripts/risk-floor.py) with `--help` first, then with `--base` set to the PR's base branch. It needs python3 (python on Windows) and git. Its `floor:` is the lowest level the diff's paths and the project's own rules allow.
-2. Dispatch a fresh subagent on a small, fast model. Give it the path to [the scoring brief](references/RISK.md), the base and head, the risk-floor output, `Pack guides to ask:` with each guide the project's pack list names, and the body's **Door**, **Blast Radius** and **Not done** lines, and nothing of your own reasoning. It returns the **Risk** line.
+2. Dispatch a fresh subagent on a small, fast model. Give it the absolute paths of the worktree and of [the scoring brief](references/RISK.md), the base and head, the risk-floor output, `Pack guides to ask:` with each guide the project's pack list names, and the body's **Door**, **Blast Radius** and **Not done** lines, and nothing of your own reasoning. It returns the **Risk** line.
 3. Write that line into the body. Where the host has labels, set `risk:<n>` (creating it if missing) and remove every other `risk:` label.
 
 Where you cannot dispatch a subagent, score it yourself by the brief and end the line with `(self-scored)`.

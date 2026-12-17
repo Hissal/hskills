@@ -77,10 +77,13 @@ class RiskFloor(unittest.TestCase):
         self.write({"tests/test_main.py": "x\n"})
         self.assertEqual(self.run_floor(), ("floor: 2", ["deletes"]))
 
-    def test_lockfile_lines_do_not_count_toward_size(self) -> None:
-        self.write({"yarn.lock": "x\n" * 900, "src/app.py": "x = 2\n" * 200,
-                    "src/app_test.py": "x\n"})
-        self.assertEqual(self.run_floor(), ("floor: 2", ["deps", "size"]))
+    def test_size_alone_sets_no_floor(self) -> None:
+        self.write({"src/app.py": "x = 2\n" * 600, "src/app_test.py": "x\n"})
+        self.assertEqual(self.run_floor(), ("floor: 1", []))
+
+    def test_scene_change_is_not_untested_code(self) -> None:
+        self.write({"Assets/Scenes/Main.unity": "x\n" * 900, "Assets/Hero.prefab.meta": "x\n"})
+        self.assertEqual(self.run_floor(), ("floor: 1", []))
 
 
 if __name__ == "__main__":

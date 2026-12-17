@@ -20,6 +20,7 @@ Each level names the gate it is meant to feed.
 ## Rules
 
 - Start at the floor `risk-floor` printed and stay at or above it. A one-way door, by the author's word or by your reading, is 4.
+- Weigh size by what changed, never by the line count alone. Many lines of hand-written logic raise the level. Generated or serialized files (scenes, prefabs and assets, snapshots, generated code, fixtures, data files) and mechanical edits (a rename, a reformat, a move) barely do.
 - Raise the level for what paths cannot show: a behaviour change hidden in a small diff, a removed check or guard, a changed default, swallowed errors, a change to ordering, concurrency or retries.
 - Count evidence only when the body shows it ran on this head. A claim with no run behind it is an evidence gap.
 - Between two levels, take the higher.

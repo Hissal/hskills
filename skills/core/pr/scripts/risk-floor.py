@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""risk-floor: the lowest risk level a branch's diff allows, from its file paths and size.
+"""risk-floor: the lowest risk level a branch's diff allows, from its file paths.
 
   risk-floor.py [--base <ref>]
 
@@ -11,7 +11,8 @@ any language or layout. Prints KEY: value lines:
 
   base: <ref> <merge-base sha>
   files: <n>                          files changed
-  lines: <n>                          lines added plus removed, lockfiles left out
+  lines: <n>                          lines added plus removed, lockfiles left out;
+                                      context for the scorer, never a signal
   signal: <level> <name> (<paths>)    one per signal found, up to three example paths
   floor: <1-4>                        the highest signal level, 1 when none
 
@@ -19,13 +20,12 @@ Signals and their levels:
   3 data       migrations, schema files, .sql
   3 pipeline   CI, build, deploy and infrastructure files
   3 security   auth, permission, crypto and secret paths, .env files
-  3 size-large more than 500 lines changed
   2 deps       dependency manifests and lockfiles
   2 deletes    a file is deleted
-  2 size       more than 150 lines changed
   2 untested   code outside the signals above changed and no test file changed
 
-Docs and images raise no path signal. Level 4 never comes from paths: only a judgement that a change is a one-way door
+Docs, images and serialized assets (scenes, prefabs, materials and the like)
+raise no path signal and count as neither code nor tests. Level 4 never comes from paths: only a judgement that a change is a one-way door
 sets it. Exits 2 when it cannot find the base or run git.
 """
 from __future__ import annotations
@@ -60,6 +60,9 @@ TEST = re.compile(
 DOC = re.compile(
     r"\.(md|mdx|markdown|rst|txt|adoc|png|jpe?g|gif|webp|ico)$|(^|/)(docs?|licen[cs]es?)/"
     r"|(^|/)(license|licence|notice|changelog|authors)[^/]*$"
+    # serialized engine and design assets: scenes, prefabs, materials, animations
+    r"|\.(unity|prefab|asset|meta|mat|anim|controller|overridecontroller|physicmaterial"
+    r"|spriteatlas|uasset|umap|tscn|tres|scn|fbx|blend|psd|wav|ogg|mp3|ttf|otf)$"
 )
 
 SIGNALS = [  # (level, name, test on a lowercased path)
@@ -144,10 +147,6 @@ def main() -> int:
             tests = True
         elif not doc and not flagged:
             code = True
-    if lines > 500:
-        hit(3, "size-large", f"{lines} lines")
-    elif lines > 150:
-        hit(2, "size", f"{lines} lines")
     if code and not tests:
         hit(2, "untested", "no test file changed")
 

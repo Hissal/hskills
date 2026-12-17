@@ -159,6 +159,19 @@
       "command": ["osascript"], "text": "(shut ?down|restart)", "effect": "shuts down or restarts the host" },
 
     { "id": "git.reflect", "family": "git-discard", "tier": "reflection",
-      "command": ["git"], "check": "gitDiscard", "effect": "discards local work" }
+      "command": ["git"], "check": "gitDiscard", "effect": "discards local work" },
+
+    { "id": "proc.pkill", "family": "process-kill", "tier": "reflection",
+      "command": ["pkill", "killall"], "noArg": "^(-0|--help|--version)$",
+      "effect": "stops every process that matches, other sessions' and your own shell included. Instead, stop only what you started, by the PID or background-task ID you recorded when it started (TaskStop in Claude Code)" },
+    { "id": "proc.kill-pgrep", "family": "process-kill", "tier": "reflection", "shells": ["bash"],
+      "command": ["kill"], "text": "\\bpgrep\\s", "noArg": "^-0$",
+      "effect": "stops every process pgrep matches, other sessions' and your own shell included. Instead, stop only what you started, by the PID or background-task ID you recorded when it started (TaskStop in Claude Code)" },
+    { "id": "proc.dotnet-build-server", "family": "process-kill", "tier": "reflection",
+      "command": ["dotnet"], "sub": [["build-server", "shutdown"]],
+      "effect": "stops every .NET build server this user runs, so other sessions' builds lose theirs. Instead, leave them running: they are shared and exit when idle" },
+    { "id": "proc.gradle-stop", "family": "process-kill", "tier": "reflection",
+      "command": ["gradle", "gradlew"], "anyFlag": ["--stop"],
+      "effect": "stops every Gradle daemon of this version the user runs, so other sessions' builds lose theirs. Instead, leave them running: they are shared and exit when idle" }
   ]
 }

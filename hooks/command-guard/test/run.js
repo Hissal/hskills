@@ -188,6 +188,10 @@ try {
     check(r.denied, adapter + ': a changed directory needs its own pause');
     r = hook(adapter, payload('Bash', 'git reset --hard HEAD~1', { session_id: 'other-' + adapter }));
     check(r.denied, adapter + ': another session does not inherit a pause');
+    r = hook(adapter, payload('Bash', 'pkill -f server.js', sid));
+    check(r.denied && /REFLECTION PAUSE/.test(r.reason) && /background-task ID/.test(r.reason), adapter + ': a paused pattern kill names the alternative', JSON.stringify(r));
+    r = hook(adapter, payload('Bash', 'dotnet build-server shutdown', sid));
+    check(r.denied && /leave them running/.test(r.reason), adapter + ': a paused build-server shutdown says to leave the servers', JSON.stringify(r));
   }
 
   let r = hook('claude-code.js', payload('PowerShell', 'Stop-Computer -Force'));

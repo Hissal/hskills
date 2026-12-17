@@ -8,6 +8,13 @@ Done when you return exactly one line, naming every factor that set the level, f
 
 `**Risk:** <n>/4 at <short head SHA>: <factor>; <factor>`
 
+## Before you read the diff
+
+1. **Read the project's scoring notes** from the base: `git show <base>:docs/agents/risk.md`. Many projects have none.
+2. **Ask each pack guide you were given**, even when the diff looks clear: load it through the skill tool, ask what a change to this stack's files can hide, and read what it points you to. With no guide or no answer, carry on silently.
+
+Both can raise a level or show you how to read a file. Neither lowers a level the rules below set.
+
 ## Levels
 
 Each level names the gate it is meant to feed.
@@ -20,7 +27,6 @@ Each level names the gate it is meant to feed.
 ## Rules
 
 - Start at the floor `risk-floor` printed and stay at or above it. A one-way door, by the author's word or by your reading, is 4.
-- Learn what this project's files can hide before you judge them. Read its scoring notes from the base, `git show <base>:docs/agents/risk.md`, where that file exists, and ask the project's listed pack guides what a change to this stack's files can hide. Carry on silently when neither answers. Both can raise a level or show you how to read a file; neither lowers a level these rules set.
 - Score what the change does, never its line count. A repeated mechanical edit (a rename, a reformat, a move) counts once, as the one change behind it.
 - Read files a tool wrote (serialized, generated, config or data) for what differs: a value, a reference, something added or removed. Score that as you would the same change in code. Where you can't tell what changed, name it as an evidence gap and raise the level.
 - Raise the level for what paths cannot show: a behaviour change hidden in a small diff, a removed check or guard, a changed default, swallowed errors, a change to ordering, concurrency or retries.

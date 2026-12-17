@@ -8,6 +8,13 @@ Done when you return exactly one line, naming every factor that set the level, f
 
 `**Risk:** <n>/4 at <short head SHA>: <factor>; <factor>`
 
+## Before you read the diff
+
+1. **Read the project's scoring notes** from the base: `git show <base>:docs/agents/risk.md`. Many projects have none.
+2. **Ask each pack guide you were given**, even when the diff looks clear: load it through the skill tool, ask what a change to this stack's files can hide, and read what it points you to. With no guide or no answer, carry on silently.
+
+Both can raise a level or show you how to read a file. Neither lowers a level the rules below set.
+
 ## Levels
 
 Each level names the gate it is meant to feed.

@@ -33,6 +33,10 @@ One sub-block per section that writes one, in this order:
 
 [one-line summary of the added cases]. See `.agents/config/command-guard.json`.
 
+### Risk scoring
+
+[one-line summary of what the project adds to PR risk scoring]. See `.agents/config/risk-floor.json` and `docs/agents/risk.md`.
+
 ### Packs
 
 These are the project's pack guides. When a skill says to ask them for a need, load each one whose domain fits as a skill and state the need.

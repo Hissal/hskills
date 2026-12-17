@@ -22,15 +22,34 @@ Signals and their levels:
   2 deletes    a file is deleted
   2 untested   no test file changed, and neither docs, media nor a path signal
                above accounts for every changed file
+  3 scoring    the project's own scoring files changed, or its rules are unusable
+  project/<id> a rule the project added matched; its reason follows the paths
 
 Docs and media (images, audio, fonts, models) raise only deps and deletes.
 Every other file counts as behaviour, serialized and data files included.
-Level 4 never comes from paths: only a judgement that a change is a one-way door
-sets it. Exits 2 when it cannot find the base or run git.
+No built-in signal is level 4: that takes a project rule, or a judgement that the
+change is a one-way door.
+
+A project adds rules in .agents/config/risk-floor.json:
+
+  {"rules": [{"id": "billing", "paths": ["**/billing/**"], "level": 3,
+              "reason": "moves money"}]}
+
+  id      letters, digits, dots, dashes and underscores
+  paths   git glob patterns from the repository root; ** crosses folders
+  level   2, 3 or 4
+  reason  one line, shown to the scorer
+
+Rules only ever raise the floor. They are read from <base>, so a branch cannot
+drop a rule that flags it, and a new rule starts to count once it is merged.
+Unusable rules hold the floor at 3 until they are fixed on <base>.
+
+Exits 2 when it cannot find the base or run git.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -62,16 +81,23 @@ DOC_OR_MEDIA = re.compile(
     r"|\.(fbx|blend|psd|wav|ogg|mp3|ttf|otf)$"
 )
 
+RULES = ".agents/config/risk-floor.json"
+SCORING = re.compile(r"^(\.agents/config/risk-floor\.json|docs/agents/risk\.md)$")
+
 SIGNALS = [  # (level, name, test on a lowercased path)
     (3, "data", DATA.search),
     (3, "pipeline", PIPELINE.search),
     (3, "security", SECURITY.search),
     (2, "deps", DEPS.search),
+    (3, "scoring", SCORING.search),
 ]
+# these match even a path with a doc extension, such as requirements.txt
+DOCS_TOO = {"deps", "scoring"}
 
 
 def git(*args: str) -> str:
-    done = subprocess.run(["git", *args], capture_output=True, text=True)
+    done = subprocess.run(["git", *args], capture_output=True, encoding="utf-8",
+                          errors="replace")
     if done.returncode != 0:
         raise RuntimeError(done.stderr.strip() or f"git {' '.join(args)} failed")
     return done.stdout
@@ -90,12 +116,37 @@ def default_base() -> str:
     raise RuntimeError("no base: pass --base <ref>")
 
 
+def project_rules(base: str) -> list[dict]:
+    """The rules on <base>; ValueError when the file there cannot be used."""
+    if not git("ls-tree", "--full-tree", "--name-only", base, "--", RULES).strip():
+        return []
+    data = json.loads(git("show", f"{base}:{RULES}"))
+    rules = data.get("rules") if isinstance(data, dict) else None
+    if not isinstance(rules, list):
+        raise ValueError("no rules array")
+    for n, rule in enumerate(rules, 1):
+        if not isinstance(rule, dict):
+            raise ValueError(f"rule {n} is not an object")
+        name, paths, level, reason = (rule.get(k) for k in ("id", "paths", "level", "reason"))
+        if not (isinstance(name, str) and re.fullmatch(r"[\w.-]+", name)):
+            raise ValueError(f"rule {n} has no usable id")
+        if not (isinstance(paths, list) and paths
+                and all(isinstance(p, str) and p and not p.startswith("/") for p in paths)):
+            raise ValueError(f"rule {name}: paths must be patterns from the repository root")
+        if type(level) is not int or level not in (2, 3, 4):
+            raise ValueError(f"rule {name}: level must be 2, 3 or 4")
+        if not (isinstance(reason, str) and reason.strip() and reason.isprintable()):
+            raise ValueError(f"rule {name}: reason must be one line of text")
+    return rules
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--base", help="the ref the branch merges into")
     args = parser.parse_args()
+    sys.stdout.reconfigure(errors="backslashreplace")
     try:
         base = args.base or default_base()
         merge_base = git("merge-base", base, "HEAD").strip()
@@ -123,8 +174,7 @@ def main() -> int:
         doc = bool(DOC_OR_MEDIA.search(low))
         flagged = False
         for level, name, test in SIGNALS:
-            # a manifest can carry a doc extension, such as requirements.txt
-            if (name == "deps" or not doc) and test(low):
+            if (name in DOCS_TOO or not doc) and test(low):
                 hit(level, name, path)
                 flagged = True
         if letter == "D":
@@ -136,11 +186,24 @@ def main() -> int:
     if behaviour and not tests:
         hit(2, "untested", "no test file changed")
 
+    reasons: dict[str, str] = {}
+    try:
+        for rule in project_rules(base):
+            # --no-renames lists both ends of a move, so moving a file out still matches
+            hits = git("diff", "--name-only", "--no-renames", "-z", merge_base, "HEAD", "--",
+                       *(f":(top,glob){p}" for p in rule["paths"])).split("\0")[:-1]
+            for path in hits:
+                hit(rule["level"], f"project/{rule['id']}", path)
+            reasons[f"project/{rule['id']}"] = f": {rule['reason']}"
+    except (ValueError, RuntimeError) as err:
+        problem = " ".join(str(err).split())
+        hit(3, "scoring", f"{RULES} on {base} is unusable: {problem}")
+
     print(f"base: {base} {merge_base[:12]}")
     print(f"files: {len(files)}")
     for (level, name), paths in sorted(found.items(), key=lambda kv: (-kv[0][0], kv[0][1])):
         more = f", +{len(paths) - 3} more" if len(paths) > 3 else ""
-        print(f"signal: {level} {name} ({', '.join(paths[:3])}{more})")
+        print(f"signal: {level} {name} ({', '.join(paths[:3])}{more}){reasons.get(name, '')}")
     print(f"floor: {max((level for level, _ in found), default=1)}")
     return 0
 

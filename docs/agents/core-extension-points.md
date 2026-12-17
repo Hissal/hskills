@@ -19,6 +19,10 @@ Added by the [core review](https://github.com/Hissal/hskills/issues/45#issuecomm
 - `triage`: classifying stack involvement, reproduction/completion tools and environment, and required human participation.
 - `delegating`: stack-specific shared resources and isolation constraints whenever assessing parallel work. This serves any calling workflow, not only `implement-spec`.
 
+Added with project risk rules, after [#463](https://github.com/Hissal/hskills/pull/463):
+
+- `pr` risk scoring: what a change to this stack's files can hide. A pack's `SETUP.md` can also offer path rules for the project's `.agents/config/risk-floor.json`.
+
 ## Review and evidence
 
 Decided in [Review and second opinions](https://github.com/Hissal/hskills/issues/36#issuecomment-6165955938) and [Evidence and change safety](https://github.com/Hissal/hskills/issues/37#issuecomment-6166888190):

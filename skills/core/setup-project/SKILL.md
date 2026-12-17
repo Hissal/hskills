@@ -22,7 +22,7 @@ Six steps in this order, whatever the project's starting state. Each step ends o
 
 A choice the project's configuration already records is **settled**: state it in one line and keep it, without asking. Reopen a settled choice only when exploration contradicts it (the tracker file names GitHub and the remote now points at GitLab) or the user asks to change it.
 
-An `## Agent skills` block is **in place** once it holds a core sub-block. A block holding only what a one-pack run can write (`### Packs`, `### Guard extensions`, `### Setup handoff`) has settled no core choice, so a full run takes every section as a first run would, and still updates that block where it is.
+An `## Agent skills` block is **in place** once it holds a core sub-block. A block holding only what a one-pack run can write (`### Packs`, `### Guard extensions`, `### Risk scoring`, `### Setup handoff`) has settled no core choice, so a full run takes every section as a first run would, and still updates that block where it is.
 
 ### 1. Orient
 
@@ -35,7 +35,7 @@ Look at the current repo to understand its starting state. Read whatever exists;
 - `docs/agents/`: read every file this skill's prior output could be. These are the settled choices, apart from `docs/agents/setup-handoff.md`, which holds [open questions](#open-questions) to bring back first, and `docs/agents/setup-research/`, the saved evidence behind them and past choices.
 - Test, lint and build commands: package scripts, task runners, CI workflows.
 - Style tooling configuration, and any written coding guide.
-- `.agents/config/`: guard extensions already recorded.
+- `.agents/config/`: guard extensions and risk rules already recorded.
 - `.scratch/`: a sign that a local-markdown issue tracker convention is already in use
 - Monorepo signals: a `pnpm-workspace.yaml`, a `workspaces` field in `package.json`, or a populated `packages/*` with its own `src/`. These are present only in a genuinely large multi-package repo; their absence means single-context, which is almost every repo.
 - Harness configuration: `.codex/` means Codex, `opencode.json` means OpenCode, and `.claude/` with more than `skills/` means Claude Code. `.claude/skills/`, `.agents/` and `skills-lock.json` show what is installed and name no harness: setup writes them itself, and many harnesses share `.agents/`.
@@ -212,6 +212,10 @@ On **yes**, write no file and no sub-block. Otherwise write `docs/agents/evidenc
 ### Guard extensions
 
 Only when a selected pack's `SETUP.md` offers guard extensions, read [guard-extensions.md](references/guard-extensions.md) and record the selection. With no offer, skip this section.
+
+### Risk scoring
+
+Only when a selected pack's `SETUP.md` offers risk rules, or the owner asks for their own, read [risk-rules.md](references/risk-rules.md) and record them. Otherwise skip this section.
 
 ### Packs
 

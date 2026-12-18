@@ -64,7 +64,7 @@ function unavailable() {
 }
 
 function git(cwd, ...args) {
-  const run = spawnSync('git', ['-c', 'user.name=dev', '-c', 'user.email=dev@example.invalid', ...args], {cwd, encoding: 'utf8', env: {...process.env, GIT_CONFIG_GLOBAL: os.devNull}});
+  const run = spawnSync('git', ['-c', 'user.name=dev', '-c', 'user.email=dev@example.invalid', ...args], {cwd, encoding: 'utf8', env: {...process.env, GIT_CONFIG_GLOBAL: '/dev/null'}});
   if (run.status !== 0) throw new Error(`git ${args[0]} failed: ${run.stderr}`);
   return run.stdout;
 }

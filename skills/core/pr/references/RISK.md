@@ -17,11 +17,11 @@ Both can raise a level or show you how to read a file. Neither lowers a level th
 
 ## Levels
 
-Each level names the gate it is meant to feed.
+Set the level by the **harm** of a wrong merge: what it costs the people and agents it reaches before someone reverts it, and what the revert leaves behind. How many it reaches sets no level by itself. Each level names the gate it is meant to feed.
 
 1. **Low**: docs, tests, comments, or a small two-way change whose behaviour the evidence covers. Gate: eligible for automated merge.
-2. **Moderate**: an ordinary two-way change confined to one area, its behaviour covered by evidence or tests. Gate: one agent review.
-3. **High**: changes what others depend on (a public API or output format, a default, data handling, dependencies, CI or deploy, auth or secrets), spans several modules, or changes behaviour the evidence leaves unchecked. Gate: human review.
+2. **Moderate**: an ordinary two-way change confined to one area, its behaviour covered by evidence or tests. It may reach everyone who uses that area when the harm is at most a pause, a retry or a visible error, and a revert ends it. Gate: one agent review.
+3. **High**: the harm lands before a revert can, or outlasts it. The change can break or silently alter what others depend on (a public API or output format, a default, data handling, dependencies, CI or deploy, auth or secrets), removes or loosens a check or guard, adds a mechanism unlike any the project already runs, spans several modules, or changes behaviour the evidence leaves unchecked. Gate: human review.
 4. **Critical**: a one-way door. It drops or rewrites data with no way back, removes or breaks a published interface, publishes a release, or has effects outside the repository that cannot be recalled. Gate: human review and the owner's sign-off.
 
 ## Rules

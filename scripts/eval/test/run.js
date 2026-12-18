@@ -502,3 +502,4 @@ child.stdout.pipe(process.stdout);`);
 } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 require('./required-cases/test.js');
 require('./scope.js');
+require('./isolate.js');

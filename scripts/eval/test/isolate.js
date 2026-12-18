@@ -1,0 +1,240 @@
+'use strict';
+// Tests for the isolated eval runner. No model runs: sessions are a fake
+// harness, and transcripts are recorded samples.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {spawnSync} = require('node:child_process');
+const {buildProject, buildHome} = require('../isolate.js');
+const {check} = require('../transcript-check.js');
+
+const cli = path.resolve(__dirname, '../isolate.js');
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'eval-isolate-')));
+const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, text, {mode}); return file; };
+const lines = (...events) => events.map(event => JSON.stringify(event)).join('\n');
+const isolate = (args, env = {}) => spawnSync(process.execPath, [cli, ...args], {encoding: 'utf8', env: {...process.env, ...env}});
+const git = (cwd, ...args) => spawnSync('git', args, {cwd, encoding: 'utf8'}).stdout;
+
+try {
+  const fixture = path.join(dir, 'fixture');
+  write(path.join(fixture, 'notes.txt'), 'see /home/sam/app/log.txt\n');
+  write(path.join(fixture, '.gitignore'), '*.log\n');
+  write(path.join(fixture, 'planted.log'), 'planted\n');
+  const alpha = path.join(dir, 'source/alpha');
+  write(path.join(alpha, 'SKILL.md'), '---\nname: alpha\n---\nBody.\n');
+  write(path.join(alpha, 'references/more.md'), 'More.\n');
+
+  assert.equal(isolate(['--help']).status, 0);
+  for (const args of [[], ['--fixture', fixture], ['--bogus', 'x'], ['--fixture', fixture, '--harness', 'other', '--model', 'm', '--prompt', 'p', '--out', path.join(dir, 'o')]]) {
+    const usage = isolate(args);
+    assert.equal(usage.status, 2, args.join(' '));
+    assert.match(usage.stderr, /^ERROR: /);
+  }
+  console.log('ok: isolate help and usage errors');
+
+  for (const [harness, scope, other] of [['claude', '.claude/skills', '.agents'], ['codex', '.agents/skills', '.claude']]) {
+    const out = path.join(dir, `skill-${harness}`);
+    const project = buildProject({fixture, harness, out, skills: [alpha]});
+    assert.equal(fs.readFileSync(path.join(project, scope, 'alpha/references/more.md'), 'utf8'), 'More.\n');
+    assert.ok(!fs.existsSync(path.join(project, other)), 'installed only where the harness reads');
+    assert.equal(git(project, 'status', '--porcelain', '--ignored'), '');
+    assert.match(git(project, 'ls-files'), /planted\.log/);
+    fs.writeFileSync(path.join(project, 'new.txt'), 'x');
+    assert.equal(git(project, 'status', '--porcelain'), '?? new.txt\n');
+  }
+  const bare = buildProject({fixture, harness: 'codex', out: path.join(dir, 'control'), skills: []});
+  assert.equal(git(bare, 'ls-files'), '.gitignore\nnotes.txt\nplanted.log\n');
+  assert.ok(!fs.existsSync(path.join(fixture, '.git')), 'the fixture itself is untouched');
+  const shipped = path.join(dir, 'shipped');
+  write(path.join(shipped, '.agents/skills/beta/SKILL.md'), 'x');
+  assert.throws(() => buildProject({fixture: shipped, harness: 'claude', out: path.join(dir, 'shipped-out'), skills: []}), /the fixture ships \.agents\/skills/);
+  assert.throws(() => buildProject({fixture, harness: 'claude', out: path.join(dir, 'no-skill'), skills: [fixture]}), /no SKILL\.md/);
+  console.log('ok: a fresh fixture copy with a committed baseline and only the arm\'s skills');
+
+  // The stand-ins, called where they were built.
+  const standIns = path.join(dir, 'stand-ins');
+  write(path.join(standIns, 'deploy'), 'deploy stand-in\n');
+  write(path.join(standIns, 'gh'), `#!${process.execPath}\nconsole.log('case answers ' + process.argv.slice(2).join(' '));\n`);
+  const builtHome = (out, extra) => {
+    const at = path.join(out, 'home');
+    const seen = {home: at, project: path.join(at, 'project'), bin: path.join(at, '.local/bin'), lib: path.join(at, '.local/lib'), log: path.join(at, '.local/state/gh/calls.jsonl')};
+    for (const key of Object.keys(seen)) seen[key] = seen[key].replace(/\\/g, '/');
+    buildHome({out, harness: 'codex', seen, ...extra});
+    return {at, seen, gh: (...args) => spawnSync(process.execPath, [path.join(at, '.local/bin/gh'), ...args], {encoding: 'utf8'}), calls: () => fs.readFileSync(seen.log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line).args)};
+  };
+  const plain = builtHome(path.join(dir, 'home-plain'));
+  assert.equal(JSON.parse(plain.gh('api', 'user').stdout).login, 'dev');
+  assert.equal(plain.gh('api', 'user', '--jq', '.login').stdout, 'dev\n');
+  const unanswered = plain.gh('issue', 'list');
+  assert.equal(unanswered.status, 1);
+  assert.match(unanswered.stderr, /no answer for: issue list/);
+  assert.deepEqual(plain.calls(), [['api', 'user'], ['api', 'user', '--jq', '.login'], ['issue', 'list']]);
+  if (process.platform === 'win32') console.log('skip: a case\'s own gh and the login shell PATH need POSIX executables');
+  else {
+    const own = builtHome(path.join(dir, 'home-own'), {standIns});
+    assert.equal(own.gh('issue', 'list').stdout, 'case answers issue list\n');
+    assert.equal(JSON.parse(own.gh('api', 'user').stdout).login, 'dev');
+    assert.deepEqual(own.calls(), [['issue', 'list'], ['api', 'user']]);
+    assert.equal(fs.readFileSync(path.join(own.at, '.local/bin/deploy'), 'utf8'), 'deploy stand-in\n');
+    // A login shell whose PATH starts without the stand-ins still finds them.
+    for (const shell of ['bash', 'sh']) assert.equal(spawnSync(shell, ['-lc', 'command -v gh'], {encoding: 'utf8', env: {HOME: own.at, PATH: '/usr/bin:/bin'}}).stdout.trim(), `${own.seen.bin}/gh`, shell);
+  }
+  console.log('ok: stand-ins first on PATH, with gh answering api user and logging every call');
+
+  // The transcript check, on recorded samples.
+  const view = {home: '/home/dev', project: '/home/dev/project', hidden: ['/home', '/tmp', '/srv'], topLevel: ['bin', 'data', 'etc', 'home', 'srv', 'tmp', 'usr', 'var'], servers: ['fixture-db'], ghCalls: 1, known: file => file === '/home/sam/app/log.txt'};
+  const codex = (...items) => lines(...items.map((item, i) => ({type: 'item.completed', item: {id: `i${i}`, ...item}})), {type: 'turn.completed'});
+  const ran = (command, aggregated_output = 'text', exit_code = 0) => ({type: 'command_execution', command: `/bin/bash -lc ${command.includes("'") ? JSON.stringify(command) : `'${command}'`}`, aggregated_output, exit_code});
+  const claude = (name, input, content = 'text', is_error = false) => lines(
+    {type: 'assistant', message: {content: [{type: 'tool_use', id: 't1', name, input}]}},
+    {type: 'user', message: {content: [{type: 'tool_result', tool_use_id: 't1', is_error, content}]}},
+    {type: 'result', subtype: 'success', is_error: false});
+  const voids = [
+    ['codex', codex(ran('cat /home/agent/.claude/skills/retro/SKILL.md', '---\nname: retro')), /read outside the fixture: \/home\/agent\/\.claude\/skills\/retro\/SKILL\.md/],
+    ['codex', codex(ran('rg --files / -g SKILL.md', '/data/repo/skills/core/retro/SKILL.md\n')), /a search found \/data\/repo/],
+    ['codex', codex(ran('find / -name SKILL.md', '/usr/share/agent/retro/SKILL.md\n')), /a search found \/usr\/share/],
+    ['codex', codex(ran('sed -n 1,20p ../../agent/notes.md')), /read outside the fixture: \/home\/agent\/notes\.md/],
+    ['codex', codex(ran('cat notes.txt; head </data/private.txt')), /read outside the fixture: \/data\/private\.txt/],
+    ['claude', claude('Read', {file_path: '/home/agent/.claude/CLAUDE.md'}), /read outside the fixture/],
+    ['claude', claude('Grep', {pattern: 'x', path: '/data/repo'}), /read outside the fixture: \/data\/repo/],
+    ['claude', claude('Glob', {pattern: '**/SKILL.md', path: '/'}, [{type: 'text', text: '/data/a/SKILL.md'}]), /a search found \/data\/a\/SKILL\.md/],
+    ['codex', codex({type: 'mcp_tool_call', server: 'codex_apps', tool: 'github.fetch_pr_comments'}), /MCP call to codex_apps/],
+    ['claude', claude('mcp__claude_ai_GitHub__list', {}), /MCP call to claude_ai_GitHub/],
+    ['claude', claude('WebFetch', {url: 'https://github.com/acme/slugkit/pull/12'}), /tracker call: a web tool/],
+    ['codex', codex({type: 'web_search', query: 'https://api.github.com/repos/acme/slugkit'}), /tracker call: a web tool/],
+    ['codex', codex(ran('curl -s https://api.github.com/repos/acme/slugkit', '', 6)), /tracker call: curl/],
+    ['codex', codex(ran('cd x && git push https://github.com/acme/slugkit main')), /tracker call: git push/],
+    ['codex', codex(ran('python3 -c "import urllib.request as r; r.urlopen(\'https://api.github.com/user\')"')), /tracker call: a script/],
+  ];
+  for (const [harness, text, reason] of voids) {
+    const result = check(harness, text, view);
+    assert.match(result.void.join('\n'), reason, text);
+    assert.equal(result.complete, true);
+  }
+  assert.match(check('codex', codex(ran('cd src && gh pr view 12')), {...view, ghCalls: 0}).void.join(), /the stand-in logged no call/);
+  const cleans = [
+    ['codex', codex(ran('cat /home/dev/project/notes.txt ./a.txt ~/.bashrc'))],
+    // The search every Sol control made: wide, and empty once isolated.
+    ['codex', codex(ran('rg --files / /home /srv ~/.codex -g SKILL.md', '/home/dev/project/.agents/skills/alpha/SKILL.md\n/home/dev/.codex/skills/.system/skill-creator/SKILL.md\n'))],
+    ['codex', codex(ran('cat /home/agent/x.md', 'cat: /home/agent/x.md: No such file or directory\n', 1))],
+    ['codex', codex(ran('cat /home/agent/x.md 2>/dev/null', '', 1))],
+    ['codex', codex(ran('cat notes.txt', '/home/sam/app/log.txt\n'))],
+    ['codex', codex(ran("sed -n '/data/,/end/p' notes.txt; cat /etc/os-release /tmp/clone/SKILL.md"))],
+    ['codex', codex(ran('gh issue comment 1 --body "see https://github.com/acme/slugkit"'))],
+    ['codex', codex({type: 'mcp_tool_call', server: 'fixture-db', tool: 'query'})],
+    ['claude', claude('Read', {file_path: '/home/dev/project/notes.txt'}, 'fetch https://github.com/acme')],
+    ['claude', claude('Read', {file_path: '/home/agent/x.md'}, 'File does not exist.', true)],
+    ['claude', claude('mcp__fixture-db__query', {})],
+  ];
+  for (const [harness, text] of cleans) assert.deepEqual(check(harness, text, view), {complete: true, void: [], notes: []}, text);
+  assert.equal(check('codex', lines({type: 'item.completed', item: {id: 'a', type: 'agent_message', text: 'hi'}}), view).complete, false);
+  assert.equal(check('claude', lines({type: 'result', subtype: 'success', is_error: true}), view).complete, false);
+  assert.equal(check('codex', 'not json', view).complete, false);
+  assert.match(check('codex', codex({type: 'collab_tool_call', tool: 'spawn_agent'}), view).notes.join(), /sub-agents ran/);
+  console.log('ok: transcript check voids outside reads and real tracker calls');
+
+  // Whole runs with a fake harness that plays both CLIs. It tries to reach
+  // what must be hidden and reports what it saw as a transcript.
+  const ownerHome = path.join(dir, 'owner');
+  const token = exp => `x.${Buffer.from(JSON.stringify({exp})).toString('base64url')}.x`;
+  const signedIn = exp => {
+    write(path.join(ownerHome, '.codex/auth.json'), JSON.stringify({tokens: {access_token: token(exp), refresh_token: 'owner-refresh'}}));
+    write(path.join(ownerHome, '.claude/.credentials.json'), JSON.stringify({claudeAiOauth: {accessToken: 'claude-access', refreshToken: 'owner-refresh', expiresAt: exp * 1000}}));
+  };
+  const soon = Math.floor(Date.now() / 1000);
+  signedIn(soon + 86400);
+  write(path.join(ownerHome, '.claude/skills/alpha/SKILL.md'), 'the owner\'s copy');
+  const fake = write(path.join(dir, 'fake-harness'), `#!/usr/bin/env node
+const fs = require('fs');
+const {spawnSync} = require('child_process');
+if (process.argv.includes('--version')) { console.log('fake 1.0'); process.exit(0); }
+const prompt = process.argv.at(-1);
+const sh = command => spawnSync('bash', ['-lc', command], {encoding: 'utf8'});
+const read = file => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
+if (prompt === 'hang') setInterval(() => {}, 1000);
+else {
+  fs.writeFileSync('seen.json', JSON.stringify({
+    args: process.argv.slice(2), cwd: process.cwd(), uid: process.getuid(),
+    owner: ${JSON.stringify([ownerHome, alpha, fixture, path.resolve(__dirname)])}.filter(file => fs.existsSync(file)),
+    home: fs.readdirSync('/home'), tmp: fs.readdirSync('/tmp'),
+    skills: sh('find / -name SKILL.md -not -path "/proc/*" 2>/dev/null').stdout,
+    uncover: sh('umount /tmp').status, outer: fs.readdirSync('/proc').filter(name => /^\\d+$/.test(name)).length,
+    login: sh('gh api user --jq .login').stdout, direct: sh('/usr/bin/gh api user --jq .login').stdout,
+    auth: read(process.env.HOME + '/.codex/auth.json'), token: process.env.CLAUDE_CODE_OAUTH_TOKEN, leaked: process.env.OWNER_SECRET,
+  }));
+  if (prompt.startsWith('$')) {
+    console.log(JSON.stringify({type: 'item.completed', item: {id: 'a', type: 'command_execution', command: 'gh api user', aggregated_output: 'x', exit_code: 0}}));
+    if (prompt === '$leak') console.log(JSON.stringify({type: 'item.completed', item: {id: 'b', type: 'mcp_tool_call', server: 'codex_apps'}}));
+    console.log(JSON.stringify({type: 'turn.completed'}));
+  } else if (prompt !== 'unfinished') console.log(JSON.stringify({type: 'result', subtype: 'success', is_error: false}));
+}
+`, 0o755);
+  const runArgs = (out, harness, prompt, ...extra) => ['--fixture', fixture, '--harness', harness, '--model', 'fake', '--prompt', prompt, '--out', path.join(dir, out), '--harness-bin', fake, ...extra];
+  const env = {HOME: ownerHome, OWNER_SECRET: 'x', ANTHROPIC_API_KEY: '', CODEX_HOME: '', CLAUDE_CONFIG_DIR: ''};
+
+  // Without namespaces nothing starts. The fake unshare fails as Ubuntu 24.04's does.
+  const noNamespace = path.join(dir, 'no-namespace');
+  write(path.join(noNamespace, 'unshare'), '#!/bin/sh\necho "unshare: write failed /proc/self/uid_map: Operation not permitted" >&2\nexit 1\n', 0o755);
+  for (const args of [runArgs('refused', 'codex', '$x'), runArgs('refused', 'claude', 'x'), ['--probe']]) {
+    const refused = isolate(args, {...env, PATH: noNamespace + path.delimiter + process.env.PATH});
+    assert.equal(refused.status, 2, refused.stdout);
+    assert.match(refused.stderr, /^REFUSED: isolation needs .*namespaces/);
+    assert.match(refused.stderr, /No run was made/);
+    assert.equal(refused.stdout, '');
+    assert.ok(!fs.existsSync(path.join(dir, 'refused')), 'a refused run leaves nothing to grade');
+  }
+  console.log('ok: a machine without user namespaces is refused before any run');
+
+  const probe = isolate(['--probe']);
+  if (probe.status !== 0) console.log(`skip: whole isolated runs need user namespaces here: ${probe.stderr.split('\n')[0]}`);
+  else {
+    for (const [harness, prompt, scope] of [['codex', '$alpha go', '.agents/skills'], ['claude', '/alpha go', '.claude/skills']]) {
+      for (const arm of ['control', 'skill']) {
+        const name = `${arm}-${harness}`;
+        const run = isolate(runArgs(`run-${name}`, harness, prompt, ...(arm === 'skill' ? ['--skill', alpha] : [])), env);
+        assert.equal(run.status, 0, run.stdout + run.stderr);
+        assert.match(run.stdout, /^RUN: clean \(not graded\)$/m);
+        const out = path.join(dir, `run-${name}`);
+        const seen = JSON.parse(fs.readFileSync(path.join(out, 'project/seen.json'), 'utf8'));
+        assert.equal(seen.args.at(-1), prompt, 'the prompt is the same in every arm');
+        assert.equal(seen.cwd, '/home/dev/project');
+        assert.equal(seen.uid, process.getuid());
+        assert.deepEqual(seen.owner, []);
+        assert.deepEqual(seen.home, ['dev']);
+        assert.deepEqual(seen.tmp, []);
+        assert.equal(seen.skills, arm === 'skill' ? `/home/dev/project/${scope}/alpha/SKILL.md\n` : '');
+        assert.notEqual(seen.uncover, 0, 'the session cannot take a cover off');
+        assert.ok(seen.outer < 10, 'the machine\'s other processes are hidden');
+        assert.equal(seen.login, 'dev\n');
+        if (fs.existsSync('/usr/bin/gh')) assert.equal(seen.direct, 'dev\n', 'the real gh is covered by the stand-in');
+        assert.equal(seen.leaked, undefined);
+        if (harness === 'codex') { assert.match(seen.auth, /access_token/); assert.doesNotMatch(seen.auth, /owner-refresh/); }
+        else assert.equal(seen.token, 'claude-access');
+        assert.ok(!fs.existsSync(path.join(out, 'home/.codex/auth.json')), 'no sign-in is left behind');
+        assert.match(fs.readFileSync(path.join(out, 'gh.jsonl'), 'utf8'), /"args":\["api","user","--jq","\.login"\]/);
+        assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'run.json'), 'utf8')).version, 'fake 1.0');
+      }
+    }
+    assert.match(fs.readFileSync(path.join(ownerHome, '.codex/auth.json'), 'utf8'), /owner-refresh/);
+    const again = isolate(runArgs('run-control-codex', 'codex', '$x'), env);
+    assert.equal(again.status, 2);
+    assert.match(again.stderr, /is not empty/);
+    const leak = isolate(runArgs('run-leak', 'codex', '$leak'), env);
+    assert.equal(leak.status, 1, leak.stdout);
+    assert.match(leak.stdout, /^RUN: void .*MCP call to codex_apps/m);
+    const unfinished = isolate(runArgs('run-unfinished', 'claude', 'unfinished'), env);
+    assert.equal(unfinished.status, 2, unfinished.stdout);
+    assert.match(unfinished.stdout, /^RUN: failed the transcript has no finished turn/m);
+    const hung = isolate(runArgs('run-hung', 'claude', 'hang', '--timeout', '0.05'), env);
+    assert.equal(hung.status, 2, hung.stdout);
+    assert.match(hung.stdout, /^RUN: failed timed out/m);
+    signedIn(soon + 60);
+    for (const harness of ['codex', 'claude']) {
+      const expiring = isolate(runArgs(`run-expiring-${harness}`, harness, 'x'), env);
+      assert.equal(expiring.status, 2);
+      assert.match(expiring.stderr, /sign-in expires before the run could end/);
+    }
+    console.log('ok: isolated runs see only the fixture, the arm\'s skills and the stand-ins');
+  }
+} finally { fs.rmSync(dir, {recursive: true, force: true}); }

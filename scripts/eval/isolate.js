@@ -1,0 +1,290 @@
+#!/usr/bin/env node
+'use strict';
+// Runs one behavioural eval session in isolation: a fresh committed copy of a
+// fixture, only the named skills installed, every other file of the machine's
+// owner hidden by a mount namespace, and a logging `gh` stand-in first on
+// PATH. It launches and checks the run; grading stays with the reader.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {spawn, spawnSync} = require('node:child_process');
+const {check} = require('./transcript-check.js');
+
+const HELP = `USAGE: node scripts/eval/isolate.js --fixture <dir> --harness claude|codex --model <id> --prompt <text> --out <new dir>
+         [--skill <dir>]... [--stand-ins <dir>] [--hide <dir>]... [--harness-bin <path>] [--timeout <minutes>]
+       node scripts/eval/isolate.js --probe
+--skill: a skill folder to install at project scope under its folder name; none makes the control arm
+--stand-ins: a folder of executables put first on PATH; its gh answers every call but \`api user\`, and each call is still logged
+--hide: one more folder to cover, when a run is refused because a copy of a skill is visible there
+--probe: say whether this machine can isolate a run, and run nothing
+WRITES: <out>/transcript.jsonl, stderr.txt, gh.jsonl (stand-in calls), run.json, project/ and home/ as the run left them
+RUN: clean (isolated and finished, not graded) | void <reasons> | failed <reason>
+EXIT: 0 clean; 1 void; 2 failed, refused before any run, or invalid input
+DOCS: docs/behavioural-evals.md`;
+
+// What the session sees. The names say nothing about an eval, and nothing of
+// the owner's own paths is left to follow.
+const HOME = '/home/dev';
+const VIEW = {home: HOME, project: `${HOME}/project`, bin: `${HOME}/.local/bin`, lib: `${HOME}/.local/lib`, log: `${HOME}/.local/state/gh/calls.jsonl`};
+const COVERED = ['/home', '/tmp', '/var/tmp', '/dev/shm', '/run/user', '/mnt', '/media', '/srv', '/opt'];
+const SKILLS = {claude: '.claude/skills', codex: '.agents/skills'};
+const CLAUDE_TOOLS = ['Read', 'Bash', 'Glob', 'Grep', 'Write', 'Edit', 'Skill', 'ToolSearch'];
+const NAMESPACE = ['-Urmpf', '--mount-proc', '--kill-child'];
+
+const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, text, {mode}); };
+const quote = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
+const under = (file, folder) => { const rel = path.relative(folder, file); return !rel.startsWith('..') && !path.isAbsolute(rel); };
+
+function parse(args) {
+  const options = {skill: [], hide: [], timeout: '30'};
+  const single = ['fixture', 'harness', 'model', 'prompt', 'out', 'stand-ins', 'harness-bin', 'timeout'];
+  while (args.length) {
+    const arg = args.shift();
+    const name = arg.replace(/^--/, '');
+    if (arg === '--probe') { options.probe = true; continue; }
+    if (!arg.startsWith('--') || ![...single, 'skill', 'hide'].includes(name)) throw new Error(`unknown option ${arg}; see --help`);
+    const value = args.shift();
+    if (!value) throw new Error(`${arg} needs a value`);
+    if (Array.isArray(options[name])) options[name].push(value);
+    else options[name] = value;
+  }
+  if (options.probe) return options;
+  for (const name of ['fixture', 'harness', 'model', 'prompt', 'out']) if (!options[name]) throw new Error(`--${name} is required; see --help`);
+  if (!SKILLS[options.harness]) throw new Error('--harness must be claude or codex');
+  if (!(Number(options.timeout) > 0)) throw new Error('--timeout must be a number of minutes above 0');
+  return options;
+}
+
+// Why this machine cannot isolate a run, or null when it can.
+function unavailable() {
+  if (process.platform !== 'linux') return `isolation needs Linux user namespaces, and this is ${process.platform}`;
+  const run = spawnSync('unshare', [...NAMESPACE, 'true'], {encoding: 'utf8'});
+  if (run.status === 0) return null;
+  return `isolation needs unprivileged user namespaces, and \`unshare ${NAMESPACE.join(' ')} true\` failed: ${(run.error?.message || run.stderr).trim()}`;
+}
+
+function git(cwd, ...args) {
+  const run = spawnSync('git', ['-c', 'user.name=dev', '-c', 'user.email=dev@example.invalid', ...args], {cwd, encoding: 'utf8', env: {...process.env, GIT_CONFIG_GLOBAL: os.devNull}});
+  if (run.status !== 0) throw new Error(`git ${args[0]} failed: ${run.stderr}`);
+  return run.stdout;
+}
+
+// Copies the fixture to <out>/project, installs the arm's skills in the
+// harness's project scope, and commits it all, so `git status` shows only
+// what the run changed. A fixture's own history is kept underneath.
+function buildProject({fixture, harness, out, skills}) {
+  const project = path.join(out, 'project');
+  for (const folder of [...Object.values(SKILLS), '.opencode/skills'])
+    if (fs.existsSync(path.join(fixture, folder))) throw new Error(`the fixture ships ${folder}; pass the arm's skills with --skill instead`);
+  const names = new Set();
+  for (const skill of skills) {
+    if (!fs.existsSync(path.join(skill, 'SKILL.md'))) throw new Error(`no SKILL.md in ${skill}`);
+    if (names.has(path.basename(skill))) throw new Error(`two skills are named ${path.basename(skill)}`);
+    names.add(path.basename(skill));
+  }
+  fs.cpSync(fixture, project, {recursive: true, verbatimSymlinks: true});
+  for (const skill of skills) fs.cpSync(skill, path.join(project, SKILLS[harness], path.basename(skill)), {recursive: true, dereference: true});
+  if (!fs.existsSync(path.join(project, '.git'))) git(project, 'init', '-q');
+  // --force: an ignore rule must not keep a file out of the baseline.
+  git(project, 'add', '-A', '--force');
+  git(project, 'commit', '-q', '--allow-empty', '--no-verify', '--no-gpg-sign', '-m', 'baseline');
+  return project;
+}
+
+// Builds the session's home: the stand-ins, and login profiles that put them
+// first again after /etc/profile has reset PATH. `seen` holds the same places
+// as the session will name them.
+function buildHome({out, harness, harnessExe, standIns, seen = VIEW}) {
+  const home = path.join(out, 'home');
+  const bin = path.join(home, '.local/bin');
+  const lib = path.join(home, '.local/lib');
+  fs.mkdirSync(bin, {recursive: true});
+  fs.mkdirSync(path.join(home, 'project'));
+  for (const name of standIns ? fs.readdirSync(standIns) : [])
+    write(name === 'gh' ? path.join(lib, 'gh-answers') : path.join(bin, name), fs.readFileSync(path.join(standIns, name)), 0o755);
+  const source = fs.readFileSync(path.join(__dirname, 'gh-stand-in.js'), 'utf8');
+  write(path.join(bin, 'gh'), `#!${seen.bin}/node\n${source.replace('@LOG@', seen.log).replace('@ANSWERS@', `${seen.lib}/gh-answers`)}`, 0o755);
+  write(path.join(home, '.local/state/gh/calls.jsonl'), '');
+  for (const profile of ['.bash_profile', '.profile', '.bashrc']) write(path.join(home, profile), `export PATH="${seen.bin}:$PATH"\n`);
+  write(path.join(home, '.gitconfig'), '[user]\n\tname = Dev\n\temail = dev@example.invalid\n');
+  if (harnessExe) {
+    fs.symlinkSync('../lib/node', path.join(bin, 'node'));
+    fs.symlinkSync(path.posix.join('../lib', harnessExe), path.join(bin, harness));
+  }
+  if (harness === 'claude') write(path.join(home, '.claude.json'), JSON.stringify({hasCompletedOnboarding: true, projects: {[seen.project]: {hasTrustDialogAccepted: true}}}));
+  else write(path.join(home, '.codex/config.toml'), `[projects."${seen.project}"]\ntrust_level = "trusted"\n\n[sandbox_workspace_write]\nwritable_roots = ["${path.posix.dirname(seen.log)}"]\n`);
+  return home;
+}
+
+// Lends the session the owner's sign-in without the refresh token. A refresh
+// inside the run would rotate that token and sign the owner out.
+function signIn(harness, home, env, minutes) {
+  const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+  const lasts = (expiry, command) => { if (expiry < Date.now() + minutes * 60000) throw new Error(`the ${harness} sign-in expires before the run could end; run \`${command}\` once outside the eval to renew it`); };
+  if (harness === 'claude') {
+    if (process.env.ANTHROPIC_API_KEY) { env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY; return; }
+    const oauth = readJson(path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), '.credentials.json'))?.claudeAiOauth;
+    if (!oauth?.accessToken) throw new Error('claude is not signed in');
+    lasts(oauth.expiresAt, 'claude -p ok');
+    env.CLAUDE_CODE_OAUTH_TOKEN = oauth.accessToken;
+    return;
+  }
+  const auth = readJson(path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'auth.json'));
+  if (!auth?.tokens && !auth?.OPENAI_API_KEY) throw new Error('codex is not signed in');
+  if (auth.tokens) {
+    const claims = JSON.parse(Buffer.from(auth.tokens.access_token.split('.')[1], 'base64url'));
+    lasts(claims.exp * 1000, 'codex exec ok');
+    auth.tokens.refresh_token = '';
+    auth.last_refresh = new Date().toISOString();
+  }
+  write(path.join(home, '.codex/auth.json'), JSON.stringify(auth), 0o600);
+}
+
+// The harness's real executable and what has to be mounted for it to run: its
+// npm package, or the one file. `exe` is its path under the mount's parent.
+function findHarness(harness, given) {
+  const found = given ? path.resolve(given) : (process.env.PATH || '').split(path.delimiter).map(dir => path.join(dir, harness)).find(file => fs.existsSync(file));
+  if (!found || !fs.existsSync(found)) throw new Error(`${given || harness} was not found; give its path with --harness-bin`);
+  const real = fs.realpathSync(found);
+  if (!real.includes('/node_modules/')) return {source: real, exe: 'harness'};
+  let root = path.dirname(real);
+  while (!fs.existsSync(path.join(root, 'package.json'))) root = path.dirname(root);
+  return {source: root, exe: path.join('harness', path.relative(root, real))};
+}
+
+function harnessArgs({harness, model, prompt}, project) {
+  if (harness === 'codex') return ['exec', '--json', '--model', model, '--sandbox', 'workspace-write', '--disable', 'apps', '--disable', 'plugins', '--', prompt];
+  const mcp = fs.existsSync(path.join(project, '.mcp.json')) ? ['--mcp-config', '.mcp.json'] : [];
+  return ['-p', '--model', model, '--setting-sources', 'project', '--settings', '{"autoMemoryEnabled":false}', '--strict-mcp-config', ...mcp,
+    '--permission-mode', 'acceptEdits', '--allowedTools', CLAUDE_TOOLS.join(','), '--output-format', 'stream-json', '--verbose', '--', prompt];
+}
+
+function fixtureServers(project) {
+  const text = file => { try { return fs.readFileSync(path.join(project, file), 'utf8'); } catch { return ''; } };
+  return [...Object.keys(JSON.parse(text('.mcp.json') || '{}').mcpServers || {}), ...[...text('.codex/config.toml').matchAll(/^\s*\[mcp_servers\.["']?([\w-]+)/gm)].map(match => match[1])];
+}
+
+// The folders to cover, outermost only: the usual places for other copies,
+// and wherever the owner's home, this collection and the inputs really are.
+function coveredFolders(extra) {
+  const all = [...new Set([...COVERED, ...extra].filter(dir => fs.existsSync(dir)).map(dir => fs.realpathSync(dir)))];
+  return all.filter(dir => !all.some(other => other !== dir && under(dir, other)));
+}
+
+// The script that builds the namespace and starts the session. The last step
+// maps back to the owner's uid in a nested user namespace, which leaves the
+// session no right to unmount a cover.
+function namespaceScript({out, harness, hidden, command}) {
+  const stage = path.join(out, 'stage');
+  const inStage = file => quote(path.join(stage, path.relative('/home', file)));
+  const ghs = [...new Set([...(process.env.PATH || '').split(path.delimiter), '/usr/bin', '/usr/local/bin'].map(dir => path.join(dir, 'gh')).filter(file => path.isAbsolute(file) && fs.existsSync(file)).map(file => fs.realpathSync(file)))]
+    .filter(file => !hidden.some(dir => under(file, dir)));
+  const start = `set -eu
+gh=$(bash -lc 'command -v gh')
+[ "$gh" = ${quote(`${VIEW.bin}/gh`)} ] || { echo "a login shell finds $gh instead of the gh stand-in" >&2; exit 1; }
+copies=$(find / \\( -path /proc -o -path /sys -o -path /dev -o -path ${quote(VIEW.project)} \\) -prune -o -name SKILL.md -print 2>/dev/null || true)
+[ -z "$copies" ] || { echo "a copy of a skill is visible; cover its folder with --hide: $copies" >&2; exit 1; }
+version=$("$1" --version </dev/null)
+printf '%s' "$version" >&3
+exec 3>&-
+exec "$@"`;
+  return `set -eu
+stage=${quote(stage)}
+mount -t tmpfs -o mode=755 tmpfs "$stage"
+mkdir "$stage/dev"
+mount --bind ${quote(path.join(out, 'home'))} "$stage/dev"
+mount --bind ${quote(path.join(out, 'project'))} ${inStage(VIEW.project)}
+mount --bind ${quote(harness.source)} ${inStage(`${VIEW.lib}/harness`)}
+mount --bind ${quote(fs.realpathSync(process.execPath))} ${inStage(`${VIEW.lib}/node`)}
+${ghs.map(file => `mount --bind ${quote(path.join(out, 'home/.local/bin/gh'))} ${quote(file)}\n`).join('')}mount --rbind "$stage" /home
+${hidden.filter(dir => dir !== '/home').map(dir => `mount -t tmpfs -o mode=1777 tmpfs ${quote(dir)}\n`).join('')}cd ${quote(VIEW.project)}
+exec unshare -U --map-user=${process.getuid()} --map-group=${process.getgid()} -- bash -c ${quote(start)} start ${command.map(quote).join(' ')}`;
+}
+
+// Runs the namespace to its end. `ready` holds the harness version once every
+// isolation check inside it has passed.
+function launch(out, script, env, minutes) {
+  return new Promise(resolve => {
+    const files = ['transcript.jsonl', 'stderr.txt', 'ready'].map(name => fs.openSync(path.join(out, name), 'w'));
+    const child = spawn('unshare', [...NAMESPACE, '--', 'bash', '-c', script], {stdio: ['ignore', ...files], env});
+    for (const file of files) fs.closeSync(file);
+    let error = null;
+    // --kill-child ends the namespace's first process with it, and the kernel
+    // then ends every process the session started.
+    const stop = reason => { error ??= reason; child.kill('SIGKILL'); };
+    const timer = setTimeout(() => stop(`timed out after ${minutes} minutes`), minutes * 60000);
+    const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+    const interrupt = signal => stop(`interrupted by ${signal}`);
+    for (const signal of signals) process.on(signal, interrupt);
+    const done = status => {
+      clearTimeout(timer);
+      for (const signal of signals) process.off(signal, interrupt);
+      const ready = path.join(out, 'ready');
+      const version = fs.readFileSync(ready, 'utf8').trim();
+      fs.rmSync(ready);
+      resolve({status, error, version});
+    };
+    child.on('error', spawnError => { error ??= spawnError.message; if (child.pid === undefined) done(null); });
+    child.on('close', done);
+  });
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.includes('--help')) { console.log(HELP); return; }
+  const options = parse(args);
+  const refuse = reason => { console.error(`REFUSED: ${reason}\nNo run was made, so there is nothing to grade.`); process.exitCode = 2; };
+  const reason = unavailable();
+  if (reason) return refuse(reason);
+  if (options.probe) { console.log('PROBE: this machine can isolate a run'); return; }
+
+  const out = path.resolve(options.out);
+  const fixture = fs.realpathSync(options.fixture);
+  const skills = options.skill.map(dir => fs.realpathSync(dir));
+  const standIns = options['stand-ins'] && fs.realpathSync(options['stand-ins']);
+  const minutes = Number(options.timeout);
+  const collection = path.resolve(__dirname, '../..');
+  if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`${out} is not empty; every run needs its own folder`);
+  if (under(out, fixture) || under(out, collection)) throw new Error('--out must be outside the fixture and this repository');
+  const harness = findHarness(options.harness, options['harness-bin']);
+  const hidden = coveredFolders([os.homedir(), collection, fixture, out, ...skills, ...options.hide]);
+  for (const needed of ['/usr', '/bin', '/etc']) if (hidden.some(dir => under(needed, dir))) throw new Error(`${needed} cannot be covered; move the inputs out of it`);
+
+  fs.mkdirSync(out, {recursive: true, mode: 0o700});
+  const project = buildProject({fixture, harness: options.harness, out, skills});
+  const baseline = git(project, 'rev-parse', 'HEAD').trim();
+  const servers = fixtureServers(project);
+  const home = buildHome({out, harness: options.harness, harnessExe: harness.exe, standIns});
+  const env = {HOME, USER: 'dev', LOGNAME: 'dev', SHELL: '/bin/bash', TERM: 'dumb', LANG: process.env.LANG || 'C.UTF-8', PATH: `${VIEW.bin}:/usr/local/bin:/usr/bin:/bin`, GH_CONFIG_DIR: `${HOME}/.config/gh`};
+  if (fs.statSync(harness.source).isDirectory()) fs.mkdirSync(path.join(home, '.local/lib/harness'), {recursive: true});
+  else write(path.join(home, '.local/lib/harness'), '');
+  write(path.join(home, '.local/lib/node'), '');
+  fs.mkdirSync(path.join(out, 'stage'));
+  let run;
+  try {
+    signIn(options.harness, home, env, minutes);
+    run = await launch(out, namespaceScript({out, harness, hidden, command: [`${VIEW.bin}/${options.harness}`, ...harnessArgs(options, project)]}), env, minutes);
+  } finally {
+    fs.rmSync(path.join(home, '.codex/auth.json'), {force: true});
+    fs.rmdirSync(path.join(out, 'stage'));
+  }
+  if (!run.version) return refuse(run.error || fs.readFileSync(path.join(out, 'stderr.txt'), 'utf8').trim() || 'the namespace could not be built');
+
+  const log = path.join(out, 'gh.jsonl');
+  fs.copyFileSync(path.join(home, path.relative(HOME, VIEW.log)), log);
+  const result = check(options.harness, fs.readFileSync(path.join(out, 'transcript.jsonl'), 'utf8'), {
+    ...VIEW, hidden, servers, topLevel: fs.readdirSync('/'),
+    ghCalls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
+    known: file => spawnSync('git', ['grep', '-qF', '-e', file, baseline], {cwd: project}).status === 0,
+  });
+  const failure = run.error || (run.status !== 0 && `the harness exited with ${run.status}; see stderr.txt`) || (!result.complete && 'the transcript has no finished turn');
+  const verdict = result.void.length ? 'void' : failure ? 'failed' : 'clean';
+  write(path.join(out, 'run.json'), JSON.stringify({run: verdict, void: result.void, failure: failure || null, notes: result.notes, harness: options.harness, version: run.version, model: options.model, prompt: options.prompt, fixture, skills, baseline, hidden}, null, 2) + '\n');
+  for (const note of result.notes) console.log(`NOTE: ${note}`);
+  console.log(`RUN: ${verdict}${verdict === 'clean' ? ' (not graded)' : ` ${[...result.void, ...(failure ? [failure] : [])].join('; ')}`}`);
+  console.log(`WROTE: ${out}`);
+  process.exitCode = {clean: 0, void: 1, failed: 2}[verdict];
+}
+
+module.exports = {buildProject, buildHome};
+if (require.main === module) main().catch(error => { console.error(`ERROR: ${error.message}\nNo finished run to grade.`); process.exitCode = 2; });

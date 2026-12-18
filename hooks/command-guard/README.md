@@ -9,7 +9,11 @@ It is local accident prevention. It is not a security boundary: an agent with fu
 A `PreToolUse` hook classifies each shell command before it runs:
 
 - **Allow**: no rule applies. The hook prints nothing.
-- **Reflection pause**: `git reset --hard`, bulk `git restore` / `git checkout`, forced checkout, destructive `git clean`. The first call is denied with a request to state purpose, targets, losses and recovery. One identical retry from the same directory in the same session, within 15 minutes, goes through.
+- **Reflection pause**, for two families:
+  - Discarding local work: `git reset --hard`, bulk `git restore` / `git checkout`, forced checkout, destructive `git clean`.
+  - Stopping processes by name or user-wide: `pkill`, `killall`, `kill $(pgrep …)`, `dotnet build-server shutdown`, `gradle --stop`. These reach other sessions' processes, and the message says what to do instead. Stops by explicit ID stay silent, and so does a signal-zero check written first (`kill -0 …`, `pkill --signal 0 …`).
+
+  The first call is denied with a request to state purpose, targets, losses and recovery. One identical retry from the same directory in the same session, within 15 minutes, goes through.
 - **Human-required**: denied every time. The agent hands the human the exact command and its effects; the human runs it themselves. The ten families are listed in the rule-set decision; `rules/core.json` holds the command forms.
 
 One exception to the protected locations, decided by the owner after the rule-set ticket closed: a repository root inside the OS temp directory is a throwaway clone and may be deleted. Its `.git` directory on its own, the temp directory itself, and a link in temp that leads to a repository elsewhere stay protected.
@@ -62,6 +66,7 @@ A project may add rules in `.agents/config/command-guard.json`, shaped like `rul
 
 - **Covered**: Claude Code's `Bash`, `PowerShell` and `Monitor` tools; Codex shell calls; OpenCode's `shell` tool and any other OpenCode tool whose input carries a `command`. Commands are read as text: literal and decodable nested commands (`bash -c`, `cmd /c`, `powershell -Command`, `-EncodedCommand`, `wsl`, `eval`, `Invoke-Expression`) are inspected.
 - **Not covered**: edit tools (freeze is not built yet), MCP tools that run commands, scripts and interpreters that delete from inside (`python -c`, a `.ps1` or `.sh` file's contents), .NET calls such as `[IO.Directory]::Delete`, commands sent over `ssh`, and input fed to an already running process.
+- **Process kills the rules miss**: PIDs passed from `pgrep` through `xargs`, a loop or a file; PIDs found another way (`ps | grep`, `pidof`, `lsof`); PowerShell `Stop-Process -Name` and `Get-Process | Stop-Process`; cmd `taskkill /IM`.
 - **Codex**: a hook that fails to start or times out does not stop the call, and `ask` is unsupported, so this adapter only ever denies or stays silent.
 - **OpenCode**: written against the v2 plugin API and checked on 2.0.27; the published plugin docs describe an older API this plugin does not use. OpenCode skips a plugin file it cannot load, so the guard is then absent without notice; the file is kept minimal for that reason, and a guard engine that fails to load denies every shell call. OpenCode's default configuration allows shell calls with no prompt, so there the guard is the only check.
 - Earlier runtime evidence covered Windows tests and installed Claude Code/OpenCode probes. Linux temporary-home installer and direct adapter checks are now recorded in [plugin evidence](../../research/guard-plugin-install.md). Those disposable-home checks establish neither effective host hook loading nor live Codex trust;

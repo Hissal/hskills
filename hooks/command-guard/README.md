@@ -11,7 +11,7 @@ A `PreToolUse` hook classifies each shell command before it runs:
 - **Allow**: no rule applies. The hook prints nothing.
 - **Reflection pause**, for two families:
   - Discarding local work: `git reset --hard`, bulk `git restore` / `git checkout`, forced checkout, destructive `git clean`.
-  - Stopping processes by name or user-wide: `pkill`, `killall`, `kill $(pgrep …)`, `dotnet build-server shutdown`, `gradle --stop`. These reach other sessions' processes, and the message says what to do instead. Stops by explicit ID and `-0` checks stay silent.
+  - Stopping processes by name or user-wide: `pkill`, `killall`, `kill $(pgrep …)`, `dotnet build-server shutdown`, `gradle --stop`. These reach other sessions' processes, and the message says what to do instead. Stops by explicit ID stay silent, and so does a signal-zero check written first (`kill -0 …`, `pkill --signal 0 …`).
 
   The first call is denied with a request to state purpose, targets, losses and recovery. One identical retry from the same directory in the same session, within 15 minutes, goes through.
 - **Human-required**: denied every time. The agent hands the human the exact command and its effects; the human runs it themselves. The ten families are listed in the rule-set decision; `rules/core.json` holds the command forms.

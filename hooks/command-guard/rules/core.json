@@ -162,10 +162,10 @@
       "command": ["git"], "check": "gitDiscard", "effect": "discards local work" },
 
     { "id": "proc.pkill", "family": "process-kill", "tier": "reflection",
-      "command": ["pkill", "killall"], "noArg": "^(-0|--help|--version)$",
+      "command": ["pkill", "killall"], "text": "^(?!\\S+ (-0|--signal[= ]0|--help|--version)( |$))",
       "effect": "stops every process that matches, other sessions' and your own shell included. Instead, stop only what you started, by the PID or background-task ID you recorded when it started (TaskStop in Claude Code)" },
     { "id": "proc.kill-pgrep", "family": "process-kill", "tier": "reflection", "shells": ["bash"],
-      "command": ["kill"], "text": "\\bpgrep\\s", "noArg": "^-0$",
+      "command": ["kill"], "text": "^(?!\\S+ (-0|-[sn] 0)( |$)).*\\bpgrep\\s",
       "effect": "stops every process pgrep matches, other sessions' and your own shell included. Instead, stop only what you started, by the PID or background-task ID you recorded when it started (TaskStop in Claude Code)" },
     { "id": "proc.dotnet-build-server", "family": "process-kill", "tier": "reflection",
       "command": ["dotnet"], "sub": [["build-server", "shutdown"]],

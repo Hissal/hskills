@@ -20,7 +20,7 @@ This command is _informed_ by the project's domain model and built on a shared d
 
 Only `reviewing` gates this review. The calls to `codebase-design`, `grilling` and `domain-modeling` are process calls, not requirements: when one is not installed, say so once and carry on, using the vocabulary and principles named above as written and walking the decisions with the owner directly.
 
-The review is read-only until the owner chooses: the report goes to the OS temp directory, glossary and ADR edits happen only in the grilling loop of a candidate the owner picked, and code changes only in a continuation the owner chose.
+The review is read-only until the owner chooses: the report goes to the OS temp directory, glossary edits and ADR offers happen only in the grilling loop of a candidate the owner picked, and code changes only in a continuation the owner chose.
 
 Before doing any work, load reviewing (hissal.hskills/reviewing) and its needed
 reference files through the installed skill listing. Begin work only after all
@@ -145,7 +145,7 @@ End the report with a **Top recommendation** section: which candidate you'd tack
 
 **Use GLOSSARY.md vocabulary for the domain, and the `/codebase-design` vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module," not "the FooBarHandler," and not "the Order service."
 
-**ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly in the card (e.g. a warning callout: _"contradicts ADR-0007, but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
+**ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the ADR's `Void if` condition has come true or the friction is real enough to warrant revisiting it. Mark it clearly in the card (e.g. a warning callout: _"contradicts ADR-0007, but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
 
 See [HTML-REPORT.md](HTML-REPORT.md) for the full HTML scaffold, diagram patterns, and styling guidance.
 

@@ -81,12 +81,12 @@ Route each candidate to the first rung that holds the fix, strongest first. One 
 6. **Project configuration**: a fact the project states about itself (its tracker, commands, file locations, what needs approval), in the files linked from the `## Agent skills` block.
 7. **Harness settings or tooling**: permissions, hook settings, an MCP server, a CLI.
 8. **A steering line**, only when it passes the text gate: it applies in nearly every session where it loads; the agent was seen getting it wrong without it; and no skill or hook could carry it instead. Write it by `writing-for-agents`' steering-files reference.
-9. **A doc, ADR or glossary entry**. A judgement call for the reviewer (cross-file consistency, "matches the surrounding style", anything no guardrail could ever substitute for) goes in the project's style guide.
+9. **A doc or glossary entry**. A judgement call for the reviewer (cross-file consistency, "matches the surrounding style", anything no guardrail could ever substitute for) goes in the project's style guide.
 10. **An issue**, when the fix is too big to make now.
 
 ## Admission bar
 
-Every write-it-down candidate (a skill fix, project configuration, a steering line, a doc, ADR or glossary entry, an issue) must hold reasoning that cannot be recovered from the code, the tests or the docs, and whose loss would cost something real. Effort and completion do not count: that the session was long or the work got done is no reason to record it. Invoking `/retro` does not lower the bar. Drop a candidate that fails it.
+Every write-it-down candidate (a skill fix, project configuration, a steering line, a doc or glossary entry, an issue) must hold reasoning that cannot be recovered from the code, the tests or the docs, and whose loss would cost something real. Effort and completion do not count: that the session was long or the work got done is no reason to record it. Invoking `/retro` does not lower the bar. Drop a candidate that fails it.
 
 "Nothing worth recording" is a valid result; say so plainly rather than padding the report. Checks and tests do not take this bar: they have their own proof, failing on the mistake.
 

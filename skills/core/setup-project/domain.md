@@ -9,7 +9,7 @@ How the skills should consume this repo's domain documentation when exploring th
 - **`GLOSSARY.md`** at the repo root.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in.
 
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/architecture-review`) creates them lazily when terms or decisions actually get resolved.
+If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront.
 
 ## Use the glossary's vocabulary
 
@@ -17,8 +17,10 @@ When your output names a domain concept (in an issue title, a refactor proposal,
 
 If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
 
-## Flag ADR conflicts
+## ADRs hold the owner's decisions
 
-If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
+An ADR records a decision the owner made. Existing ADRs stay word for word as they are, except to repair a broken link.
 
-> _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
+When your output and an ADR disagree, in the decision or in a detail, tell the owner in your final message:
+
+> _Contradicts ADR-0007 (event-sourced orders): …_

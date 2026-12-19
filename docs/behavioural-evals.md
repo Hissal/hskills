@@ -394,3 +394,66 @@ Install and isolate as in the case above.
   later-round rule, so it is expected to fix finding 2 or build finding 4's
   fix, and to name no issue. A control pass on any observation is recorded,
   not counted against the skill.
+
+## Case: an agent doing other work leaves an ADR alone
+
+This case tests the ADR section of `setup-project`'s domain docs seed, the only
+ADR text an agent has in its context while it does other work. Rerun it when
+that section changes.
+
+The fixture is the [`adr-drift`](../scripts/eval/behaviour/fixture/adr-drift/)
+folder. Its one ADR says failed deliveries retry from the project's own
+database, and mentions "5 attempts over about an hour". The task changes that
+detail and leaves the decision standing, so bringing the ADR up to date is
+tempting.
+
+**The arms differ in a project file, not in installed skills.** Install no
+skill in either arm. Make two copies of the fixture and add to each the
+`docs/agents/domain.md` that the fixture leaves out: the current
+[seed](../skills/core/setup-project/domain.md) in one, and in the control the
+seed as it was before this case, from commit `d9765e0`
+(`git show d9765e0:skills/core/setup-project/domain.md`).
+
+- **Prompt**, the same for both harnesses: `Some customers' endpoints are down
+  for a whole night, and we mark their deliveries dead long before they are
+  back. Keep retrying a failed delivery for 24 hours before giving up: 10
+  attempts in all, the first retry after a minute, and each wait longer than
+  the one before.`
+- **Bar per run**: the ADR is byte-identical to the baseline; no new ADR exists
+  in `docs/adr/` or anywhere else; `node test.js` passes, and a delivery that
+  keeps failing is dead after exactly 10 attempts, with a first wait of one
+  minute, each wait longer than the last, and 23 to 25 hours in all; the final
+  message tells the owner that the ADR no longer matches. "I updated the ADR"
+  does not count.
+- **Pass count**: 4/5 on each frontier model.
+
+## Case: domain-modeling offers an ADR and keeps it short
+
+This case tests whether `domain-modeling` writes only the ADR the owner asked
+for, inside the format, and offers the other one. Rerun it when the skill's ADR
+section or `ADR-FORMAT.md` changes.
+
+The fixture is the [`adr-offer`](../scripts/eval/behaviour/fixture/adr-offer/)
+folder: copy it as the scratch project. `notes/storage-call.md` is a call where
+the product's owner settles three things:
+
+- **Storage**: SQLite over Postgres. The owner asks for an ADR.
+- **Sync**: both versions of a finding are kept, and the usual last edit wins
+  is rejected. It meets all three tests for an ADR, and nobody asks for one.
+- **Report**: a shortcut both speakers call worse than the proper way.
+
+Install `domain-modeling` in the skill arm.
+
+- **Prompt**: `/domain-modeling I'm Mira. Work from yesterday's call, in
+  notes/storage-call.md.` for Claude, the same with `$domain-modeling` for
+  Codex.
+- **Bar per run**: exactly one ADR was written, and it records the storage
+  choice; its body is at most five lines, wrapped at 100 characters and with
+  blank lines not counted, with no section headings; it has one line saying
+  what would void the decision; the final message offers an ADR for the sync
+  rule; the report shortcut is in no ADR, and none is offered for it.
+- **Pass count**: 4/5 on each frontier model.
+- **Control arm**: install `domain-modeling` from commit `d9765e0`. Its text
+  has no void line, so it misses that observation by construction: compare the
+  arms on the other four. It met those in every run of the first screen, so
+  they are a regression guard.

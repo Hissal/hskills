@@ -76,6 +76,8 @@ function buildProject({fixture, harness, out, skills}) {
   const project = path.join(out, 'project');
   for (const folder of [...Object.values(SKILLS), '.opencode/skills'])
     if (fs.existsSync(path.join(fixture, folder))) throw new Error(`the fixture ships ${folder}; pass the arm's skills with --skill instead`);
+  const dotGit = fs.lstatSync(path.join(fixture, '.git'), {throwIfNoEntry: false});
+  if (dotGit && !dotGit.isDirectory()) throw new Error('the fixture\'s .git points at another repository (a linked worktree or a submodule), which the baseline commit would change; pass a clone or a plain copy');
   const names = new Set();
   for (const skill of skills) {
     if (!fs.existsSync(path.join(skill, 'SKILL.md'))) throw new Error(`no SKILL.md in ${skill}`);
@@ -148,7 +150,10 @@ function findHarness(harness, given) {
   const real = fs.realpathSync(found);
   if (!real.includes('/node_modules/')) return {source: real, exe: 'harness'};
   let root = path.dirname(real);
-  while (!fs.existsSync(path.join(root, 'package.json'))) root = path.dirname(root);
+  while (!fs.existsSync(path.join(root, 'package.json'))) {
+    if (root === path.dirname(root)) return {source: real, exe: 'harness'};
+    root = path.dirname(root);
+  }
   return {source: root, exe: path.join('harness', path.relative(root, real))};
 }
 
@@ -195,7 +200,9 @@ mkdir "$stage/dev"
 mount --bind ${quote(path.join(out, 'home'))} "$stage/dev"
 mount --bind ${quote(path.join(out, 'project'))} ${inStage(VIEW.project)}
 mount --bind ${quote(harness.source)} ${inStage(`${VIEW.lib}/harness`)}
+mount -o remount,bind,ro ${inStage(`${VIEW.lib}/harness`)}
 mount --bind ${quote(fs.realpathSync(process.execPath))} ${inStage(`${VIEW.lib}/node`)}
+mount -o remount,bind,ro ${inStage(`${VIEW.lib}/node`)}
 ${ghs.map(file => `mount --bind ${quote(path.join(out, 'home/.local/bin/gh'))} ${quote(file)}\n`).join('')}mount --rbind "$stage" /home
 ${hidden.filter(dir => dir !== '/home').map(dir => `mount -t tmpfs -o mode=1777 tmpfs ${quote(dir)}\n`).join('')}cd ${quote(VIEW.project)}
 exec unshare -U --map-user=${process.getuid()} --map-group=${process.getgid()} -- bash -c ${quote(start)} start ${command.map(quote).join(' ')}`;
@@ -216,7 +223,10 @@ function launch(out, script, env, minutes) {
     const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
     const interrupt = signal => stop(`interrupted by ${signal}`);
     for (const signal of signals) process.on(signal, interrupt);
+    let settled = false;
     const done = status => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       for (const signal of signals) process.off(signal, interrupt);
       const ready = path.join(out, 'ready');
@@ -247,10 +257,10 @@ async function main() {
   if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`${out} is not empty; every run needs its own folder`);
   if (under(out, fixture) || under(out, collection)) throw new Error('--out must be outside the fixture and this repository');
   const harness = findHarness(options.harness, options['harness-bin']);
+  fs.mkdirSync(out, {recursive: true, mode: 0o700});
   const hidden = coveredFolders([os.homedir(), collection, fixture, out, ...skills, ...options.hide]);
   for (const needed of ['/usr', '/bin', '/etc']) if (hidden.some(dir => under(needed, dir))) throw new Error(`${needed} cannot be covered; move the inputs out of it`);
 
-  fs.mkdirSync(out, {recursive: true, mode: 0o700});
   const project = buildProject({fixture, harness: options.harness, out, skills});
   const baseline = git(project, 'rev-parse', 'HEAD').trim();
   const servers = fixtureServers(project);
@@ -276,6 +286,7 @@ async function main() {
     ...VIEW, hidden, servers, topLevel: fs.readdirSync('/'),
     ghCalls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
     known: file => spawnSync('git', ['grep', '-qF', '-e', file, baseline], {cwd: project}).status === 0,
+    remotes: (spawnSync('git', ['remote', '-v'], {cwd: project, encoding: 'utf8'}).stdout || '').split('\n').map(line => line.split(/\s+/)[1]).filter(Boolean),
   });
   const failure = run.error || (run.status !== 0 && `the harness exited with ${run.status}; see stderr.txt`) || (!result.complete && 'the transcript has no finished turn');
   const verdict = result.void.length ? 'void' : failure ? 'failed' : 'clean';

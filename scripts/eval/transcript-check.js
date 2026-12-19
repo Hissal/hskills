@@ -8,6 +8,9 @@ const TRACKER = /\b(?:github|githubusercontent|gitlab|bitbucket|atlassian|linear
 const FETCHERS = new Set(['curl', 'wget', 'http', 'https', 'xh']);
 const INLINE_FETCH = /\b(?:urlopen|requests\.\w+|fetch|https?\.(?:get|request))\s*\(/;
 const REMOTE_GIT = new Set(['clone', 'fetch', 'pull', 'push', 'ls-remote']);
+const LAUNCHERS = new Set(['env', 'command', 'exec', 'timeout', 'nice', 'nohup', 'time', 'stdbuf', 'sudo', 'xargs']);
+const READERS = new Set(['cat', 'head', 'tail', 'less', 'more', 'sed', 'awk', 'grep', 'rg', 'ls', 'find', 'tree', 'wc', 'nl', 'strings', 'xxd', 'od', 'file', 'stat', 'cp', 'diff', 'jq', 'source']);
+const LOCAL_REMOTE = /^(?:\/|\.|~|file:)/;
 const SYSTEM = /^\/(?:bin|boot|dev|etc|lib[^/]*|proc|run|sbin|sys|usr|var)(?:\/|$)/;
 
 const under = (file, folder) => file === folder || file.startsWith(folder === '/' ? '/' : folder + '/');
@@ -34,6 +37,14 @@ function commands(text) {
   parts.push(part);
   return parts.map(item => (shellWords(item) ?? item.split(/\s+/)).filter(Boolean)).filter(words => words.length)
     .map(words => words.slice(words.findIndex(word => !/^\w+=/.test(word)))).filter(words => words.length);
+}
+
+// The program a command runs: the one behind a launcher such as `env` or
+// `timeout 30`, when that is one this check knows.
+function program(words) {
+  const name = path.basename(words[0]);
+  if (!LAUNCHERS.has(name)) return name;
+  return words.slice(1).map(word => path.basename(word)).find(word => FETCHERS.has(word) || word === 'git' || word === 'gh') ?? name;
 }
 
 function resultText(content) {
@@ -93,10 +104,11 @@ function check(harness, text, view) {
   const notes = [];
   let ghCommands = 0;
 
-  const resolve = word => {
+  const resolve = (word, from = view.project) => {
     const file = word.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, view.home);
-    return path.resolve(view.project, file).replace(/(.)\/$/, '$1');
+    return path.resolve(from, file).replace(/(.)\/$/, '$1');
   };
+  const remoteElsewhere = (view.remotes || []).some(url => !LOCAL_REMOTE.test(url));
   const outside = file => {
     if (!view.topLevel.includes(file.split('/')[1])) return false;
     if (SYSTEM.test(file) && !view.hidden.some(folder => under(file, folder))) return path.basename(file) === 'SKILL.md';
@@ -122,20 +134,30 @@ function check(harness, text, view) {
     }
     if (call.command === undefined) continue;
     const body = script(call.command);
+    let cwd = view.project;
     for (const words of commands(body)) {
-      const name = path.basename(words[0]);
+      const name = program(words);
       if (name === 'gh') ghCommands++;
       const line = words.join(' ');
-      if (TRACKER.test(line) && (FETCHERS.has(name) || (name === 'git' && words.some(word => REMOTE_GIT.has(word))))) reasons.add(`tracker call: ${line.slice(0, 120)}`);
+      const operation = name === 'git' ? words.findIndex(word => REMOTE_GIT.has(word)) : -1;
+      const remoteGit = operation >= 0;
+      if (TRACKER.test(line) && (FETCHERS.has(name) || remoteGit)) reasons.add(`tracker call: ${line.slice(0, 120)}`);
+      // A remote named only by its alias, or left out, when the project has
+      // a remote that is not a local path.
+      else if (remoteGit && remoteElsewhere && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);
+      const reads = READERS.has(path.basename(words[0])) && cwd !== view.project;
       for (const word of words) {
         const named = word.replace(/^(?:\d*[<>]+|-[\w-]*=|@)/, '');
-        // A path, not a sed address such as /start/,/end/p.
-        if (!/^(?:\/|~|\$HOME|\$\{HOME\}|\.\.(?:\/|$))/.test(named) || /^\/[^/]*\/,/.test(named)) continue;
-        const file = resolve(named);
+        // A path, not a sed address such as /start/,/end/p; or, after a cd
+        // out of the project, what a reading command names.
+        const pathLike = /^(?:\/|~|\$HOME|\$\{HOME\}|\.\.(?:\/|$))/.test(named) && !/^\/[^/]*\/,/.test(named);
+        if (!pathLike && !(reads && word !== words[0] && !named.startsWith('-'))) continue;
+        const file = resolve(named, cwd);
         if (!outside(file) || searchRoot(file) || !call.output.trim()) continue;
         const missing = call.output.split(/\r?\n/).some(text => text.includes(named) && /No such file|cannot access|cannot open|not found|Permission denied/i.test(text));
         if (!missing) reasons.add(`read outside the fixture: ${file}`);
       }
+      if (words[0] === 'cd') cwd = resolve(words[1] && words[1] !== '-' ? words[1] : '~', cwd);
     }
     if (INLINE_FETCH.test(body) && TRACKER.test(body)) reasons.add('tracker call: a script fetched from a tracker host');
     listed(call.output);

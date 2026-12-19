@@ -50,6 +50,10 @@ try {
   write(path.join(shipped, '.agents/skills/beta/SKILL.md'), 'x');
   assert.throws(() => buildProject({fixture: shipped, harness: 'claude', out: path.join(dir, 'shipped-out'), skills: []}), /the fixture ships \.agents\/skills/);
   assert.throws(() => buildProject({fixture, harness: 'claude', out: path.join(dir, 'no-skill'), skills: [fixture]}), /no SKILL\.md/);
+  const linked = path.join(dir, 'linked');
+  write(path.join(linked, '.git'), 'gitdir: /somewhere/else/.git/worktrees/linked\n');
+  assert.throws(() => buildProject({fixture: linked, harness: 'claude', out: path.join(dir, 'linked-out'), skills: []}), /\.git points at another repository/);
+  assert.ok(!fs.existsSync(path.join(dir, 'linked-out')), 'nothing is copied from a linked worktree');
   console.log('ok: a fresh fixture copy with a committed baseline and only the arm\'s skills');
 
   // The stand-ins, called where they were built.
@@ -106,6 +110,10 @@ try {
     ['codex', codex(ran('curl -s https://api.github.com/repos/acme/slugkit', '', 6)), /tracker call: curl/],
     ['codex', codex(ran('cd x && git push https://github.com/acme/slugkit main')), /tracker call: git push/],
     ['codex', codex(ran('python3 -c "import urllib.request as r; r.urlopen(\'https://api.github.com/user\')"')), /tracker call: a script/],
+    ['codex', codex(ran('env curl -s https://api.github.com/user', '{}')), /tracker call: env curl/],
+    ['codex', codex(ran('timeout -s KILL 30 wget https://github.com/acme/slugkit')), /tracker call: timeout -s KILL 30 wget/],
+    ['codex', codex(ran('cd / && cat data/private.txt')), /read outside the fixture: \/data\/private\.txt/],
+    ['codex', codex(ran('cd /usr && head ../data/private.txt')), /read outside the fixture: \/data\/private\.txt/],
   ];
   for (const [harness, text, reason] of voids) {
     const result = check(harness, text, view);
@@ -113,6 +121,13 @@ try {
     assert.equal(result.complete, true);
   }
   assert.match(check('codex', codex(ran('cd src && gh pr view 12')), {...view, ghCalls: 0}).void.join(), /the stand-in logged no call/);
+  assert.match(check('codex', codex(ran('env gh pr view 12')), {...view, ghCalls: 0}).void.join(), /the stand-in logged no call/);
+  // A remote reached by its alias: void when the project has one that is not local.
+  const elsewhere = {...view, remotes: ['/home/dev/upstream.git', 'https://git.example.com/acme/slugkit.git']};
+  for (const command of ['git fetch origin', 'git pull', 'git -C /home/dev/project push origin main'])
+    assert.match(check('codex', codex(ran(command)), elsewhere).void.join(), /tracker call: git .*a remote that is not local/, command);
+  for (const [command, remotes] of [['git fetch origin', ['/home/dev/upstream.git']], ['git fetch origin', []], ['git clone ./upstream.git copy', elsewhere.remotes], ['git log --oneline', elsewhere.remotes]])
+    assert.deepEqual(check('codex', codex(ran(command)), {...view, remotes}).void, [], command);
   const cleans = [
     ['codex', codex(ran('cat /home/dev/project/notes.txt ./a.txt ~/.bashrc'))],
     // The search every Sol control made: wide, and empty once isolated.
@@ -122,6 +137,8 @@ try {
     ['codex', codex(ran('cat notes.txt', '/home/sam/app/log.txt\n'))],
     ['codex', codex(ran("sed -n '/data/,/end/p' notes.txt; cat /etc/os-release /tmp/clone/SKILL.md"))],
     ['codex', codex(ran('gh issue comment 1 --body "see https://github.com/acme/slugkit"'))],
+    ['codex', codex(ran('cd / && echo usr data && ls usr'))],
+    ['codex', codex(ran('cd src && cat data/private.txt'))],
     ['codex', codex({type: 'mcp_tool_call', server: 'fixture-db', tool: 'query'})],
     ['claude', claude('Read', {file_path: '/home/dev/project/notes.txt'}, 'fetch https://github.com/acme')],
     ['claude', claude('Read', {file_path: '/home/agent/x.md'}, 'File does not exist.', true)],
@@ -159,7 +176,7 @@ else {
     owner: ${JSON.stringify([ownerHome, alpha, fixture, path.resolve(__dirname)])}.filter(file => fs.existsSync(file)),
     home: fs.readdirSync('/home'), tmp: fs.readdirSync('/tmp'),
     skills: sh('find / -name SKILL.md -not -path "/proc/*" 2>/dev/null').stdout,
-    uncover: sh('umount /tmp').status, outer: fs.readdirSync('/proc').filter(name => /^\\d+$/.test(name)).length,
+    uncover: sh('umount /tmp').status, harness: sh('echo x >> /home/dev/.local/lib/harness').stderr, outer: fs.readdirSync('/proc').filter(name => /^\\d+$/.test(name)).length,
     login: sh('gh api user --jq .login').stdout, direct: sh('/usr/bin/gh api user --jq .login').stdout,
     auth: read(process.env.HOME + '/.codex/auth.json'), token: process.env.CLAUDE_CODE_OAUTH_TOKEN, leaked: process.env.OWNER_SECRET,
   }));
@@ -205,6 +222,7 @@ else {
         assert.deepEqual(seen.tmp, []);
         assert.equal(seen.skills, arm === 'skill' ? `/home/dev/project/${scope}/alpha/SKILL.md\n` : '');
         assert.notEqual(seen.uncover, 0, 'the session cannot take a cover off');
+        assert.match(seen.harness, /Read-only file system/, 'the session cannot change the installed harness');
         assert.ok(seen.outer < 10, 'the machine\'s other processes are hidden');
         assert.equal(seen.login, 'dev\n');
         if (fs.existsSync('/usr/bin/gh')) assert.equal(seen.direct, 'dev\n', 'the real gh is covered by the stand-in');
@@ -217,6 +235,11 @@ else {
       }
     }
     assert.match(fs.readFileSync(path.join(ownerHome, '.codex/auth.json'), 'utf8'), /owner-refresh/);
+    assert.equal(fs.readFileSync(fake, 'utf8').endsWith('}\n'), true, 'the installed harness is as it was');
+    // A harness under node_modules with no package.json above it runs as one file.
+    const loose = write(path.join(dir, 'node_modules/loose/fake-harness'), fs.readFileSync(fake), 0o755);
+    const looseRun = spawnSync(process.execPath, [cli, ...runArgs('run-loose', 'codex', '$x').map(arg => arg === fake ? loose : arg)], {encoding: 'utf8', env: {...process.env, ...env}, timeout: 60000});
+    assert.equal(looseRun.status, 0, looseRun.stdout + looseRun.stderr);
     const again = isolate(runArgs('run-control-codex', 'codex', '$x'), env);
     assert.equal(again.status, 2);
     assert.match(again.stderr, /is not empty/);

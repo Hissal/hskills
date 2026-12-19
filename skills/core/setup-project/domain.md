@@ -19,7 +19,7 @@ If the concept you need isn't in the glossary yet, that's a signal: either you'r
 
 ## ADRs hold the owner's decisions
 
-An ADR records a decision the owner made. Existing ADRs stay word for word as they are, except to repair a broken link. A new one, including one that supersedes another, is written only after the owner accepts your offer.
+An ADR records a decision the owner made. Existing ADRs stay word for word as they are, except to repair a broken link.
 
 When your output and an ADR disagree, in the decision or in a detail, tell the owner in your final message:
 

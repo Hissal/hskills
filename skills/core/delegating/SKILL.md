@@ -95,7 +95,7 @@ Add the defaults that fit, before `Unattended`:
 
   ```md
   Never weaken, skip, delete or narrow a test to make it pass.
-  When the objective cannot be met correctly without changing something this brief does not name, make that change, whatever its size. Return needs more scope instead only when Authority rules it out, or it alters a public interface, stored data or another project's code.
+  When the objective cannot be met correctly without changing something this brief does not name, make that change, whatever its size. Return needs more scope instead only when Authority rules it out, or it alters an interface that code outside this repository calls, stored data or another project's code.
   ```
 
 - **When you have something to put in them**: `Skills to call: <skill names the agent calls, e.g. tdd, verifying>` and `Extension points: <the parent's pack-guide sentences, verbatim; never the answers>`.

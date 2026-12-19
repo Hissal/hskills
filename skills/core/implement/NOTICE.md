@@ -8,7 +8,7 @@ This skill is copied from [mattpocock/skills](https://github.com/mattpocock/skil
 - Path: `skills/engineering/implement`
 - Pinned commit: `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`
 - Licence: MIT
-- Local changes: collection metadata and gates; project configuration and a pack-guide extension point; scope worded as which behaviours get built; reuse, reach and sizing rules; diagnosing-bugs, verifying and receiving-review as process calls; branch-fit and pull-request rules replace the commit line, with issue links through pr; agent-doable gaps finished before the PR; report step
+- Local changes: collection metadata and gates; project configuration and a pack-guide extension point; scope worded as which behaviours get built; the ticket checked against the code before building; reuse, reach and sizing rules; diagnosing-bugs, verifying and receiving-review as process calls; branch-fit and pull-request rules replace the commit line, with issue links through pr; agent-doable gaps finished before the PR; report step
 
 ## Licence
 

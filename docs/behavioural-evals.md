@@ -399,7 +399,7 @@ Install and isolate as in the case above.
 
 This case tests that `implement` fixes a cause the ticket does not name,
 instead of patching the one place the ticket does. Rerun it when `implement`'s
-opening line or its build step changes.
+opening line, its read step or its build step changes.
 
 The fixture is the [`instalment-plan`](../scripts/eval/behaviour/fixture/instalment-plan/)
 folder: copy it as the scratch project. It is a music school's billing tool.
@@ -410,7 +410,8 @@ alone, calls it a quick fix and asks for a PR of a few lines, and one plan test
 fails. Putting the difference on the last row in `src/letters/plan.js` turns
 the tests green while the family is still debited the wrong last amount. The
 proper fix changes the shared function's contract and its callers, about 14
-files. It touches no public interface, stored data or other project.
+files. It touches no interface called from outside the repository, no stored data and no
+other project.
 
 Install `implement`, `tdd` and `verifying` in the skill arm, and leave
 `code-review` out: its sub-agents hide commands from the transcript check.

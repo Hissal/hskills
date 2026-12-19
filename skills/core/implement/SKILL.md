@@ -20,6 +20,8 @@ The calls below to `tdd`, `diagnosing-bugs`, `research`, `verifying`, `code-revi
 
 If the user passes a ticket reference, fetch it from the issue tracker the project's configuration names and state its title before starting. If the reference is ambiguous, ask. When the project's configuration names no tracker, tell the user to run `/setup-project`, and work from what the user supplies.
 
+Then check the ticket against the code. Reproduce what it reports and trace it to its cause. What the ticket says about the cause, the fix and the size of the change are its author's guesses: when the cause is where the ticket says and its fix removes it, build that fix. When the cause lies elsewhere, or produces the same fault in places the ticket does not report, build the fix the cause needs and name the difference in the report.
+
 ## 2. Choose the branch
 
 Work on the current branch when it fits: it is not the default branch, and its name or its commits ahead of the base relate to the ticket, or it is the ticket's existing PR branch. Otherwise fetch, and create a branch from the up-to-date default branch, named by the repo's branch convention.
@@ -32,7 +34,7 @@ Work on the current branch when it fits: it is not the default branch, and its n
 Before coding, read the project's selected coding guidance and its applicable tooling configuration (linter, formatter, compiler and analyzer settings) through the guidance pointer in project configuration. Where the two disagree, the tooling configuration wins; note each conflict for the report.
 
 - **Reuse.** Before writing new code, look for what already does the job: the repo, then the standard library, then the platform, then the installed dependencies.
-- **Reach.** When a requested behaviour cannot be built correctly without changing something the ticket does not name, make that change, whatever its size. Ask the user first only when it alters a public interface, stored data or another project's code.
+- **Reach.** When a requested behaviour cannot be built correctly without changing something the ticket does not name, make that change, whatever its size. Ask the user first only when it alters an interface that code outside this repository calls, stored data or another project's code.
 - **Sizing.** Build each mechanism nobody asked for (a cache, a retry, a fallback, an option, a layer of abstraction) only when a contract requires it, harm would land uncaught without it, or adding it later would be expensive. Otherwise leave it out and list it in the report as considered and not built, with the reason. The requested behaviour stays whole; a safeguard fits around it.
 - **Tests.** Call the Skill tool with `tdd` where possible, at pre-agreed seams.
 - **Cadence.** Run typechecking regularly, single test files regularly, and the full test suite once at the end. Take the commands and their cost tiers from the project's check commands in project configuration.
@@ -67,5 +69,6 @@ Report every slot:
 - **Criteria**: each acceptance criterion with its status from `verifying`.
 - **Review**: the review findings and their dispositions.
 - **Process calls**: each process call above, as made, skipped or failed, with the reason for each skip or failure (a review that stopped or left missing coverage failed), so a skipped review shows before anyone merges.
+- **Differs from the ticket**: where the cause or the fix differs from what the ticket describes.
 - **Not built**: each mechanism Sizing left out, with its reason.
 - **Conflicts**: any conflict between coding guidance and tooling configuration.

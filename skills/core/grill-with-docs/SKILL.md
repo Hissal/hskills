@@ -1,6 +1,6 @@
 ---
 name: grill-with-docs
-description: A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go.
+description: A relentless interview to sharpen a plan or design, which also updates the glossary as we go and offers ADRs at the end.
 disable-model-invocation: true
 metadata:
   agent-skills-sync.schema: "1"
@@ -33,7 +33,7 @@ Check only whether the required material loads; the installer verifies identity
 and content. Loading these requirements grants no permission to invoke a
 user-invoked workflow; wait for the human to invoke that workflow.
 
-Call the Skill tool twice, for "grilling" and "domain-modeling".
+Call the Skill tool twice, for "grilling" and "domain-modeling". Update the glossary as you go; offer ADRs together at the end, once the decisions are settled.
 
 ## Suggestion
 

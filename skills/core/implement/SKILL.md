@@ -8,7 +8,7 @@ metadata:
   opencode/autoinvoke: "false"
 ---
 
-Implement the work described by the user in the spec or tickets. Build what it asks for, in full, and nothing more.
+Implement the work described by the user in the spec or tickets. Build every behaviour it asks for, correctly and in full, and no behaviour it does not ask for.
 
 Done when every requested behaviour is built, every acceptance criterion carries a status from `verifying`, every review finding has a disposition from `receiving-review`, and the work is pushed to a pull request (or the branch is reported when no PR applies).
 
@@ -32,6 +32,7 @@ Work on the current branch when it fits: it is not the default branch, and its n
 Before coding, read the project's selected coding guidance and its applicable tooling configuration (linter, formatter, compiler and analyzer settings) through the guidance pointer in project configuration. Where the two disagree, the tooling configuration wins; note each conflict for the report.
 
 - **Reuse.** Before writing new code, look for what already does the job: the repo, then the standard library, then the platform, then the installed dependencies.
+- **Reach.** When a requested behaviour cannot be built correctly without changing something the ticket does not name, make that change, whatever its size. Ask the user first only when it alters a public interface, stored data or another project's code.
 - **Sizing.** Build each mechanism nobody asked for (a cache, a retry, a fallback, an option, a layer of abstraction) only when a contract requires it, harm would land uncaught without it, or adding it later would be expensive. Otherwise leave it out and list it in the report as considered and not built, with the reason. The requested behaviour stays whole; a safeguard fits around it.
 - **Tests.** Call the Skill tool with `tdd` where possible, at pre-agreed seams.
 - **Cadence.** Run typechecking regularly, single test files regularly, and the full test suite once at the end. Take the commands and their cost tiers from the project's check commands in project configuration.
@@ -66,5 +67,5 @@ Report every slot:
 - **Criteria**: each acceptance criterion with its status from `verifying`.
 - **Review**: the review findings and their dispositions.
 - **Process calls**: each process call above, as made, skipped or failed, with the reason for each skip or failure (a review that stopped or left missing coverage failed), so a skipped review shows before anyone merges.
-- **Not built**: what was considered and not built, with reasons.
+- **Not built**: each mechanism Sizing left out, with its reason.
 - **Conflicts**: any conflict between coding guidance and tooling configuration.

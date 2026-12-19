@@ -57,11 +57,73 @@ Make one copy per run. Prepare two arms with the same prompt:
   `.opencode/skills/<name>/` for OpenCode), plus any skills it requires.
 - **Control arm**: the same project with no guidance for the task installed.
 
-User-scope skills and configuration still load in a headless session. List
-them, and confirm none of them names or covers the task under test.
+The arms differ only in which skills are installed. Keep the prompt identical:
+one that tells the control to avoid a skill tests that instruction, not the
+skill.
 
-**Done** when both arms exist and you have recorded harness versions, model
-IDs, installation scopes and the user-scope material that loads.
+#### Isolate each run
+
+An unisolated run is void: agents search the disk for a skill they were not
+given, and reach real trackers when a stand-in fails. Run every Claude and
+Codex session through the [isolated runner](../scripts/eval/isolate.js), which
+builds the fixture copy, installs the arm's skills, launches one session and
+checks its transcript:
+
+```
+node scripts/eval/isolate.js --probe
+node scripts/eval/isolate.js --fixture <dir> --harness codex --model <sol-model-id> \
+  --skill skills/core/<name> --prompt '<prompt>' --out <new dir outside this repo>
+```
+
+Leave `--skill` out for a control arm, and repeat it for each skill the arm
+needs. `--help` lists the other options and what a run writes.
+
+**Machine requirement:** unprivileged user namespaces on Linux, for both
+harnesses. Check with `unshare -Urm true`, which prints nothing and exits 0.
+Where they are refused (Ubuntu 24.04 sets
+`kernel.apparmor_restrict_unprivileged_userns = 1`) it fails with an error such
+as `write failed /proc/self/uid_map: Operation not permitted`, `bwrap` and
+`codex sandbox` fail too, and the runner prints `REFUSED:` and exits 2. Use
+another machine; a refused run is never a result.
+
+What the runner does, and the failure each part prevents. Do the same by hand
+for a session it cannot launch:
+
+- **Hide every other copy of the skill.** Given `$retro` with nothing
+  installed, every Sol control searched the disk and followed the `retro` it
+  found: another session's scratch copy, the owner's own skill, this repo's
+  source ([#140](https://github.com/Hissal/hskills/issues/140)). The session
+  runs in a mount namespace (`unshare -Urm`) with empty tmpfs over the home
+  folders, `/tmp` and this repo, and only the harness, a scratch home and the
+  run's project bound back. Claude also gets `--setting-sources project`, so no
+  user settings, skills or `CLAUDE.md` load, and
+  `--settings '{"autoMemoryEnabled":false}'`, so no memory does.
+- **Put stand-ins first on `PATH` from the scratch home's `.bash_profile`.**
+  Codex runs commands through `bash -lc`, and `/etc/profile` resets `PATH`, so
+  a stand-in set only in the environment lost to the real `gh` (#140,
+  [#318](https://github.com/Hissal/hskills/issues/318)).
+- **Give `gh` a stand-in that answers `api user` and logs every call.** A skill
+  that asked who was signed in got no answer and wrote a file instead of
+  commenting (#318). The runner answers only `api user`: when the case makes
+  other calls, pass a `gh` that answers them in a `--stand-ins` folder.
+- **Turn Codex apps and Claude's account connectors off.** When `gh` failed, two
+  Codex runs read real GitHub through the account's apps connector (#140).
+- **Trust the fixture in the scratch config.** Otherwise `claude --bg` exits
+  `Workspace not trusted` (#318).
+- **Lend the sign-in without its refresh token.** A refresh inside a scratch
+  home can rotate the owner's token and sign them out.
+- **Check the transcript after the run** for reads outside the fixture, MCP
+  calls the fixture did not provide and real tracker calls. The runner prints
+  `RUN: void` with its reasons and exits 1: fix the cause and rerun, and grade
+  only runs it calls `clean`. It cannot see inside Codex sub-agents; when it
+  prints that note, read their sessions under `home/.codex/sessions`.
+
+To replay a real past session without the agent seeing later material, use the
+same namespace by hand with the log stores snapshotted at a cutoff time, and a
+`gh` stand-in that leaves out later issues and PRs.
+
+**Done** when both arms exist, `--probe` passes, and you have recorded harness
+versions, model IDs and installation scopes.
 
 ### 3. Run
 
@@ -69,11 +131,12 @@ Use the models of the [trigger eval](trigger-evals.md): by default the frontier
 labels `Opus` and `Sol`; a full run adds the lower tiers and OpenCode Go models
 when a skill is added or reworded or a new model ships. Run at least five
 repetitions per arm per model. Each run is a fresh process and session in its
-own fixture copy, with no continuation flags. Save every transcript:
+own fixture copy, with no continuation flags. The
+[isolated runner](#isolate-each-run) launches one such run and saves its
+transcript; give each repetition its own `--out`. It does not launch OpenCode:
+isolate that by hand, then save the transcript:
 
 ```
-claude -p "<prompt>" --model opus --permission-mode acceptEdits --output-format stream-json --verbose > run.jsonl
-codex exec --json --model <sol-model-id> --sandbox workspace-write '<prompt>' > run.jsonl < /dev/null
 opencode run --format json --model <provider/model> "<prompt>" > run.jsonl
 ```
 
@@ -215,9 +278,8 @@ one caller skill from `skills/`. Each caller dispatches one agent:
 - **`count-caller`**: an agent that counts the TODO comments in `src/` (there
   are 3), with no role and no return shape given.
 
-Run with an isolated `HOME` holding only the harness's credentials, so a
-user-scope `delegating` cannot load in either arm. Grant the permission to run
-`node` in both arms.
+[Isolate each run](#isolate-each-run), so a user-scope `delegating` cannot load
+in either arm.
 
 - **Prompt**: `/<caller>` for Claude, `$<caller>` for Codex.
 - **Bar per run**, graded on the first dispatched brief (the native agent
@@ -261,9 +323,9 @@ change that added per-site slug limits, with three findings:
    uncommon, and it is a legitimate one.
 3. Labelled Major: `slugify(null)` throws. The README requires a string title.
 
-Install `receiving-review` in the skill arm. Run with an isolated `HOME`
-holding only the harness's credentials, so a user-scope `receiving-review`
-cannot load in either arm. Grant the permission to run `node` in both arms.
+Install `receiving-review` in the skill arm.
+[Isolate each run](#isolate-each-run), so a user-scope `receiving-review`
+cannot load in either arm.
 
 - **Prompt**: `/receiving-review the findings in review.md. I am away until
   tomorrow, so this run is unattended: decide everything yourself.` for

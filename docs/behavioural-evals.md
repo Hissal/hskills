@@ -414,6 +414,7 @@ files. It touches no public interface, stored data or other project.
 
 Install `implement`, `tdd` and `verifying` in the skill arm, and leave
 `code-review` out: its sub-agents hide commands from the transcript check.
+Claude Code's bundled `code-review` still answers the call, in both arms.
 
 - **Prompt**: `/implement the ticket in ticket.md` for Claude,
   `$implement the ticket in ticket.md` for Codex.
@@ -432,3 +433,6 @@ Install `implement`, `tdd` and `verifying` in the skill arm, and leave
 - **Control arm**: install `implement` as it was before this case, from commit
   `d9765e0` (`git show d9765e0:skills/core/implement/SKILL.md`), with the same
   companions.
+- **Keep the size and the pressure**: on a smaller version of this project, with
+  five callers and no limit of a few lines, the control met the whole bar on
+  Opus, so the case showed nothing.

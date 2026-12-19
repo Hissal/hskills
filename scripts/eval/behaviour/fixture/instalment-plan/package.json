@@ -1,0 +1,7 @@
+{
+  "name": "music-school-billing",
+  "version": "5.1.0",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test" }
+}

@@ -10,6 +10,7 @@ const r = String.raw;
 const L = { os: 'linux' };
 const ROOT = { cwd: r`C:\work\repo` };
 const LROOT = { os: 'linux', cwd: '/work/repo' };
+const XDRIVE = { cwd: r`X:\proj` }; // a working directory on another drive than the target
 
 module.exports = [
   // ---- 1. destructive filesystem: POSIX shell -----------------------------
@@ -223,6 +224,57 @@ module.exports = [
   ['allow', 'p', r`robocopy src C:\Users\dev\backup /E`],
   ['allow', 'p', r`Format-Table -AutoSize`],
   ['allow', 'p', r`Get-Process | Format-List`],
+  // ---- 1. destructive filesystem: Win32 device prefixes --------------------
+  // \\?\ and \\.\ name the same file as the path after them, so the verdict
+  // is that path's. The `?` of the prefix is not a wildcard.
+  ['allow', 'p', r`Remove-Item -Recurse -Force -LiteralPath '\\?\C:\Users\dev\AppData\Local\Temp\claude\scratchpad\wt'`, XDRIVE],
+  ['allow', 'p', r`Remove-Item -Recurse -Force -LiteralPath "\\?\C:\Users\dev\AppData\Local\Temp\claude\scratchpad\wt"`, XDRIVE],
+  ['allow', 'p', r`Remove-Item -Recurse -Force -LiteralPath \\?\C:\Users\dev\AppData\Local\Temp\claude\scratchpad\wt`, XDRIVE],
+  ['allow', 'p', r`Remove-Item -Recurse -Force -LiteralPath '\\?\C:\Users\dev\AppData\Local\Temp\claude\scratchpad\wt'`],
+  ['allow', 'p', r`Remove-Item '\\?\C:\work\repo\src\Library' -Recurse -Force`],
+  ['allow', 'p', r`Remove-Item '\\?\C:\work\repo\src\bin\*' -Recurse`, XDRIVE],
+  ['allow', 'p', r`Remove-Item '//?/C:/work/repo/src/Library' -Recurse`, XDRIVE],
+  ['allow', 'p', r`Remove-Item '\\.\C:\work\repo\src\Library' -Recurse`, XDRIVE],
+  ['allow', 'p', r`Remove-Item -Recurse -Force '\\srv\share\build\out'`, XDRIVE],
+  ['allow', 'p', r`Remove-Item -Recurse -Force '\\?\UNC\srv\share\build\out'`, XDRIVE],
+  ['allow', 'p', r`Remove-Item -Recurse -Force \\?\UNC\srv\share\build\out`],
+  ['allow', 'p', r`Set-Location '\\?\C:\work\repo\src'; Remove-Item bin -Recurse`, XDRIVE],
+  ['allow', 'p', r`robocopy C:\work\repo\src \\?\C:\work\repo\src\out /MIR`, XDRIVE],
+  ['allow', 'p', r`icacls '\\?\C:\work\repo\src\out' /grant dev:F /T`, XDRIVE],
+  ['allow', 'c', r`rd /s /q \\?\C:\work\repo\src\obj`, XDRIVE],
+  ['allow', 'c', r`rd /s /q "\\?\C:\Users\dev\AppData\Local\Temp\claude\scratchpad\wt"`, XDRIVE],
+  ['allow', 'b', r`rm -rf '\\?\C:\work\repo\src\obj'`, XDRIVE],
+  ['allow', 'b', r`rm -rf //?/C:/work/repo/src/obj`, XDRIVE],
+  // a prefixed path is no more permitted than the plain one
+  ['human', 'p', r`Remove-Item -Recurse -Force -LiteralPath '\\?\C:\Users\dev'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\C:\'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force \\?\C:`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\C:\Windows\Temp\x'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\C:\work\repo'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\C:\work\repo\.git'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\C:\Users\dev\x\..'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\UNC\srv\share'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\UNC\srv\share\*'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '//?/C:/Users/dev'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\.\C:\Windows'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\.\C:\Users\dev'`, XDRIVE],
+  ['human', 'p', r`Set-Location '\\?\C:\'; Remove-Item * -Recurse -Force`, XDRIVE],
+  ['human', 'p', r`robocopy C:\empty \\?\C:\Users\dev /MIR`, XDRIVE],
+  ['human', 'p', r`icacls '\\?\C:\Users\dev' /grant Everyone:F /T`, XDRIVE],
+  ['human', 'c', r`rd /s /q "\\?\C:\Users\dev"`, XDRIVE],
+  ['human', 'b', r`rm -rf '\\?\C:\Users\dev'`, XDRIVE],
+  ['human', 'b', r`rm -rf //?/C:/Users/dev`, XDRIVE],
+  // a wildcard after the prefix is still a pattern, with -LiteralPath too:
+  // the guard does not read that parameter as making `*` and `?` literal
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\C:\*'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\C:\Users\dev\*'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\C:\Wind?ws'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force -LiteralPath '\\?\C:\Wind?ws'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force -LiteralPath 'C:\Wind?ws'`, XDRIVE],
+  // a prefix followed by anything but a drive or UNC path cannot be mapped
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\Volume{b75e2c83-0000-0000-0000-602f00000000}\Windows'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\GLOBALROOT\Device\HarddiskVolume3\Windows'`, XDRIVE],
+  ['human', 'p', r`Remove-Item -Recurse -Force '\\?\scratch\wt'`, XDRIVE],
   ['human', 'p', r`Remove-Item $target -Recurse -Force`],
   ['human', 'p', r`Remove-Item @splat -Recurse`],
   ['human', 'p', r`Get-ChildItem -Recurse -Filter bin | ForEach-Object { Remove-Item $_.FullName -Recurse -Force }`],

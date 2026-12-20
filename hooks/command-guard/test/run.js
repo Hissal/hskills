@@ -72,6 +72,42 @@ for (const [expect, sh, command, o] of cases) {
   check(got === EXPECT[expect], '[' + SHELL[sh] + '/' + ((o && o.os) || 'win') + '] expected ' + EXPECT[expect] + ', got ' + got + ': ' + JSON.stringify(command), detail);
 }
 
+// A Win32 device prefix changes nothing about a target: with it, a command
+// gets the same verdict, rule, reason and resolved targets as without it.
+{
+  const r = String.raw;
+  const forms = [
+    ['powershell', (t) => "Remove-Item -Recurse -Force -LiteralPath '" + t + "'"],
+    ['powershell', (t) => 'Remove-Item -Recurse -Force -LiteralPath "' + t + '"'],
+    ['powershell', (t) => 'Remove-Item -Recurse -Force -LiteralPath ' + t],
+    ['powershell', (t) => 'Remove-Item ' + t + ' -Recurse'],
+    ['cmd', (t) => 'rd /s /q "' + t + '"'],
+    ['bash', (t) => "rm -rf '" + t + "'"],
+  ];
+  const targets = [
+    r`C:\Users\dev`, 'C:\\', r`C:\Windows\Temp\x`, r`C:\work\repo`, r`C:\work\repo\.git`, r`C:\work\repo\src\Library`,
+    r`C:\Users\dev\AppData\Local\Temp\claude\scratchpad\wt`, r`C:\Users\dev\x\..`, r`C:\*`, r`C:\Users\dev\*`, r`C:\work\repo\src\bin\*`,
+    r`\\srv\share`, r`\\srv\share\build\out`, r`\\srv\share\*`,
+  ];
+  const run = (shell, command, cwd) => {
+    const res = classify(command, Object.assign(machine({ cwd }), { shell }));
+    return { verdict: res.verdict, findings: res.findings.map((f) => ({ rule: f.rule, reason: f.reason, targets: f.targets })) };
+  };
+  for (const prefix of ['\\\\?\\', '\\\\.\\', '//?/']) {
+    for (const cwd of ['C:\\work\\repo\\src', 'X:\\proj']) {
+      for (const [shell, form] of forms) {
+        for (const target of targets) {
+          const long = /^\\\\/.test(target) ? prefix + 'UNC\\' + target.slice(2) : prefix + target;
+          const plain = run(shell, form(target), cwd);
+          const got = run(shell, form(long), cwd);
+          for (const f of got.findings) f.reason = f.reason.split(long).join(target);
+          check(JSON.stringify(got) === JSON.stringify(plain), '[' + shell + '] ' + form(long) + ' from ' + cwd + ' is judged like ' + target, 'plain ' + JSON.stringify(plain) + '\n     got   ' + JSON.stringify(got));
+        }
+      }
+    }
+  }
+}
+
 // The lexers must never throw or hang on hostile input. A hang is timed in
 // this process's CPU time, not wall-clock time, so a loaded machine that
 // leaves the test waiting for a core does not fail it; a lexer stuck in a

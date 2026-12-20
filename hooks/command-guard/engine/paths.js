@@ -6,9 +6,21 @@ const path = require('path');
 
 const BARE_WILDCARD = /^(\*|\.\*|\*\.\*|\*\*|\.\[\^\.\]\*|\.\?\?\*)$/;
 
+// A Win32 device prefix, \\?\ or \\.\ (with either slash), names the same file
+// as the drive or UNC path after it. Returns that path, the text itself when
+// it has no prefix, or null when the prefix is followed by something else (a
+// volume GUID, a device name), which cannot be mapped to a path.
+function stripDevicePrefix(text) {
+  const m = text.match(/^[\\/]{2}[?.][\\/](UNC[\\/]+)?(.*)$/is);
+  if (!m) return text;
+  if (m[1]) return /^[^\\/]+[\\/]+[^\\/]+/.test(m[2]) ? '\\\\' + m[2] : null;
+  if (/^[A-Za-z]:$/.test(m[2])) return m[2] + '\\'; // the volume itself, not drive-relative
+  return /^[A-Za-z]:[\\/]/.test(m[2]) ? m[2] : null;
+}
+
 function canonWin(p) {
   let s = p.replace(/\//g, '\\');
-  s = s.replace(/^\\\\\?\\(UNC\\)?/i, (m, unc) => (unc ? '\\\\' : ''));
+  s = stripDevicePrefix(s) || s;
   s = path.win32.normalize(s);
   const parts = s.split('\\').map((c, i) => (i === 0 ? c : c.replace(/[. ]+$/, '')));
   s = parts.join('/').toLowerCase();
@@ -31,7 +43,8 @@ function resolve(text, ctx, cwd) {
   let t = text;
   if (!t) return null;
   if (win) {
-    if (/^\\\\\?\\/.test(t)) t = t.replace(/^\\\\\?\\(UNC\\)?/i, (m, unc) => (unc ? '\\\\' : ''));
+    t = stripDevicePrefix(t);
+    if (t === null) return null;
     if (/^[A-Za-z]:([\\/]|$)/.test(t)) return winResult(t);
     if (/^[A-Za-z]:/.test(t)) return null; // drive-relative
     if (/^(\\\\|\/\/)[^\\/]+[\\/]+[^\\/]+/.test(t)) return winResult(t);
@@ -182,16 +195,19 @@ function evalTarget(word, ctx, cwd) {
   const texts = ctx.shell === 'bash' && !word.quoted ? expandBraces(word.text) : [word.text];
   const out = [];
   for (const text of texts) {
-    const parts = text.split(/[\\/]/);
+    // Strip a device prefix before looking for wildcards: its "?" is not one.
+    const plain = ctx.platform === 'win32' ? stripDevicePrefix(text) : text;
+    if (plain === null) { out.push({ text, unknown: true }); continue; }
+    const parts = plain.split(/[\\/]/);
     const wi = wild ? parts.findIndex((c) => /[*?]|\[.+\]/.test(c)) : -1;
     if (wi < 0) {
-      const r = resolve(text, ctx, cwd);
+      const r = resolve(plain, ctx, cwd);
       if (!r) { out.push({ text, unknown: true }); continue; }
       if (r.skip) continue;
       out.push({ text, resolved: r.p, reason: protectedReason(r, ctx, cwd) });
       continue;
     }
-    const sep = /\\/.test(text) && ctx.shell !== 'bash' ? '\\' : '/';
+    const sep = /\\/.test(plain) && ctx.shell !== 'bash' ? '\\' : '/';
     let baseText = parts.slice(0, wi).join(sep);
     if (wi > 0 && baseText === '') baseText = sep;
     if (/^[A-Za-z]:$/.test(baseText)) baseText += sep;

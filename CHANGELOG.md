@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.1](https://github.com/Hissal/hskills/compare/v0.2.0...v0.2.1) (2026-12-23)
+
+
+### Features
+
+* **command-guard:** pause pattern and user-wide process kills ([#465](https://github.com/Hissal/hskills/issues/465)) ([411f8bd](https://github.com/Hissal/hskills/commit/411f8bd077aa955535e1fd476566693c4ee43b26))
+* **eval:** isolate behavioural eval runs with a runner and document why ([#471](https://github.com/Hissal/hskills/issues/471)) ([d9765e0](https://github.com/Hissal/hskills/commit/d9765e040bf2c24b1591e27f7e957a90151acba1))
+* **pr:** let projects and packs extend risk scoring ([#464](https://github.com/Hissal/hskills/issues/464)) ([10fd755](https://github.com/Hissal/hskills/commit/10fd755c30a181f2383f5bdd9a05b49046cd0709))
+* **pr:** score every PR head's risk with a path floor and an independent scorer ([#463](https://github.com/Hissal/hskills/issues/463)) ([d42f194](https://github.com/Hissal/hskills/commit/d42f194d317c34aca0e3e2b7f1c2d2a2ed53901b))
+* **unity-pack:** offer risk rules and answer the risk scorer ([#466](https://github.com/Hissal/hskills/issues/466)) ([2dc498e](https://github.com/Hissal/hskills/commit/2dc498e12b4320d6305b4af888cae88993729375))
+
+
+### Bug Fixes
+
+* **command-guard:** resolve device-prefixed paths like the plain path ([#478](https://github.com/Hissal/hskills/issues/478)) ([3ef948e](https://github.com/Hissal/hskills/commit/3ef948e5655f5d00a9ec979670abc6953afac7f8))
+* **domain-modeling:** keep ADRs rare, small and unedited ([#475](https://github.com/Hissal/hskills/issues/475)) ([45a05b0](https://github.com/Hissal/hskills/commit/45a05b0fe91e35cf327aa8c3828b061e244ef216))
+* **handoff:** start handed-off work without asking to confirm ([#461](https://github.com/Hissal/hskills/issues/461)) ([6c11aa6](https://github.com/Hissal/hskills/commit/6c11aa656823893d85af14cd6c47efb45de59bf6))
+* **implement:** make the change a correct build needs, whatever its size ([#474](https://github.com/Hissal/hskills/issues/474)) ([63b9682](https://github.com/Hissal/hskills/commit/63b9682cef4ea1af17dcdf3fc3a4287c67760ca5))
+* **pr:** score risk by the harm of a wrong merge, not its reach ([#467](https://github.com/Hissal/hskills/issues/467)) ([9002f09](https://github.com/Hissal/hskills/commit/9002f09f536c6000efe61c90a36e76ea98457447))
+
 ## [0.2.0](https://github.com/Hissal/hskills/compare/v0.1.1...v0.2.0) (2026-12-15)
 
 

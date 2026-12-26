@@ -117,10 +117,13 @@ function verify(c, dir) {
   const output = r.stdout + r.stderr;
   const problems = [];
   if (r.status !== c.exit) problems.push('expected exit ' + c.exit + ', got ' + r.status);
-  if (c.violations) {
-    const got = r.stdout.split('\n').filter((l) => l.startsWith('VIOLATION: ')).map((l) => l.slice(11)).sort();
-    const want = c.violations.slice().sort();
-    if (JSON.stringify(got) !== JSON.stringify(want)) problems.push('expected violations ' + JSON.stringify(want) + ', got ' + JSON.stringify(got));
+  // A case that lists either kind of line states both: the other has none.
+  if (c.violations || c.findings) {
+    for (const [prefix, listed] of [['VIOLATION: ', c.violations], ['FINDING: ', c.findings]]) {
+      const got = r.stdout.split('\n').filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length)).sort();
+      const want = (listed || []).slice().sort();
+      if (JSON.stringify(got) !== JSON.stringify(want)) problems.push('expected ' + prefix + JSON.stringify(want) + ', got ' + JSON.stringify(got));
+    }
   }
   for (const [key, value] of Object.entries(c.keys || {})) {
     const line = r.stdout.split('\n').find((l) => l.startsWith(key + ': '));

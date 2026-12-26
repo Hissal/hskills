@@ -31,6 +31,6 @@ Ship and release claims add the project's ship-readiness answer from its pack gu
 ## Evidence
 
 - Every claim in the handback carries a status word and names its tree.
-- The floor guard ran on the final tree, or the report says none is configured.
+- The floor guard ran on the final tree and each finding it left is stated, as step 6 of the skill says, or the report says none is configured.
 - What was not checked is named, with the reason.
 - A change that needs a person's approval before merge or release has it, or the handback says it is pending.

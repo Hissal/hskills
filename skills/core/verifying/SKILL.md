@@ -11,7 +11,7 @@ metadata:
 
 A claim is what you say about the work; evidence is what you showed. Say only what the evidence shows, tie every result to the tree it ran on, and give every claim a status word.
 
-Done when every claim you hand back carries its evidence and a status word, every check you ran has its command, tree and real exit code recorded, the floor guard has run on the final tree when the project configures one, and what you did not check is named with the reason.
+Done when every claim you hand back carries its evidence and a status word, every check you ran has its command, tree and real exit code recorded, the floor guard has run on the final tree when the project configures one, each finding it left is stated, and what you did not check is named with the reason.
 
 ## 1. List the claims
 
@@ -45,7 +45,7 @@ For each check:
 
 - **Name the tree.** Record the commit (`git rev-parse --short HEAD`) and whether the tree is dirty (`git status --porcelain` prints anything). A dirty tree is written as dirty, `abc1234 + uncommitted changes`, never as the bare hash.
 - **Exit code first.** Record the checker's real exit code before any parser, filter or pipe reads its output. A pipeline reports its last command's status (`| tail`, `| grep`), so run the checker alone with its output in a log, or set `pipefail`.
-- **Non-zero is red.** A non-zero exit is a failure whatever the output says. Output that parses clean beside a non-zero exit is a failure with an open question, never a pass.
+- **Non-zero is red.** A non-zero exit is a failure whatever the output says. Output that parses clean beside a non-zero exit is a failure with an open question, never a pass. One exit has its own reading: the floor guard's 3, in [step 6](#6-floor-guard-at-task-end).
 - **Missing is red.** A missing tool (command not found, exit 127, an absent binary) is a failure, not a skip. A declared check that cannot run is a blocker.
 - **Capture is evidence too.** A log that was not written or a parser that failed is an error, never clean.
 
@@ -65,7 +65,17 @@ A failure is the branch's fault unless you show otherwise. Showing otherwise mea
 
 ## 6. Floor guard at task end
 
-When the check-commands file names a floor-guard command, run it at task end on the final tree, after the last edit. Exit 0 is clean. Exit 1 is a violation, a red in-branch failure. Exit 2 means the guard could not run: a blocker, never read as 0. With no floor guard configured, write "floor guard: none configured" in the report.
+When the check-commands file names a floor-guard command, run it at task end on the final tree, after the last edit. With no floor guard configured, write "floor guard: none configured" in the report. Read its exit code:
+
+- **0**: clean.
+- **1**: at least one violation, with or without findings. A red in-branch failure.
+- **2**: the guard could not run. A blocker, never read as 0.
+- **3**: findings and no violation. Neither red nor a pass: report it as exit 3 with its findings.
+
+For each `FINDING:` line, make the proper fix where one exists, then run the guard again. A finding stands only when the flagged move is itself the correct change. State each one that stands under a `## Floor findings` heading in the pull request body, the one place it is written down: its rule and location, what you did, why, and the alternative you weighed.
+
+- **With the owner present**, also tell them at task end, and wait for their answer before you call the work done.
+- **With no owner present**, such as a headless or delegated run, finish the work, open the pull request and hand it back as finished.
 
 ## 7. Report
 

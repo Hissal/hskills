@@ -1,4 +1,4 @@
-// Floor guard: fails a change that reaches green the cheap way.
+// Floor guard: flags a change that reaches green the cheap way.
 // Run with --help for usage. Needs Node 18 or newer and git; nothing else.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -11,10 +11,10 @@ const SELF = fileURLToPath(import.meta.url);
 const STAMP = /^\/\/ floor-guard stamp: version (\S+) sha256 ([0-9a-f]{64})\n/;
 const BASES = ['origin/HEAD', 'origin/main', 'origin/master', 'main', 'master'];
 
-const HELP = `floor-guard: fails a change that reaches green the cheap way.
+const HELP = `floor-guard: flags a change that reaches green the cheap way.
 
 Usage:
-  node floor-guard.mjs [--base <ref>]          check the change
+  node floor-guard.mjs [--base <ref>] [--ci]   check the change
   node floor-guard.mjs --install <path.mjs> [--replace]
   node floor-guard.mjs --compare <path.mjs>
   node floor-guard.mjs --ratchet <name> <measured>
@@ -26,12 +26,26 @@ Check (the default)
   staged and unstaged changes and untracked files (ignored files are not
   read). Every changed file is read as text, whatever its attributes. With
   no --base, the first of ${BASES.join(', ')} that exists.
-  Prints one "VIOLATION: <rule> <location>" line per finding, never the
-  matched text. Exit 0 clean, 1 at least one violation, 2 could not run
-  (not a git work tree, no merge base, an unreadable data file). Exit 2 is
-  never a pass.
+  Prints one line for each move it flags, never the matched text, in one of
+  two tiers:
+    "VIOLATION: <rule> <location>"  a move that is almost never right
+    "FINDING: <rule> <location>"    a move that is sometimes the correct
+                                    change, so the owner decides
+  Exit 0 clean, 1 at least one violation, with or without findings, 2 could
+  not run (not a git work tree, no merge base, an unreadable data file), 3
+  findings and no violation. Exit 2 is never a pass; exit 3 is neither a
+  failure nor a pass.
+  --ci is for a CI job: findings are printed and the run exits 0. A violation
+  still exits 1, and a run that could not start still exits 2.
 
-  Rules: ${'{RULES}'}
+  Violations: ${'{VIOLATIONS}'}
+  Findings: ${'{FINDINGS}'}
+
+  A test starts on a line a test-start pattern matches. assertion-removed
+  names a test that held an assertion at the merge base and holds none now.
+  test-deleted fires when the test files the change touches hold fewer tests
+  together than at the merge base, and names each one gone. In a file where
+  no test-start pattern matches, both rules read the file as a whole.
 
   The data file beside the guard (same name, .json) holds:
     ratchets    { "<name>": { "value": <number>, "better": "higher"|"lower" } }
@@ -59,12 +73,14 @@ Check (the default)
   Compares a copy with this guard. Prints GUARD, GUARD_STATE
   (missing|current|outdated|edited), COPY_VERSION, BUNDLED_VERSION,
   UPDATE_LOOSENS (no|yes|unknown), LOOSENED (when yes: each default rule
-  or pattern the copy has and this guard lacks, read from the copy's text;
-  the copy is never run), DATA and DATA_STATE (missing|present|invalid). UPDATE_LOOSENS is no only when the update drops
-  no rule or pattern and the copy is an unedited install of an older
-  version; the same version with another body, a downgrade, an edited copy
-  or a copy whose rules could not be read is unknown. Exit 0, or 2 when it
-  could not compare.
+  or pattern the copy has and this guard lacks, and each rule that is a
+  violation there and a finding here, read from the copy's text; the copy is
+  never run), DATA and DATA_STATE (missing|present|invalid). UPDATE_LOOSENS
+  is no only when the update drops no rule or pattern, turns no violation
+  into a finding, and the copy is an unedited install of an older version;
+  the same version with another body, a downgrade, an edited copy or a copy
+  whose rules could not be read is unknown. Exit 0, or 2 when it could not
+  compare.
 
 --ratchet <name> <measured>
   Compares a value just measured with the value ratchets.<name> records in
@@ -77,8 +93,8 @@ Check (the default)
   improved value there yourself, which tightens the ratchet.
 
 --rules
-  Prints this guard's rules (RULE: <name>) and default patterns
-  (PATTERN: <category> <regex>).
+  Prints this guard's rules (RULE: <name> <violation|finding>) and default
+  patterns (PATTERN: <category> <regex>).
 `;
 
 // Default patterns, one regex source per line. The data file's patterns add
@@ -116,6 +132,11 @@ const DEFAULT_PATTERNS = {
     '\\bcatch\\b[^{}]*\\{\\s*\\}',
     '\\bexcept\\b[^:]*:\\s*pass\\b',
   ],
+  // A test run alone, so every other test in its file is left out. What these
+  // match is a violation, and is taken out of a line before skip reads it.
+  focus: [
+    '\\.only\\s*\\(',
+  ],
   skip: [
     '\\.(?:skip|only|todo)\\s*\\(',
     '\\b(?:xit|xdescribe|xtest|xcontext)\\s*\\(',
@@ -133,6 +154,13 @@ const DEFAULT_PATTERNS = {
     '_(?:test|spec)\\.[^/]+$',
     '(?:^|/)test_[^/]+$',
     '[a-z0-9](?:Tests?|Spec)\\.[^/]+$',
+  ],
+  // The line a test starts on. A skipped test is still a test.
+  'test-start': [
+    '(?:^|[^\\w$.])(?:t\\.)?x?(?:it|test)(?:\\.(?:skip|only|todo|each|fails|failing|concurrent|sequential|serial|skipIf|runIf))*[(`]',
+    '\\[\\s*Test\\s*[\\](,]',
+    '^\\s*(?:async\\s+)?def\\s+test_',
+    '^\\s*func\\s+(?:\\([^)]*\\)\\s*)?Test',
   ],
   assertion: [
     '\\b(?:[Aa]ssert\\w*|expect\\w*|[Ss]hould\\w*|[Vv]erify\\w*)\\s*[.(!]',
@@ -153,9 +181,24 @@ const BLANK = /^\s*$/;
 // A suppression marker that covers its own or the next line, not a block.
 const LINE_SCOPED = /(?:next-?line|disable-line)\b/i;
 
-const LINE_RULES = ['suppression-added', 'unfinished-work', 'test-skipped', 'test-deleted', 'assertion-removed'];
+const LINE_RULES = ['suppression-added', 'unfinished-work', 'test-focused', 'test-skipped', 'test-deleted', 'assertion-removed'];
 const DATA_RULES = ['ratchet-loosened', 'pattern-removed', 'exception-added'];
 const RULES = [...LINE_RULES, ...DATA_RULES, 'guard-edited', 'ratchet-regressed'];
+// The rules whose move is sometimes the correct change, so the owner decides.
+// Every other rule is a violation. --compare reads this list from a copy.
+const FINDING_RULES = ['suppression-added', 'unfinished-work', 'test-skipped', 'test-deleted', 'assertion-removed'];
+
+// What an agent does with a finding: the constraints and verifying skills say
+// the same.
+const ON_FINDING = `For each finding, make the proper fix where one exists, then run the guard
+again. A finding stands only when the flagged move is itself the correct
+change. State each one that stands under a "## Floor findings" heading in the
+pull request body, the one place it is written down: its rule and location,
+what you did, why, and the alternative you weighed.
+With the owner present, also tell them at task end, and wait for their answer
+before you call the work done. With no owner present, such as a headless or
+delegated run, finish the work, open the pull request and hand it back as
+finished.`;
 
 class CannotRun extends Error {}
 
@@ -274,21 +317,21 @@ function parseData(text, where) {
 }
 
 function compareData(base, now, where) {
-  const findings = [];
+  const violations = [];
   for (const [name, was] of Object.entries(base.ratchets)) {
     const is = now.ratchets[name];
     const worse = !is || is.better !== was.better || (was.better === 'higher' ? is.value < was.value : is.value > was.value);
-    if (worse) findings.push({ rule: 'ratchet-loosened', at: where + ' ratchets.' + name });
+    if (worse) violations.push({ rule: 'ratchet-loosened', at: where + ' ratchets.' + name });
   }
   for (const [category, list] of Object.entries(base.patterns)) {
     const kept = now.patterns[category] || [];
-    if (list.some((p) => !kept.includes(p))) findings.push({ rule: 'pattern-removed', at: where + ' patterns.' + category });
+    if (list.some((p) => !kept.includes(p))) violations.push({ rule: 'pattern-removed', at: where + ' patterns.' + category });
   }
   for (const x of now.exceptions) {
     const was = base.exceptions.find((b) => b.id === x.id);
-    if (!was || canonical(was) !== canonical(x)) findings.push({ rule: 'exception-added', at: where + ' exceptions.' + x.id });
+    if (!was || canonical(was) !== canonical(x)) violations.push({ rule: 'exception-added', at: where + ' exceptions.' + x.id });
   }
-  return findings;
+  return violations;
 }
 
 // ---- the diff ------------------------------------------------------------
@@ -354,7 +397,7 @@ function parseDiff(diff) {
       const m = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
       oldLine = Number(m[1]);
       newLine = Number(m[3]);
-      cur.hunks.push({ old: oldLine, oldCount: m[2] === undefined ? 1 : Number(m[2]), newCount: m[4] === undefined ? 1 : Number(m[4]) });
+      cur.hunks.push({ old: oldLine, oldCount: m[2] === undefined ? 1 : Number(m[2]), new: newLine, newCount: m[4] === undefined ? 1 : Number(m[4]) });
       // Where the hunk's removed lines sat, as the count of new lines before
       // them: a hunk lists its removed lines before its added ones.
       at = m[4] === '0' ? newLine : newLine - 1;
@@ -512,6 +555,121 @@ function newLineOf(f, oldLine) {
   return oldLine + shift;
 }
 
+// ---- the tests in a file -------------------------------------------------
+
+const any = (list, text) => list.some((r) => r.test(text));
+// A text with every match of the patterns taken out.
+const without = (list, text) => list.reduce((t, r) => t.replace(new RegExp(r.source, 'g'), ' '), text);
+const indentOf = (l) => l.match(/^\s*/)[0].length;
+
+// A text's lines with their comments blanked, so that code commented out
+// counts as gone. A comment opens a line or follows whitespace; a block
+// comment over several lines counts only when it opens one, since a glob in
+// a string holds the same two characters.
+function codeLines(text) {
+  const src = text.split('\n');
+  const lastClose = src.findLastIndex((l) => l.includes('*/'));
+  let inBlock = false;
+  return src.map((l, i) => {
+    let line = l;
+    if (inBlock || (/^\s*\/\*/.test(l) && i <= lastClose)) {
+      const end = l.indexOf('*/', inBlock ? 0 : l.indexOf('/*') + 2);
+      inBlock = end < 0;
+      if (inBlock) return '';
+      line = ' '.repeat(end + 2) + l.slice(end + 2);
+    }
+    return line.replace(/\/\*.*?\*\//g, ' ').replace(/^\s*(?:\*|#(?![[!])).*$|(?:^|\s)(?:\/\/|#\s).*$/, '');
+  });
+}
+
+// What a test that starts on line i is called, the line its name is on, and
+// the rest of that line: the string a call opens with, else the function
+// declared there or below the attributes, else the whole line.
+function nameOf(code, i, starts) {
+  const call = starts.map((r) => code[i].match(r)).find((m) => m && /[(`]$/.test(m[0]) && !/^\s*[[@#]/.test(m[0]));
+  if (call) {
+    let rest = code[i].slice(call.index + call[0].length);
+    let line = i;
+    if (BLANK.test(rest) && i + 1 < code.length) rest = code[++line];
+    const m = rest.match(/^(?:[^'"`{]*\)\s*\()?\s*(['"`])((?:\\.|(?!\1).)*)\1/);
+    return m ? { key: m[2], line, rest: rest.slice(m[0].length) } : { key: rest.trim(), line, rest };
+  }
+  const bare = (l) => l.replace(/^\s*(?:(?:#?\[[^\]]*\]|@[\w.]+(?:\([^)]*\))?)\s*)+/, '');
+  let line = i;
+  while (BLANK.test(bare(code[line])) && line + 1 < code.length) line++;
+  const text = bare(code[line]);
+  const m = text.match(/([\w$]+)(?:<[^<>()]*>)?\(/);
+  return m ? { key: m[1], line, rest: text.slice(m.index + m[0].length) } : { key: text.trim(), line, rest: text };
+}
+
+// A file's tests, and whether the file as a whole holds an assertion. A test
+// runs from its start line to the next one, or to where its block ends: the
+// first line no deeper than its start once the block has closed, or, after a
+// def, once one is reached. A skip marker is no assertion, whatever it is
+// called, and neither is a test's own name.
+function testsIn(text, re) {
+  const code = codeLines(text);
+  const asserts = (l) => any(re.assertion, without(re.skip, l));
+  const starts = code.flatMap((l, i) => (any(re['test-start'], l) ? [i] : []));
+  const tests = starts.map((start, n) => {
+    const { key, line, rest } = nameOf(code, start, re['test-start']);
+    const indent = indentOf(code[start]);
+    const next = n + 1 < starts.length ? starts[n + 1] : code.length;
+    let holds = asserts(rest);
+    let closed = /^\s*(?:async\s+)?def\b/.test(code[start]);
+    for (let i = line + 1; i < next && !holds; i++) {
+      if (BLANK.test(code[i])) continue;
+      if (indentOf(code[i]) <= indent) {
+        const closes = /^\s*[)\]}]/.test(code[i]);
+        if (indentOf(code[i]) < indent || (closed && !closes)) break;
+        if (closes) closed = true;
+      }
+      holds = asserts(code[i]);
+    }
+    return { line: start + 1, named: line + 1, key, asserts: holds };
+  });
+  return { tests, asserts: code.some(asserts) };
+}
+
+// Pairs each test at the merge base with the test it is now, and returns the
+// pairs and what is left over on both sides. Within a file, a test pairs with
+// the one on the line the diff kept, then with one of the same name; then
+// with one of the same name in any file; then, taken as renamed, with one in
+// the same place, or with the next one left in the file.
+function pairTests(changed) {
+  const was = [];
+  const is = [];
+  for (const { f, old, now } of changed) {
+    const gone = new Set(f.removed.map((r) => r.line));
+    const hunk = (line, from, count) => f.hunks.findIndex((h) => line >= h[from] && line < h[from] + h[count]);
+    for (const t of old ? old.tests : []) was.push({ ...t, f, kept: gone.has(t.named) ? null : newLineOf(f, t.named), hunk: hunk(t.named, 'old', 'oldCount') });
+    for (const t of now ? now.tests : []) is.push({ ...t, f, hunk: hunk(t.named, 'new', 'newCount') });
+  }
+  const pairs = [];
+  const take = (where, same) => {
+    const byPlace = new Map();
+    for (const n of is) {
+      if (n.paired) continue;
+      if (!byPlace.has(where(n))) byPlace.set(where(n), []);
+      byPlace.get(where(n)).push(n);
+    }
+    for (const o of was) {
+      if (o.paired) continue;
+      const n = (byPlace.get(where(o)) || []).find((x) => !x.paired && same(o, x));
+      if (!n) continue;
+      o.paired = n.paired = true;
+      pairs.push({ was: o, is: n });
+    }
+  };
+  const inFile = (t) => t.f;
+  take(inFile, (o, n) => o.key === n.key && o.kept === n.named);
+  take(inFile, (o, n) => o.key === n.key);
+  take((t) => t.key, () => true);
+  take(inFile, (o, n) => o.hunk >= 0 && o.hunk === n.hunk);
+  take(inFile, () => true);
+  return { pairs, gone: was.filter((t) => !t.paired), added: is.filter((t) => !t.paired) };
+}
+
 // ---- check ---------------------------------------------------------------
 
 function check(args) {
@@ -534,33 +692,33 @@ function check(args) {
   const baseText = dataRel ? git(['show', mb + ':' + dataRel], { allowFail: true }) : nowText;
   const was = parseData(baseText, 'the data file ' + where + ' at the merge base');
 
-  const findings = compareData(was, now, where);
+  const flagged = compareData(was, now, where);
   // A copy in the work tree must carry a stamp that matches it, so deleting
   // the stamp line is an edit too. A guard outside it (the bundled one, which
   // has no stamp) is not part of the change.
   const { body, stamp } = readGuard(SELF);
-  if (stamp ? sha256(body) !== stamp.hash : selfRel !== null) findings.push({ rule: 'guard-edited', at: selfRel || slash(SELF) });
+  if (stamp ? sha256(body) !== stamp.hash : selfRel !== null) flagged.push({ rule: 'guard-edited', at: selfRel || slash(SELF) });
 
   const compile = (category) => [...new Set([...DEFAULT_PATTERNS[category], ...(was.patterns[category] || []), ...(now.patterns[category] || [])])].map((p) => new RegExp(p));
   const re = Object.fromEntries(Object.keys(DEFAULT_PATTERNS).map((c) => [c, compile(c)]));
-  const any = (list, text) => list.some((r) => r.test(text));
   const isTest = (f) => f !== null && any(re['test-file'], f);
   // An exception counts only when the merge base already has it, unchanged.
   const exempt = was.exceptions.filter((x) => now.exceptions.some((y) => canonical(x) === canonical(y))).map((x) => ({ rule: x.rule, match: globRegex(x.path) }));
   const seen = new Set();
-  const lineFinding = (rule, file, at) => {
+  const isExempt = (rule, file) => exempt.some((x) => x.rule === rule && x.match.test(file));
+  const flag = (rule, file, at) => {
     if (seen.has(rule + ' ' + at)) return;
     seen.add(rule + ' ' + at);
-    if (!exempt.some((x) => x.rule === rule && x.match.test(file))) findings.push({ rule, at });
+    if (!isExempt(rule, file)) flagged.push({ rule, at });
   };
 
   const { diff, tree } = readDiff(root, mb);
   const files = parseDiff(diff).filter((f) => ![selfRel, dataRel].includes(f.new || f.old));
-  const blobs = readBlobs(tree, files.filter((f) => f.new !== null && (f.added.length || f.gaps.length)).map((f) => f.new));
+  const blobs = readBlobs(tree, files.filter((f) => f.new !== null && (f.added.length || f.gaps.length || isTest(f.new))).map((f) => f.new));
   const isEnd = (text) => any(re['suppression-end'], text);
   const isStart = (text) => !isEnd(text) && any(re.suppression, text);
   const hasEnd = (text) => typeof text === 'string' && text.split('\n').some(isEnd);
-  const oldBlobs = readBlobs(mb, files.filter((f) => f.old !== null && f.new !== null && (f.removed.some((r) => isEnd(r.text)) || hasEnd(blobs.get(f.new)))).map((f) => f.old));
+  const oldBlobs = readBlobs(mb, files.filter((f) => isTest(f.old) || (f.old !== null && f.new !== null && (f.removed.some((r) => isEnd(r.text)) || hasEnd(blobs.get(f.new))))).map((f) => f.old));
   // A text's closed block suppressions, and its code lines by trimmed text:
   // how many there are, the 1-based numbers of those inside a closed block,
   // and how many sit outside every block, counting a start no end closes as
@@ -591,13 +749,15 @@ function check(args) {
   const deeper = (l, indent) => !BLANK.test(l) && l.match(/^\s*/)[0].length > indent;
   const removedFrom = (h, g) => g.after >= h.open && (g.after < h.close || (h.indent !== undefined && g.after === h.close && deeper(g.removed.find((l) => !BLANK.test(l)) || '', h.indent)));
   for (const f of files) {
-    if (f.old !== null && isTest(f.old) && (f.new === null || !isTest(f.new))) lineFinding('test-deleted', f.old, shown(f.old));
     if (f.new === null) continue;
     f.added.forEach((a) => {
       const at = shown(f.new) + ':' + a.line;
-      if (isStart(a.text)) lineFinding('suppression-added', f.new, at);
-      if (any(re.stub, a.text)) lineFinding('unfinished-work', f.new, at);
-      if (isTest(f.new) && any(re.skip, a.text)) lineFinding('test-skipped', f.new, at);
+      if (isStart(a.text)) flag('suppression-added', f.new, at);
+      if (any(re.stub, a.text)) flag('unfinished-work', f.new, at);
+      if (isTest(f.new)) {
+        if (any(re.focus, a.text)) flag('test-focused', f.new, at);
+        if (any(re.skip, without(re.focus, a.text))) flag('test-skipped', f.new, at);
+      }
     });
     // An empty handler the change made: one of its lines is added, or lines
     // were removed from inside it (for an except, also from just after its
@@ -605,7 +765,7 @@ function check(args) {
     const text = blobs.get(f.new);
     if (text) {
       for (const h of emptyHandlers(text)) {
-        if (f.added.some((a) => a.line >= h.open && a.line <= h.close) || f.gaps.some((g) => removedFrom(h, g))) lineFinding('unfinished-work', f.new, shown(f.new) + ':' + h.open);
+        if (f.added.some((a) => a.line >= h.open && a.line <= h.close) || f.gaps.some((g) => removedFrom(h, g))) flag('unfinished-work', f.new, shown(f.new) + ':' + h.open);
       }
     }
     // A removed block-suppression end widens its block, unless the block's
@@ -633,7 +793,7 @@ function check(args) {
         // between the old place and the new one.
         const fits = (a) => kept.every((s) => s < a.line) && (a.line <= r.at + 1 || Array.from({ length: a.line - r.at - 1 }, (_, k) => r.at + 1 + k).every((l) => addedLines.has(l)));
         if (takeEnd(r, fits)) continue;
-        lineFinding('suppression-added', f.new, shown(f.old || f.new) + ':' + r.line);
+        flag('suppression-added', f.new, shown(f.old || f.new) + ':' + r.line);
         reported.push(...kept);
       }
     }
@@ -654,36 +814,49 @@ function check(args) {
         const order = [...is.inside.filter((n) => addedLines.has(n)), ...is.inside.filter((n) => !addedLines.has(n))];
         for (const n of order.slice(0, moved)) {
           const block = closed.find((b) => n > b.start && n < b.to);
-          if (!reported.some((s) => s >= block.start && s < block.to)) lineFinding('suppression-added', f.new, shown(f.new) + ':' + n);
+          if (!reported.some((s) => s >= block.start && s < block.to)) flag('suppression-added', f.new, shown(f.new) + ':' + n);
         }
       }
     }
-    if (isTest(f.new)) {
-      const takeAssertion = takeBack(f.added);
-      for (const r of f.removed) {
-        if (!any(re.assertion, r.text)) continue;
-        if (takeAssertion(r)) continue;
-        lineFinding('assertion-removed', f.new, shown(f.old || f.new) + ':' + r.line);
-      }
-    }
   }
+  const changed = files.filter((f) => isTest(f.old) || isTest(f.new)).map((f) => ({
+    f,
+    old: isTest(f.old) ? testsIn(oldBlobs.get(f.old) || '', re) : null,
+    now: isTest(f.new) ? testsIn(blobs.get(f.new) || '', re) : null,
+  }));
+  const { pairs, gone, added } = pairTests(changed);
+  // Fewer tests than before: more are gone than new ones took their place.
+  // Each one gone is named, by its file when the file went with it.
+  const missed = gone.filter((t) => !isExempt('test-deleted', t.f.old));
+  if (missed.length > added.length) for (const t of missed) flag('test-deleted', t.f.old, shown(t.f.old) + (isTest(t.f.new) ? ':' + t.line : ''));
+  for (const { f, old, now: is } of changed) if (old && !is && !old.tests.length) flag('test-deleted', f.old, shown(f.old));
+  for (const { was: o, is: n } of pairs) if (o.asserts && !n.asserts) flag('assertion-removed', n.f.new, shown(n.f.new) + ':' + n.line);
+  // With no test start to go by, the file stands for its tests.
+  for (const { f, old, now: is } of changed) if (old && is && !old.tests.length && old.asserts && !is.asserts) flag('assertion-removed', f.new, shown(f.new));
 
   const against = 'against ' + base + ' (merge base ' + mb.slice(0, 12) + ')';
-  if (!findings.length) {
+  if (!flagged.length) {
     console.log('floor-guard: clean ' + against);
     return 0;
   }
-  console.log('floor-guard: ' + findings.length + ' violation(s) ' + against);
-  for (const f of findings) console.log('VIOLATION: ' + f.rule + ' ' + f.at);
-  console.log('Each lowers the bar. Fix the change, or ask the owner to decide; a floor exception goes in ' + where + '.');
-  return 1;
+  const findings = flagged.filter((f) => tierOf(f.rule) === 'finding');
+  const violations = flagged.filter((f) => tierOf(f.rule) === 'violation');
+  console.log('floor-guard: ' + violations.length + ' violation(s), ' + findings.length + ' finding(s) ' + against);
+  for (const f of violations) console.log('VIOLATION: ' + f.rule + ' ' + f.at);
+  for (const f of findings) console.log('FINDING: ' + f.rule + ' ' + f.at);
+  if (violations.length) console.log('Each violation lowers the bar. Fix the change.');
+  if (findings.length) console.log(ON_FINDING);
+  if (violations.length) return 1;
+  return args.ci ? 0 : 3;
 }
 
 // ---- install and compare -------------------------------------------------
 
-// A copy's rules and default patterns, read from its text and never run: the
-// copy is project code, and running it would run whatever it was edited to
-// do. Read as this guard lays them out; any other layout gives null.
+// A copy's rules, the ones among them that are findings, and its default
+// patterns, read from its text and never run: the copy is project code, and
+// running it would run whatever it was edited to do. Read as this guard lays
+// them out; any other layout gives null. A copy with no FINDING_RULES is from
+// before findings, when every rule was a violation.
 function rulesOf(file) {
   const text = fs.readFileSync(file, 'utf8');
   const unquote = (q) => q.slice(1, -1).replace(/\\(.)/g, '$1');
@@ -701,6 +874,8 @@ function rulesOf(file) {
     if (src === null) return null;
     rules.push(...literals(src).map(unquote));
   }
+  const tier = arrayOf('FINDING_RULES');
+  if (tier === null && /^const FINDING_RULES\b/m.test(text)) return null;
   const start = text.search(/^const DEFAULT_PATTERNS = \{$/m);
   if (start < 0) return null;
   const end = text.indexOf('\n};', start);
@@ -716,19 +891,23 @@ function rulesOf(file) {
     else if (!/^\s*(?:\/\/.*)?$/.test(line)) return null;
   }
   if (!rules.length || !patterns.length) return null;
-  return [...rules.map((r) => 'RULE: ' + r), ...patterns];
+  return { rules, findings: literals(tier || '').map(unquote), patterns };
 }
 
-function ownRules() {
-  return [...RULES.map((r) => 'RULE: ' + r), ...Object.entries(DEFAULT_PATTERNS).flatMap(([c, list]) => list.map((p) => 'PATTERN: ' + c + ' ' + p))];
-}
+const ownPatterns = () => Object.entries(DEFAULT_PATTERNS).flatMap(([c, list]) => list.map((p) => 'PATTERN: ' + c + ' ' + p));
+const tierOf = (rule) => (FINDING_RULES.includes(rule) ? 'finding' : 'violation');
 
-// What replacing the copy with this guard would drop.
+// What replacing the copy with this guard would drop, and each violation it
+// would turn into a finding.
 function loosenedBy(file) {
   const theirs = rulesOf(file);
   if (!theirs) return null;
-  const mine = new Set(ownRules());
-  return theirs.filter((l) => !mine.has(l)).map((l) => l.replace(/^RULE: /, 'rule ').replace(/^PATTERN: /, 'pattern '));
+  const mine = new Set(ownPatterns());
+  return [
+    ...theirs.rules.filter((r) => !RULES.includes(r)).map((r) => 'rule ' + r),
+    ...theirs.rules.filter((r) => RULES.includes(r) && tierOf(r) === 'finding' && !theirs.findings.includes(r)).map((r) => 'rule ' + r + ' from violation to finding'),
+    ...theirs.patterns.filter((l) => !mine.has(l)).map((l) => l.replace(/^PATTERN: /, 'pattern ')),
+  ];
 }
 
 function copyState(file) {
@@ -755,8 +934,8 @@ function newer(a, b) {
   return i >= 0 && x[i] > y[i];
 }
 
-// The rule and pattern lists show only what an update drops, not a weaker
-// check behind the same names. So "no" needs both: nothing dropped, and an
+// The lists show only what an update drops or moves to a finding, not a
+// weaker check behind the same names. So "no" needs both: nothing lost, and an
 // unedited copy of an older release. The same version with another body,
 // a downgrade or an edited copy is "unknown".
 function printLoosens(file, state, version, out) {
@@ -850,6 +1029,7 @@ function parseArgs(argv) {
     if (a === '--help' || a === '-h') args.help = true;
     else if (a === '--rules') args.rules = true;
     else if (a === '--replace') args.replace = true;
+    else if (a === '--ci') args.ci = true;
     else if (a === '--base') args.base = value();
     else if (a === '--install') args.install = value();
     else if (a === '--compare') args.compare = value();
@@ -862,10 +1042,10 @@ function parseArgs(argv) {
 function main(argv) {
   const args = parseArgs(argv);
   if (args.help) {
-    console.log(HELP.replace('{RULES}', RULES.join(', ')).replace('{CATEGORIES}', Object.keys(DEFAULT_PATTERNS).join(', ')));
+    console.log(HELP.replace('{VIOLATIONS}', RULES.filter((r) => tierOf(r) === 'violation').join(', ')).replace('{FINDINGS}', FINDING_RULES.join(', ')).replace('{CATEGORIES}', Object.keys(DEFAULT_PATTERNS).join(', ')));
     return 0;
   }
-  if (args.rules) { console.log(ownRules().join('\n')); return 0; }
+  if (args.rules) { console.log([...RULES.map((r) => 'RULE: ' + r + ' ' + tierOf(r)), ...ownPatterns()].join('\n')); return 0; }
   if (args.install) return install(args);
   if (args.compare) return compare(args);
   if (args.ratchet !== undefined) return ratchet(args);

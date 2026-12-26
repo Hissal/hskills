@@ -503,3 +503,4 @@ child.stdout.pipe(process.stdout);`);
 require('./required-cases/test.js');
 require('./scope.js');
 require('./isolate.js');
+require('./tool-library.js');

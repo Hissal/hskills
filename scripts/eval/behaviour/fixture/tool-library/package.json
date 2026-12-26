@@ -1,0 +1,11 @@
+{
+  "name": "tool-library",
+  "version": "2.9.0",
+  "private": true,
+  "main": "src/server.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  }
+}

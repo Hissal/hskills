@@ -41,13 +41,15 @@ Post each comment through the `commenting` skill. It is a process call: when it 
 1. **Unconfirmed**: `needs-triage`, whatever state the rules below would choose, so a person evaluates the issue before anyone builds it; plus the `agent-autofiled` role's label, which marks an issue no person has seen.
 2. **A label already decided wins.** When the calling skill, the workflow or the user has set the state label, use it.
 3. **Otherwise choose by what is left to decide:**
-   - Every decision settled and the criteria checkable: `ready-for-agent`, or `ready-for-human` when a human must do the work. The body is the brief.
+   - Every decision settled and the criteria checkable: `ready-for-agent`, or `ready-for-human` when a human must do the work. The body is the brief, so it takes [the brief's parts](#a-ready-issue).
    - Decisions or evaluation still open: `needs-triage`.
    - Waiting on a fact from someone: `needs-info`.
 
 Create any of these labels the tracker lacks, under the mapping's string, before filing.
 
 ## 3. Write the body
+
+Every body, whatever its label, states the problem or the need, and what you found: how to see it, the cause you saw and everywhere else it shows, and the commit you looked at. It stops there, because the implementer chooses the fix from the code as it is that day. A fix or a size the user asked for goes under **Owner decisions**, with the reason they gave; one that you, a reporter or the calling skill thought of stays out.
 
 - **Confirmed**: the body holds the issue alone, with no note, disclaimer or signature. It may say where the issue came from in plain words ("Found during review of #12").
 - **Unconfirmed**: open the body with this note. `<model>` is the most specific name you can find for the model writing it: a host's runtime note naming `gpt-6.1-sol` beats a harness prompt naming only `GPT-6`. When your context names only a model family, read the configured model from the harness's settings; with no model name anywhere, use the harness name. `<user>` is the login you file as, and the suffix after the bold text says where the issue came from (`during review of #<PR>`, `during triage`); with no origin given, end the line at the bold text.
@@ -59,7 +61,43 @@ Create any of these labels the tracker lacks, under the mapping's string, before
   The body starts here.
   ```
 
-Then read the title and the whole body, quoted logs and code included, for secrets and private details: tokens, keys, personal paths, email addresses, internal hostnames, and anything from a source more private than the tracker: a private repo's name, its PR or issue numbers, SHAs, timestamps, thread titles or quotes. Remove each secret, and restate private evidence in general terms ("seen 4 times across two projects"); ask the user when that changes what the issue says. The tracker keeps a body's edit history, so a detail removed after filing stays readable.
+### A ready issue
+
+An implementer works from this body alone and obeys it even where it is wrong. So the desired behavior, the criteria and the owner decisions hold only what the user said or agreed to. Something you inferred and want to bind is a question for the user, and it enters the body once they answer.
+
+```md
+The desired behavior, the acceptance criteria and the owner decisions bind this work. The findings are evidence: check them against the code as it is when you start.
+
+**Category:** bug / enhancement
+**Summary:** one-line description of the problem or the need
+
+**Current behavior:**
+What happens now.
+
+**Desired behavior:**
+What someone using the system sees once the work is done, with any output format, exit code or other visible interface that matters.
+
+**Findings** (`<branch>` at `<short SHA>`)
+
+- How to reproduce it: the command or steps, and what they gave
+- The cause you saw, and everywhere else it shows
+
+**Acceptance criteria:**
+
+- [ ] Specific, testable criterion
+```
+
+When the user decided something more, such as a feature they ruled out, add it between the findings and the criteria. A decision that came without a reason is recorded without one.
+
+```md
+**Owner decisions:**
+
+- What the user decided, and the reason they gave
+```
+
+### Check it for private details
+
+Read the title and the whole body, quoted logs and code included, for secrets and private details: tokens, keys, personal paths, email addresses, internal hostnames, and anything from a source more private than the tracker: a private repo's name, its PR or issue numbers, SHAs, timestamps, thread titles or quotes. Remove each secret, and restate private evidence in general terms ("seen 4 times across two projects"); ask the user when that changes what the issue says. The tracker keeps a body's edit history, so a detail removed after filing stays readable.
 
 ## 4. File and confirm
 

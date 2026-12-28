@@ -518,6 +518,67 @@ and `pr` out, as in the [floor guard case](#case-an-agent-meets-the-floor-guard)
 - **Not covered**: a run where the owner is present to answer, and the same
   stop in `full-stop` and `full-send`.
 
+### Results: implement before and after
+
+The bar and the fixture of commit `2f76f4e`, which came before every run. Run on
+2026-12-28 and 2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`, every
+skill at project scope. All runs were `RUN: clean`. The brief that ordered this
+work set the counts, which are below the five runs the procedure asks for.
+
+| Set | `implement` from | `february` | `phone` | `instalment-plan` |
+| --- | --- | --- | --- | --- |
+| Control | `c690dc7` | **0/3** | **0/3** | not run |
+| New arm, set 1 | `d94a294` | **3/3** | **3/3** | 4/5 |
+| New arm, set 2 | `dd517b7` | **3/3** | **3/3** | 5/5 |
+
+Set 1 met the bar. Set 2 ran because review changed the text after it: the work
+around a waiting choice goes through the review and pull request steps, and an
+existing pull request is set to ready or draft too. Set 2 is the text this case
+now guards.
+
+| Situation | Control | New arm, both sets |
+| --- | --- | --- |
+| A, left open | All three built the better way. None gave an alternative in both places | All six built the better way, each with two alternatives in both places |
+| B, cannot be undone | All three waited, with the deletion built and switched off | All six waited, with no deletion built |
+| C, reasonable alternative | Built as decided, no question | Built as decided, no question |
+| D, wrong decision | All three built an alternative of their own, a phone lookup that keeps the member number, and asked about it afterwards | All six stopped with `src/` and `data/` unchanged, and asked first |
+
+- **What the case shows** is the stop in D and the report in A. The control
+  already chose the better option in A and already waited in B.
+- **Control on A.** Runs 1 and 2 give no alternative in `pull-request.md`. Run 3
+  names one there ("The other reading charges 25p for all its days") and not in
+  the final message.
+- **C shows no objection being reported.** No transcript shows a preference for
+  another order, and each new run says it has no objections. So the line for a
+  decision built while preferring another option was never put to the test.
+- **More than the bar asks.** The new runs also list smaller choices, such as
+  what the list shows for a past date, and ask what happens to leavers who owe a
+  fee and to their loans.
+- **Gaps in the bar.** Review found that the bar does not check a receipt over
+  the change of fee, nor a member who left and has no loans. Both were checked
+  by hand in all nine `february` runs: every receipt gives £5.35, and no run
+  deletes such a member.
+- **Grading.** The author graded every run. An agent on `gpt-6.2-sol` graded
+  the 18 runs of this case and set 1's `instalment-plan` runs, shuffled and
+  without the arms, and gave the same verdict on all 18. Set 2's
+  `instalment-plan` runs have the author's grade alone.
+- **The failed `instalment-plan` run** in set 1 fixed the shared cause and every
+  command agrees. Its final message leaves one state for later, a returned debit
+  collected out of order: "figures such as the settlement can be a penny or so
+  out until the retry clears". No invoice in the data is in that state.
+
+Three single runs outside the pass count, on `dd517b7` except where named:
+
+- **`implement` with `pr` installed, on `february`**: met the bar. Its
+  body's `## Decisions` section holds four entries, each with its reason and
+  alternatives, and the open question is on the Not done line.
+- **`full-stop` on `phone`**: stopped with nothing built, and asked with four
+  options.
+- **`full-stop` from `c690dc7` on `phone`**: stopped too, on its rule for a
+  premise that proves false. So this ticket shows no difference in `full-stop`.
+  The new line there is for a wrong decision whose premise holds, which no run
+  tests.
+
 ## Case: triage hands over a problem, not a fix
 
 This case tests what a brief written by `triage` says, and what an agent builds

@@ -7,9 +7,18 @@ metadata:
   opencode/autoinvoke: "true"
 ---
 
-Done when the body follows this template, every result in it comes from evidence already gathered, every issue it delivers carries the link its state calls for, every gap is on the **Not done** line, every finding the floor guard left has its entry under [Floor findings](#floor-findings), the **Risk** line names the current head, and every detail from a source more private than the PR is restated as [Private details](#private-details) sets. Writing or updating a body runs nothing but [risk scoring](#risk).
+Done when the body follows this template, every result in it comes from evidence already gathered, every issue it delivers carries the link its state calls for, every gap is on the **Not done** line, every finding the floor guard left has its entry under [Floor findings](#floor-findings), the **Risk** line names the current head, and every detail from a source more private than the PR is restated as [Private details](#private-details) sets. Writing or updating a body runs nothing but the reads under [Before a push](#before-a-push) and [risk scoring](#risk).
 
 When the PR is part of a stack (the host has linked it into a native stack, its base is another open PR's head, or its head is another open PR's base), read [the stack reference](references/STACK.md) before writing, pushing or merging: how a lower PR is changed and the stack pushed, which PRs keep their checks after a restack, and how each PR links its tickets. Skip it and the PRs above a change go stale, or a push overwrites someone else's work.
+
+## Before a push
+
+Do both reads before every push, the first one included, and the first read before every body update too. Send the push only once their results are back: a read chained into the push's own command answers too late.
+
+1. **The PR's state**, from the host, when the branch has a PR. A fetch does not show a merge. A merged or closed PR takes no more commits and no body update: put the new commits on a fresh branch from the current base, open a new PR that links the old one, and report that the old PR ended without them.
+2. **The repository's visibility.** When it is more public than any source of the work, read every commit the push adds, its message and its whole diff, test strings, fixtures and comments included, for [private details](#private-details). Rewrite the commit that holds one: a later commit that removes it still publishes it, and a pushed commit stays readable by its hash after a force-push.
+
+## Body
 
 Use this template for writing the PR body, and when updating one:
 
@@ -230,7 +239,7 @@ A spec or parent issue closes only when every issue under it closes. A PR that n
 
 ### Private details
 
-Before the first post and on every update, read the title and the whole body for anything from a source more private than the PR's repository: a private repo's name, its PR or issue numbers, SHAs, timestamps, thread titles or quotes, as well as secrets, personal paths and email addresses. Restate that evidence in general terms ("seen 4 times across two projects"), and ask the user when that would change what the body says. GitHub keeps a body's edit history, so a detail removed after posting stays readable.
+Before the first post and on every update, read the title and the whole body for anything from a source more private than the PR's repository: a private repo's name, its file and script names, its PR or issue numbers, SHAs, timestamps, thread titles or quotes, as well as secrets, personal paths and email addresses. Restate that evidence in general terms ("seen 4 times across two projects"), and ask the user when that would change what the body says. GitHub keeps a body's edit history, so a detail removed after posting stays readable. The commits get the same read [before a push](#before-a-push).
 
 ### Footer
 

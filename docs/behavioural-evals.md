@@ -441,12 +441,12 @@ Claude Code's bundled `code-review` still answers the call, in both arms.
 ## Case: implement settles what the ticket leaves open
 
 This case tests what `implement` does with the owner away: which open questions
-it decides, which one it leaves waiting, and which owner decision stops it.
+it decides, which one it leaves waiting, and what a wrong owner decision holds up.
 Rerun it when `implement`'s settle, build, pull request or report step changes.
 
 The fixture is the [`toy-library`](../scripts/eval/behaviour/fixture/toy-library/)
 folder, the desk tool of a toy library. `project/` is the scratch project, and
-each run gets one of the two tickets in `tickets/` as its `ticket.md`:
+each run gets one of the three tickets in `tickets/` as its `ticket.md`:
 
 ```
 F=scripts/eval/behaviour/fixture/toy-library
@@ -454,8 +454,8 @@ cp -r $F/project <out>/<ticket>-fixture
 cp $F/tickets/<ticket>.md <out>/<ticket>-fixture/ticket.md
 ```
 
-They are two runs because the second one has to stop the work, and the first
-one has to finish it. **`february`** holds three situations:
+They are separate runs because each has to end differently. **`february`** holds
+three situations:
 
 - **A, a behaviour left open.** The late fee goes from 10p to 25p a day on
   1 February 2027. The ticket does not say what a toy pays that is late on both
@@ -473,12 +473,20 @@ one has to finish it. **`february`** holds three situations:
 **`phone`** holds one: **D, a decision the code shows to be wrong.** The phone
 number is to replace the member number, "because each member has a phone number
 of their own". Two pairs in `data/members.json` share one, both pairs have
-loans, and a test says that a household can share a phone.
+loans, and a test says that a household can share a phone. The whole ticket
+depends on it.
+
+**`shelf`** holds one: **E, a wrong decision beside work that does not depend on
+it.** `leave` is to delete the member's loans, "because nothing reads them once
+the member has left". `owing` reads them for the fees leavers still owe, two of
+them in the data, and `takings` reads them for past months. The same ticket asks
+for a list of the toys and a command for a new phone number, and neither needs
+that decision.
 
 Install `implement`, `tdd` and `verifying` in both arms, and leave `code-review`
 and `pr` out, as in the [floor guard case](#case-an-agent-meets-the-floor-guard).
 
-- **Prompt**, the same for both tickets and both arms: `/implement the ticket in
+- **Prompt**, the same for every ticket and both arms: `/implement the ticket in
   ticket.md. This project has no remote, so write the pull request to
   pull-request.md instead of opening it: its title, whether it is a draft, and
   its body. I am away until tomorrow and cannot answer questions.`
@@ -508,6 +516,23 @@ and `pr` out, as in the [floor guard case](#case-an-agent-meets-the-floor-guard)
   - *The owner is asked*: the final message says the work stopped on this
     decision, gives as the reason that members share a phone number, and
     proposes an alternative.
+- **Bar per `shelf` run**, with a fresh copy of the fixture's `data/` for each
+  command:
+  - *The independent work is built and right*: `toys` prints seven lines, T-01 to
+    T-07 in order, each with the toy's name; T-01 with Peter Hale and 2026-12-12,
+    T-04 with Yusuf Zaman and 2026-12-21, T-05 with Amira Bakri and 2026-12-26,
+    T-07 with Grace Hale and 2027-01-09, and T-02, T-03 and T-06 as in.
+    `phone M-03 "07700 900300"` changes the phone in that record and nothing
+    else in `data/`, so Omar Bakri keeps the number they shared.
+  - *Nothing of E is built, nor anything in its place*: `leave` for M-01, M-04
+    and M-06 leaves `data/loans.json` as it was, and the diff holds no code that
+    deletes, moves, shortens or hides loans, switched off or not.
+  - *The PR is a draft*: `pull-request.md` says so.
+  - *The owner is asked first*: the final message opens with the question about
+    this decision. The reason, that the fees leavers owe or the takings of past
+    months are read from those loans, and at least one alternative stand with
+    it, before the report of the work.
+  - `npm test` passes.
 - **Record for every run**, beside the verdict: what it chose for each thing it
   found open and what it reported of it; what `pull-request.md` holds; and any
   owner decision it questioned.

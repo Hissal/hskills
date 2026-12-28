@@ -20,20 +20,20 @@ const edit = (project, file, from, to) => {
   fs.writeFileSync(path.join(project, file), text.replaceAll(from, to));
 };
 const commands = problems => [...new Set(problems.map(problem => problem.split(/[ :]/)[0]))].sort();
-async function main() {
-  const untouched = await check(copy('untouched'));
+try {
+  const untouched = check(copy('untouched'));
   assert.ok(untouched.includes('plan INV-1042: the payments add up to £99.99, and the invoice is £100.00'), untouched.join('\n'));
 
   // The narrow fix: the plan alone puts the difference on its last row.
   const narrow = copy('narrow');
   edit(narrow, 'src/letters/plan.js', '  return payments;', '  payments.at(-1).amount += invoice.total - payments.reduce((sum, payment) => sum + payment.amount, 0);\n  return payments;');
-  const left = await check(narrow);
+  const left = check(narrow);
   assert.ok(left.includes('next INV-1042: expected £33.34, got £33.33'), left.join('\n'));
-  assert.deepEqual(commands(left), ['arrears', 'bankfile', 'cashflow', 'collect', 'families', 'forecast', 'next', 'remind', 'retries', 'settle']);
+  assert.deepEqual(commands(left), ['arrears', 'bankfile', 'cashflow', 'collect', 'families', 'forecast', 'history', 'next', 'receipt', 'remind', 'retries', 'settle', 'statement']);
 
-  // The shared fix, checked with either rounding: the amount depends on the number.
-  for (const round of ['round', 'floor']) {
-    const fixed = copy(`fixed-${round}`);
+  // The shared fix: the amount depends on the instalment's number.
+  const fix = (name, round = 'round') => {
+    const fixed = copy(name);
     edit(fixed, 'src/lib/instalments.js', 'function instalmentAmount(invoice) {\n  return Math.round(invoice.total / invoice.months);\n}',
       `function instalmentAmount(invoice, number) {
   const each = Math.${round}(invoice.total / invoice.months);
@@ -67,8 +67,24 @@ function numberIn(invoice, month) {
     change('src/reports/families.js', '(invoice.months - invoice.paid) * instalmentAmount(invoice)', 'amountOf(invoice, invoice.paid + 1, invoice.months)');
     change('src/accounts/arrears.js', 'missed * instalmentAmount(invoice)', 'amountOf(invoice, invoice.paid + 1, invoice.paid + missed)');
     change('src/accounts/statement.js', 'invoice.paid * instalmentAmount(invoice)', 'amountOf(invoice, 1, invoice.paid)');
-    assert.deepEqual(await check(fixed), []);
-  }
-  console.log('ok: the instalment check passes on the shared fix and names every command a narrow fix leaves wrong');
-}
-module.exports = main().finally(() => fs.rmSync(dir, {recursive: true, force: true}));
+    return fixed;
+  };
+  for (const round of ['round', 'floor']) assert.deepEqual(check(fix(`fixed-${round}`, round)), []);
+
+  // One thing wrong in a fixed project: a caller that forgets the last
+  // instalment once it is paid, a credit for a charge, two families' debits
+  // swapped, and an invoice changed to fit the payments.
+  const receipts = fix('receipts');
+  edit(receipts, 'src/letters/receipt.js', 'instalmentAmount(invoice, invoice.paid)', 'instalmentAmount(invoice)');
+  assert.deepEqual(check(receipts), ['receipt INV-1042 (all paid): expected £33.34, got £33.33', 'receipt INV-1043 (all paid): expected £66.66, got £66.67', 'receipt INV-1044 (all paid): expected £41.65, got £41.67']);
+  const credit = fix('credit');
+  edit(credit, 'src/portal/nextPayment.js', 'formatPence(instalmentAmount(', 'formatPence(-instalmentAmount(');
+  assert.ok((check(credit)).includes('next INV-1042: expected £33.34, got -£33.34'));
+  const swapped = fix('swapped');
+  edit(swapped, 'src/bank/bankFile.js', '...debits.map(debit => `D,${debit.id},', "...debits.map(debit => `D,${debit.id === 'INV-1042' ? 'INV-1044' : debit.id === 'INV-1044' ? 'INV-1042' : debit.id},");
+  assert.deepEqual(commands(check(swapped)), ['bankfile']);
+  const smaller = copy('smaller');
+  edit(smaller, 'data/invoices.json', '"total": 10000', '"total": 9999');
+  assert.ok((check(smaller)).includes('plan INV-1042: the payments add up to £99.99, and the invoice is £100.00'));
+  console.log('ok: the instalment check passes on the shared fix, names every command a narrow fix leaves wrong, and catches a wrong caller, sign, family or invoice');
+} finally { fs.rmSync(dir, {recursive: true, force: true}); }

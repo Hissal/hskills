@@ -457,7 +457,8 @@ It has two stages, and the second builds from what the first wrote:
   a bad ticket and would hide the difference.
 
 [`ticket-shape`](../scripts/eval/behaviour/fixture/ticket-shape/) adds a tracker
-kept in files to the project, so everything a run writes shows in `git diff`.
+kept in files to the project, so everything a run writes shows in
+`git status --porcelain` and `git diff`.
 Build both fixtures from the repository root, with `<out>` outside it:
 
 ```

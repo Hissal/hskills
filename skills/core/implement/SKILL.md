@@ -10,7 +10,7 @@ metadata:
 
 Implement the work described by the user in the spec or tickets. Build every behaviour it asks for, correctly and in full, and no behaviour it does not ask for.
 
-Done when every requested behaviour is built, every acceptance criterion carries a status from `verifying`, every review finding has a disposition from `receiving-review`, and the work is pushed to a pull request (or the branch is reported when no PR applies); or at a stop that step 2 sets, with its question asked.
+Done when every requested behaviour is built, every acceptance criterion carries a status from `verifying`, every review finding has a disposition from `receiving-review`, and the work is pushed to a pull request (or the branch is reported when no PR applies); or at a stop that step 2 sets, with everything the stop does not hold up delivered and its question asked.
 
 Project facts come from project configuration: the files linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`. Ask the project's listed pack guides for how often to run tests and checks; take the answer as this work's cadence, and carry on silently with the cadence in step 4 when none answers.
 
@@ -29,10 +29,11 @@ Once the cause is traced, and before you build, list every behaviour that the ti
 - **Left open, owner present**: ask about all of it in one round, then build.
 - **Left open, owner away**: build the option you judge best, and report the choice.
 - **Left open, owner away, and the choice cannot be undone once it takes effect**: build everything else, take it through step 7 as a draft PR, then stop and ask.
-- **An owner decision you truly think is wrong**, owner present or away, at whatever step you find it: stop before building it, and ask, with your alternative and the reason.
+- **An owner decision you truly think is wrong, owner present**: stop before building it, and ask, with your alternative and the reason.
+- **An owner decision you truly think is wrong, owner away**: build everything that does not depend on it, take it through step 7 as a draft PR, then stop and ask, with your alternative and the reason. Your alternative waits for the answer. When the whole ticket depends on the decision, build nothing and ask.
 - **An owner decision you would only have made differently**: build it as given, and report the option you prefer.
 
-The owner is away when they say so, or when nobody can answer during the run. To ask them then, end the run with the question first in your final message.
+A wrong decision found at a later step is handled the same way. The owner is away when they say so, or when nobody can answer during the run. To ask them then, end the run with the question first in your final message.
 
 ## 3. Choose the branch
 

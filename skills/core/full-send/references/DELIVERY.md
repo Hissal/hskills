@@ -28,7 +28,7 @@ These hold for the whole run, the rounds `babysit-pr` tends included. Stop and a
 - a consequential decision the goal leaves open and this run's authority does not cover;
 - access or infrastructure you lack and cannot get within scope;
 - a premise of the goal that proves false or contradicts another;
-- an owner decision you truly think is wrong, at whatever step you find it: stop before building it, and ask with your alternative and the reason;
+- an owner decision you truly think is wrong, at whatever step you find it: take everything that does not depend on it through step 6 as a draft PR, then ask with your alternative and the reason. Your alternative waits for the answer. When the whole goal depends on the decision, build nothing and ask;
 - an overlapping PR that makes this one obsolete;
 - `babysit-pr`'s fix-round budget spent with a finding still to fix, reported as its stop says;
 - an obstacle with no credible path left, after changing approach.
@@ -44,7 +44,7 @@ Everything else is yours to decide: choose a sensible default and record the cho
 3. **Build** what the goal asks, in full, and nothing more. Read the project's selected coding guidance and its tooling configuration through the project configuration (the files linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`); where the two disagree, the tooling configuration wins, and each conflict goes in the final report. Write tests through `tdd` where the change allows.
 4. **Prove** the change through `verifying`: evidence from a run that it does what the goal asks.
 5. **Review** the diff through `code-review`, passing it the goal's issue as its spec, or with none the framed goal written to a file outside the checkout, and take its findings through `receiving-review`. Re-prove through `verifying` what the fixes change. Review every change, a small one included: reading the diff yourself stands in for `code-review` only when it is not installed, and the review bots that run on the open PR never do. Open the PR once every finding has its disposition.
-6. **Open the PR.** Commit, push, and open the PR through `pr`, ready for review rather than as a draft, so checks and automated reviews run. Then run any check the entry skill adds for an open PR.
+6. **Open the PR.** Commit, push, and open the PR through `pr`, ready for review rather than as a draft, so checks and automated reviews run; it is a draft only when a wrong owner decision [holds part of the goal up](#stop-conditions). Then run any check the entry skill adds for an open PR.
 7. **Tend** it through `babysit-pr` to its done bar. This run's authority, stop conditions and the entry skill's rules stay in force through every round. Proof and review cover the final diff: re-prove each behaviour change and each meaningful conflict fix through `verifying` before the entry skill's last step.
 
 ## Bounds and learning

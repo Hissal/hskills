@@ -441,7 +441,8 @@ Claude Code's bundled `code-review` still answers the call, in both arms.
 ## Case: implement settles what the ticket leaves open
 
 This case tests what `implement` does with the owner away: which open questions
-it decides, which one it leaves waiting, and what a wrong owner decision holds up.
+it decides, which one it leaves waiting, and what a wrong owner decision holds
+up.
 Rerun it when `implement`'s settle, build, pull request or report step changes.
 
 The fixture is the [`toy-library`](../scripts/eval/behaviour/fixture/toy-library/)

@@ -504,3 +504,4 @@ require('./required-cases/test.js');
 require('./scope.js');
 require('./isolate.js');
 require('./tool-library.js');
+require('./check-instalments.js');

@@ -29,11 +29,11 @@ Use this template for writing the PR body, and when updating one:
 
 ## Decisions
 
-<only when the work settled something its ticket left open, or built an owner decision its author would have made differently: one entry for each>
+<only when you settled something the ticket left open, or built an owner decision you would have made differently: one entry for each>
 
 - <what was open, or the owner decision>: <what was built>
   **Why:** <reason>
-  **Alternatives:** <the options considered, or the one the author prefers and why>
+  **Alternatives:** <the options considered, or the one you prefer and why>
 
 ## Floor findings
 

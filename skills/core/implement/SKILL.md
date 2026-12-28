@@ -28,7 +28,7 @@ Once the cause is traced, and before you build, list every behaviour that the ti
 
 - **Left open, owner present**: ask about all of it in one round, then build.
 - **Left open, owner away**: build the option you judge best, and report the choice.
-- **Left open, owner away, and the choice cannot be undone once it takes effect**: build everything else, open a draft PR, then stop and ask.
+- **Left open, owner away, and the choice cannot be undone once it takes effect**: build everything else, take it through step 7 as a draft PR, then stop and ask.
 - **An owner decision you truly think is wrong**, owner present or away, at whatever step you find it: stop before building it, and ask, with your alternative and the reason.
 - **An owner decision you would only have made differently**: build it as given, and report the option you prefer.
 
@@ -71,7 +71,7 @@ Commit by the repo's convention, push, and open a PR whose body you write by cal
 - **Decisions.** The body's `## Decisions` section holds the Choices and Objections of step 8.
 - **Ready** only when `verifying` verified every acceptance criterion.
 - **Draft** otherwise, and what stays open goes on `pr`'s Not done line, each with what it needs from the user.
-- **Existing PR.** When the branch already has a PR, push to it and update its body; never open a second one.
+- **Existing PR.** When the branch already has a PR, push to it, update its body and set it to ready or draft as above; never open a second one.
 - **No PR.** With no remote, a project that does not close work through PRs, or the user saying no PR, skip the PR and report the branch.
 
 ## 8. Report

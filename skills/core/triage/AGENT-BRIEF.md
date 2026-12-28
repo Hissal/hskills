@@ -46,7 +46,7 @@ A reporter's guess at the cause, the fix or its size stays in the original repor
 
 ## Template
 
-Copy the opening sentence as it stands. Leave out **Owner decisions** when the maintainer decided nothing beyond the category and state.
+Copy the opening paragraph as it stands.
 
 ```markdown
 ## Agent Brief
@@ -69,14 +69,18 @@ Be specific about edge cases and error conditions the reporter or the maintainer
 - How to reproduce it: the command or steps, and what they gave
 - The cause you saw, and everywhere else it shows
 
-**Owner decisions:**
-
-- What the maintainer decided, and the reason that came with it
-
 **Acceptance criteria:**
 
 - [ ] Specific, testable criterion 1
 - [ ] Specific, testable criterion 2
+```
+
+When the maintainer decided something beyond the category and state, add it between the findings and the criteria:
+
+```markdown
+**Owner decisions:**
+
+- What the maintainer decided, and the reason that came with it
 ```
 
 ## Examples

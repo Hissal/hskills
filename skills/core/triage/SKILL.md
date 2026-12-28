@@ -78,7 +78,7 @@ Triage settles what only the maintainer can decide and proves the problem is rea
 - the constraint that may stand behind a reporter's guess at the fix or its size, such as a release date;
 - a fix or a size the maintainer named that, by your findings, leaves the cause in place: tell them so first.
 
-Their answers are the brief's owner decisions. What they have not answered stays out of the brief.
+Their answers are the brief's owner decisions. When an answer comes without its reason, ask for the reason. What they have not answered stays out of the brief.
 
 A confirmation of an action already decided, such as applying labels, posting a brief or closing an issue, stays one plain line outside the round format.
 
@@ -113,7 +113,7 @@ Ask the project's listed pack guides for classifying stack involvement, reproduc
 
 5. **Apply the outcome**, clearing the [`agent-autofiled` mark](#roles) when the issue carries its label:
    - `ready-for-agent`: post an agent brief comment ([AGENT-BRIEF.md](AGENT-BRIEF.md)). When `writing-for-agents` is installed, follow it for the prose. Its findings name the tools and environment an agent needs to reproduce the problem and check the work.
-   - `ready-for-human`: same structure as an agent brief, but note why it can't be delegated (judgment calls, external access, design decisions, manual testing, or participation this stack needs from a human). A choice an agent can settle by trying each option against criteria the maintainer states stays `ready-for-agent`: ask for the criteria, then put them and the trial in the brief as an owner decision.
+   - `ready-for-human`: same structure as an agent brief, but note why it can't be delegated (judgment calls, external access, design decisions, manual testing, or participation this stack needs from a human). A choice an agent can settle by trying each option against criteria the maintainer states stays `ready-for-agent`: ask for the criteria and for their agreement to the trial, then put both in the brief as an owner decision.
    - `needs-info`: post triage notes (template below).
    - For `wontfix`, close the issue, with the comment depending on *why*:
      - **Already implemented**: the change already exists in the codebase. Point to where it lives; do **not** write to `.out-of-scope/` (that KB is for *rejected* requests, not built ones).
@@ -132,7 +132,7 @@ Ask the project's listed pack guides for classifying stack involvement, reproduc
 
 ## Quick state override
 
-If the maintainer says "move #42 to ready-for-agent", trust them and apply the role directly, clearing the [`agent-autofiled` mark](#roles) when the issue carries its label. Confirm what you're about to do (role changes, comment, close), then act. Skip grilling. If moving to `ready-for-agent` without a grilling session, ask whether they want to write an agent brief; post one and link it from the body as step 5 does.
+If the maintainer says "move #42 to ready-for-agent", trust them and apply the role directly, clearing the [`agent-autofiled` mark](#roles) when the issue carries its label. Confirm what you're about to do (role changes, comment, close), then act. Skip grilling. If moving to `ready-for-agent` without a grilling session, ask whether they want an agent brief. For a brief, verify the claim (step 3), ask what [Asking the maintainer](#asking-the-maintainer) lists, then post it and link it from the body as step 5 does.
 
 ## Needs-info template
 

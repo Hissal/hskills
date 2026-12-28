@@ -63,7 +63,7 @@ Every body, whatever its label, states the problem or the need, and what you fou
 
 ### A ready issue
 
-An implementer works from this body alone and obeys it even where it is wrong. So the desired behavior, the criteria and the owner decisions hold only what the user said or agreed to. Something you inferred and want to bind is a question for the user, and it enters the body once they answer. A decision that came without a reason is recorded without one. Leave out **Owner decisions** when the user decided nothing beyond the behavior wanted.
+An implementer works from this body alone and obeys it even where it is wrong. So the desired behavior, the criteria and the owner decisions hold only what the user said or agreed to. Something you inferred and want to bind is a question for the user, and it enters the body once they answer.
 
 ```md
 The desired behavior, the acceptance criteria and the owner decisions bind this work. The findings are evidence: check them against the code as it is when you start.
@@ -82,13 +82,17 @@ What someone using the system sees once the work is done, with any output format
 - How to reproduce it: the command or steps, and what they gave
 - The cause you saw, and everywhere else it shows
 
-**Owner decisions:**
-
-- What the user decided, features they ruled out included, and the reason they gave
-
 **Acceptance criteria:**
 
 - [ ] Specific, testable criterion
+```
+
+When the user decided something more, such as a feature they ruled out, add it between the findings and the criteria. A decision that came without a reason is recorded without one.
+
+```md
+**Owner decisions:**
+
+- What the user decided, and the reason they gave
 ```
 
 ### Check it for private details

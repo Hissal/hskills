@@ -1,6 +1,6 @@
 ---
 name: constraints
-description: Turn the project's quality bar into enforceable checks, through a short interview with a default for each question; place each check by cost, rank it by how hard it is to fake, ratchet measured values, and put a floor guard into the project that fails a change reaching green the cheap way.
+description: Turn the project's quality bar into enforceable checks, through a short interview with a default for each question; place each check by cost, rank it by how hard it is to fake, ratchet measured values, and put a floor guard into the project that flags a change reaching green the cheap way.
 disable-model-invocation: true
 metadata:
   agent-skills-sync.schema: "1"
@@ -22,13 +22,28 @@ A check already configured that has broken (its command no longer starts, or its
 
 The guard is a bundled script: [floor guard](scripts/floor-guard.mjs). It needs Node 18 or newer and git. Run it with `--help` first and treat it as a black box: work from its help and its `KEY: value` output, not its source.
 
-It diffs the merge base against the working tree, untracked files included, and reports each floor move as `VIOLATION: <rule> <location>`, never the matched text. Exit 0 is clean, 1 is a violation, 2 means it could not run; a 2 is never a pass.
+It diffs the merge base against the working tree, untracked files included, and reports each floor move by rule and location, never the matched text, in one of two tiers:
+
+- `VIOLATION: <rule> <location>`: a move that is almost never right, such as a loosened ratchet, a new exception or a focused test (`.only(`).
+- `FINDING: <rule> <location>`: a move that is sometimes the correct change, such as a suppression, a skipped or deleted test, a stub, or a test left with no assertions. The owner decides on it.
+
+| Exit | Means |
+| ---- | ----- |
+| 0 | clean |
+| 1 | at least one violation, with or without findings: red |
+| 2 | could not run: a blocker, never a pass |
+| 3 | findings and no violation: neither red nor a pass |
+
+For each finding, make the proper fix where one exists, then run the guard again. A finding stands only when the flagged move is itself the correct change. State each one that stands under a `## Floor findings` heading in the pull request body, the one place it is written down: its rule and location, what you did, why, and the alternative you weighed.
+
+- **With the owner present**, also tell them at task end, and wait for their answer before you call the work done.
+- **With no owner present**, such as a headless or delegated run, finish the work, open the pull request and hand it back as finished.
 
 Its data file sits beside the copy, with the same name and `.json`. The guard reads only this file. It holds:
 
 - **ratchets**: measured values the project must not fall back from, each with which way is better. Write a value only from a measurement on a named tree; never invent a target.
 - **exceptions**: floor exceptions, each exempting one rule on one path glob, with a reason, an owner and an expiry. They are the owner's to add. A new or changed exception is itself a violation until it reaches the merge base.
-- **patterns**: the project's own suppression, suppression-end (a block suppression's closing marker), stub, skip, test-file and assertion forms, added to the guard's stack-neutral defaults.
+- **patterns**: the project's own suppression, suppression-end (a block suppression's closing marker), stub, focus (a test run alone), skip, test-file, test-start (the line a test starts on) and assertion forms, added to the guard's stack-neutral defaults.
 
 Tightening the data file passes silently; loosening it is a violation. Commit the copy and its data file with the project: the guard compares against the merge base, so it protects a change only once they are in it.
 
@@ -42,7 +57,7 @@ From the project root, run the bundled guard with `--compare <path>` and act on 
 
 - **missing**: run the bundled guard with `--install <path>`. It writes the stamped copy and, when absent, an empty data file. It never overwrites a data file.
 - **current**: nothing to install.
-- **outdated**: the copy is an unedited install of a different guard. Offer the update, naming `COPY_VERSION` and `BUNDLED_VERSION`. When `UPDATE_LOOSENS` is `yes`, say so first and loudly: the update would weaken the floor, and `LOOSENED` lists each rule or pattern it drops. When it is `unknown`, say as loudly that the update may weaken the floor: the copy is the same version with a different body, a newer version than the bundled guard (a downgrade), or its rules could not be read. On the owner's yes, run `--install <path> --replace`; otherwise keep the copy and report it as outdated.
+- **outdated**: the copy is an unedited install of a different guard. Offer the update, naming `COPY_VERSION` and `BUNDLED_VERSION`. When `UPDATE_LOOSENS` is `yes`, say so first and loudly: the update would weaken the floor, and `LOOSENED` lists each rule or pattern it drops and each rule it turns from a violation into a finding. When it is `unknown`, say as loudly that the update may weaken the floor: the copy is the same version with a different body, a newer version than the bundled guard (a downgrade), or its rules could not be read. On the owner's yes, run `--install <path> --replace`, and give a CI job that runs the copy `--ci` when it lacks it; otherwise keep the copy and report it as outdated.
 - **edited**: the copy changed since it was stamped or lost its stamp, and the guard reports it as `guard-edited` until it is restamped. Show the owner how the copy differs from the bundled guard before offering the update, since replacing discards the edits, with the same loosening warning. Replace only on the owner's yes.
 
 When `DATA_STATE` is `invalid`, leave the file as it is: the guard exits 2 until it is fixed. Name the problem the guard's run reports.
@@ -105,9 +120,9 @@ Each part goes to its one place:
 
   | Command | What it checks | Cost tier |
   | ------- | -------------- | --------- |
-  | `node tools/floor-guard.mjs` | Floor guard: fails a cheap road to green in the diff against the merge base (0 clean, 1 violation, 2 could not run) | task end |
+  | `node tools/floor-guard.mjs` | Floor guard: flags a cheap road to green in the diff against the merge base (0 clean, 1 violation, 2 could not run, 3 findings and no violation) | task end |
 
-  Add a row for each new check and each ratchet. Update an existing row only when its command or tier changed, showing the owner the change first; change no row this run did not touch. When the project has no check-commands file, write none and tell the owner to run `/setup-project`, which owns that file.
+  Add a row for each new check and each ratchet. Update an existing row only when its command, its tier or the exit codes it lists changed, showing the owner the change first; change no row this run did not touch. When the project has no check-commands file, write none and tell the owner to run `/setup-project`, which owns that file.
 - **Prose quality rules**: in the project's existing standards file from step 3, each rule as one line in the file's own style, so `code-review` reads it with the rest of the project's standards. When the project has no standards file, create none and tell the owner to run `/setup-project`, which chooses one; list the rules on the **Not done** line.
 - **Ratchets and floor exceptions**: in the data file. Add an exception only when the owner asks for it, with a reason, an owner and an expiry (default: 90 days from today).
 
@@ -115,7 +130,7 @@ Write no `CONSTRAINTS.md` and edit no always-on file: `AGENTS.md`, `CLAUDE.md` a
 
 ## 8. Run them once
 
-Run every new or changed check command, the guard's included, on the current tree, and record each exit code before reading the output. Report each violation by rule and location. A command that cannot start keeps no row: report it with its next step. An exit 2 from the guard is a blocker: report its reason and fix what the guard names, such as a missing base ref or an invalid data file.
+Run every new or changed check command, the guard's included, on the current tree, and record each exit code before reading the output. Report each violation and each finding by rule and location. A command that cannot start keeps no row: report it with its next step. An exit 2 from the guard is a blocker: report its reason and fix what the guard names, such as a missing base ref or an invalid data file.
 
 ## 9. Report
 
@@ -123,10 +138,10 @@ Run every new or changed check command, the guard's included, on the current tre
 - The data file's path and state, with each ratchet written: its name, value, direction and the tree it was measured on.
 - Each check-commands row written or updated, with its tier and rank (External, Project or Suite), or why none was.
 - The prose rules written and the file they went to.
-- The runs: command, tree, exit code and each violation.
+- The runs: command, tree, exit code, each violation and each finding.
 - **Not done**: everything left open, such as a declined update, no External check, a missing check-commands or standards file.
 
-The guard runs at task end through the configured command. CI runs the same copy only when the owner asks for it, as a job with the repository's full history, since the guard needs the merge base. There is no git hook: the owner's own commits stay unblocked.
+The guard runs at task end through the configured command. CI runs the same copy only when the owner asks for it, as a job with the repository's full history, since the guard needs the merge base. The job adds `--ci`: findings are printed and the run passes, while a violation or a run that could not start still fails. There is no git hook: the owner's own commits stay unblocked.
 
 Then offer, only when the condition was observed, the invocation as this harness writes it:
 

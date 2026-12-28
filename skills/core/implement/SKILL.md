@@ -33,11 +33,11 @@ Once the cause is traced, and before you build, list every behaviour that the ti
 - **An owner decision you truly think is wrong, owner away**: hold it for the owner.
 - **An owner decision you would only have made differently**: build it as given, and report the option you prefer.
 
-**To hold something for the owner**, build everything that does not depend on it, take that through step 7 as a draft PR, then stop and ask: end the run with the question first in your final message, with the option you recommend and the reason. That option waits for the answer too. When the whole ticket depends on what you hold, build nothing and ask.
+**To hold something for the owner**, leave out everything that depends on anything you hold, the option you recommend included, and take the rest through step 7 as a draft PR. Then stop and ask: end the run with the question first in your final message, with the option you recommend and the reason. When everything depends on what you hold, build nothing and ask.
 
-The same rules hold for what you find at a later step. Take out what you already built of it, and set an open PR back to draft before you push.
+The same rules hold for what you find at a later step. First set an open PR back to draft, and take out what you already built of it.
 
-The owner is away when they say so, or when nobody can answer during the run.
+The owner is away when they say so, or when nobody can answer during the run, as when a question you asked gets no answer.
 
 ## 3. Choose the branch
 

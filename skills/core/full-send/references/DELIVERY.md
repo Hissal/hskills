@@ -27,7 +27,7 @@ These hold for the whole run, the rounds `babysit-pr` tends included. Stop and a
 
 - a consequential decision the goal leaves open and this run's authority does not cover;
 - access or infrastructure you lack and cannot get within scope;
-- an owner decision you truly think is wrong, one resting on a false premise included: ask as soon as you find it, with your alternative and the reason. With the owner away, take everything that does not depend on it through step 6 as a draft PR first, then ask: take out what you already built of it, and set an open PR back to draft before you push. Your alternative waits for the answer. When the whole goal depends on the decision, build nothing and ask;
+- an owner decision you truly think is wrong, one resting on a false premise included. With the owner there, ask as soon as you find it, with your alternative and the reason. With the owner away, leave out everything that depends on such a decision, your alternative included, take the rest through step 6 as a draft PR, and then ask the same. When you find it at a later step, first set an open PR back to draft, and take out what you already built of it. When the whole goal depends on it, build nothing and ask;
 - any other premise of the goal that proves false or contradicts another;
 - an overlapping PR that makes this one obsolete;
 - `babysit-pr`'s fix-round budget spent with a finding still to fix, reported as its stop says;
@@ -35,7 +35,7 @@ These hold for the whole run, the rounds `babysit-pr` tends included. Stop and a
 
 Everything else is yours to decide: choose a sensible default and record the choice, its reason and the cost if wrong, for the final report. Reasonable alternatives alone are not a stop: build an owner decision you would only have made differently as given, and record the option you prefer and why. Never drop a requested capability to finish: a run that cannot deliver it stops and says so.
 
-**How to ask.** Unwatch the PR first, if one is open. Ask through the harness's question tool, so the run visibly waits on the owner, and put the whole context in the question: the PR link, what blocks you, and the options with your recommendation first. The owner is away when they say so, or when no question tool brings an answer. Then take the safe path: leave the PR open and unmerged, and lead your final message with the question.
+**How to ask.** Unwatch the PR first, if one is open. Ask through the harness's question tool, so the run visibly waits on the owner, and put the whole context in the question: the PR link, what blocks you, and the options with your recommendation first. The owner is away when they say so, or when no question tool brings an answer. Then finish what the stop sets for an owner away, leave the PR open and unmerged, and lead your final message with the question.
 
 ## Run
 
@@ -44,7 +44,7 @@ Everything else is yours to decide: choose a sensible default and record the cho
 3. **Build** what the goal asks, in full, and nothing more. Read the project's selected coding guidance and its tooling configuration through the project configuration (the files linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`); where the two disagree, the tooling configuration wins, and each conflict goes in the final report. Write tests through `tdd` where the change allows.
 4. **Prove** the change through `verifying`: evidence from a run that it does what the goal asks.
 5. **Review** the diff through `code-review`, passing it the goal's issue as its spec, or with none the framed goal written to a file outside the checkout, and take its findings through `receiving-review`. Re-prove through `verifying` what the fixes change. Review every change, a small one included: reading the diff yourself stands in for `code-review` only when it is not installed, and the review bots that run on the open PR never do. Open the PR once every finding has its disposition.
-6. **Open the PR.** Commit, push, and open the PR through `pr`, ready for review rather than as a draft, so checks and automated reviews run, unless a [stop](#stop-conditions) makes it a draft. Then run any check the entry skill adds for an open PR.
+6. **Open the PR.** Commit, push, and open the PR through `pr`, or update the one already open, ready for review rather than as a draft, so checks and automated reviews run, unless a [stop](#stop-conditions) makes it a draft. Then run any check the entry skill adds for an open PR.
 7. **Tend** it through `babysit-pr` to its done bar. This run's authority, stop conditions and the entry skill's rules stay in force through every round. Proof and review cover the final diff: re-prove each behaviour change and each meaningful conflict fix through `verifying` before the entry skill's last step.
 
 ## Bounds and learning

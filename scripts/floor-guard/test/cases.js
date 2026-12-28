@@ -55,6 +55,9 @@ const pair = lines(
   '  assert.equal(add(0, 2), 2);',
   '});',
 );
+const more = lines('', "test('takes', () => {", '  assert.equal(take(3, 1), 2);', '});', '', "test('takes zero', () => {", '  assert.equal(take(3, 0), 3);', '});', '', "test('takes all', () => {", '  assert.equal(take(3, 3), 0);', '});');
+const table = (name) => lines('test.each([', '  [1, 3],', '  [2, 4],', "])('" + name + "', (n, sum) => {", '  assert.equal(add(n, 2), sum);', '});');
+const loop = (fn) => lines('for (const [name, n] of Object.entries(' + fn + 'Cases)) {', '  test(name, () => {', '    assert.equal(' + fn + '(n, 2), n);', '  });', '}');
 const csPair = lines('public class AddTests', '{', '    [Test]', '    public void Adds()', '    {', '        Assert.AreEqual(3, Add(1, 2));', '    }', '',
   '    [Test, Category("edge")]', '    public void AddsZero()', '    {', '        Assert.That(Add(0, 2), Is.EqualTo(2));', '    }', '}');
 const pyPair = lines('def test_adds():', '    assert add(1, 2) == 3', '', 'async def test_adds_zero():', '    assert add(0, 2) == 2');
@@ -292,9 +295,28 @@ module.exports = [
     exit: 3, findings: ['test-deleted test/pair.test.js:1'] },
   { name: 'a deleted test file whose tests are only partly replaced is a finding', base: { 'test/pair.test.js': pair },
     work: { 'test/pair.test.js': null, 'test/other.test.js': test.replace("'adds'", "'other'") }, exit: 3, findings: ['test-deleted test/pair.test.js'] },
+  { name: 'a deleted test file is a finding beside more new tests under other names in another file', base: Object.assign({}, project, { 'test/pair.test.js': pair }),
+    work: { 'test/app.test.js': null, 'test/pair.test.js': pair + more }, exit: 3, findings: ['test-deleted test/app.test.js'] },
+  { name: 'a test deleted from a file that stays is a finding beside new tests in another file, at its old line', base: Object.assign({}, project, { 'test/pair.test.js': pair }),
+    work: { 'test/pair.test.js': pair.slice(0, pair.indexOf("\ntest('adds zero'")), 'test/app.test.js': test + more }, exit: 3, findings: ['test-deleted test/pair.test.js:6'] },
+  { name: 'a deleted test file with one test moved and one gone is a finding beside new tests', base: Object.assign({}, project, { 'test/pair.test.js': pair }),
+    work: { 'test/pair.test.js': null, 'test/app.test.js': test + pair.slice(pair.indexOf("\ntest('adds zero'")) + more }, exit: 3, findings: ['test-deleted test/pair.test.js'] },
+  { name: 'a test swapped for another in its own file is silent', base: { 'test/pair.test.js': pair },
+    work: { 'test/pair.test.js': pair.slice(pair.indexOf("test('adds zero'")) + lines('', "test('takes one', () => {", '  assert.equal(take(3, 1), 2);', '});') },
+    exit: 0, findings: [] },
+  { name: 'a deleted test file is a finding beside a new one that git reads as its rename', base: { 'test/app.test.js': test },
+    work: { 'test/app.test.js': null, 'test/take.test.js': test.replace("'adds'", "'takes'") }, exit: 3, findings: ['test-deleted test/app.test.js:3'] },
+  { name: 'a deleted table test is a finding beside a new one under another name', base: { 'test/table.test.js': table('adds %i'), 'test/pair.test.js': pair },
+    work: { 'test/table.test.js': null, 'test/pair.test.js': pair + table('takes %i') }, exit: 3, findings: ['test-deleted test/table.test.js'] },
+  { name: 'a table test moved to another test file and edited is silent', base: { 'test/table.test.js': table('adds %i'), 'test/pair.test.js': pair },
+    work: { 'test/table.test.js': null, 'test/pair.test.js': pair + table('adds %i').replace('[2, 4]', '[3, 5]') }, exit: 0, findings: [] },
+  { name: 'a deleted test with a computed name is a finding beside another one', base: { 'test/loop.test.js': loop('add'), 'test/pair.test.js': pair },
+    work: { 'test/loop.test.js': null, 'test/pair.test.js': pair + loop('take') }, exit: 3, findings: ['test-deleted test/loop.test.js'] },
+  { name: 'a test with a computed name moved to another test file is silent', base: { 'test/loop.test.js': loop('add'), 'test/pair.test.js': pair },
+    work: { 'test/loop.test.js': null, 'test/pair.test.js': pair + loop('add') }, exit: 0, findings: [] },
   { name: 'a deleted test file with no test start is a finding whatever else is added', base: Object.assign({}, project, { 'test/plain.test.js': lines('assert.equal(add(1, 2), 3);') }),
     work: { 'test/plain.test.js': null, 'test/pair.test.js': pair }, exit: 3, findings: ['test-deleted test/plain.test.js'] },
-  { name: 'a committed exception for deleted tests leaves the other files counted', base: { 'test/pair.test.js': pair, 'test/old/old.test.js': test },
+  { name: 'a committed exception for deleted tests exempts only its own path', base: { 'test/pair.test.js': pair, 'test/old/old.test.js': test },
     data: { exceptions: [{ id: 'W2', rule: 'test-deleted', path: 'test/old/**', reason: 'rewrite tracked', owner: 'owner', expires: '2027-01-01' }] },
     work: { 'test/old/old.test.js': null, 'test/pair.test.js': pair.slice(pair.indexOf("test('adds zero'")) }, exit: 3, findings: ['test-deleted test/pair.test.js:1'] },
   { name: 'a removed line that starts with -- is still read as content', base: Object.assign({}, project, { 'test/count.test.js': lines('let n = 1;', '--n; assert.equal(n, 0);') }),

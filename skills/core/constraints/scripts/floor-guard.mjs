@@ -43,9 +43,11 @@ Check (the default)
 
   A test starts on a line a test-start pattern matches. assertion-removed
   names a test that held an assertion at the merge base and holds none now.
-  test-deleted fires when the test files the change touches hold fewer tests
-  together than at the merge base, and names each one gone. In a file where
-  no test-start pattern matches, both rules read the file as a whole.
+  test-deleted names each test gone from its file, or the file when it went
+  with its tests. A test renamed or replaced within its file is not gone, nor
+  is one of the same name added in another test file the change touches; a new
+  test under another name in another file makes up for nothing. In a file
+  where no test-start pattern matches, both rules read the file as a whole.
 
   The data file beside the guard (same name, .json) holds:
     ratchets    { "<name>": { "value": <number>, "better": "higher"|"lower" } }
@@ -582,24 +584,31 @@ function codeLines(text) {
   });
 }
 
-// What a test that starts on line i is called, the line its name is on, and
-// the rest of that line: the string a call opens with, else the function
-// declared there or below the attributes, else the whole line.
-function nameOf(code, i, starts) {
+// What a test that starts on line i and ends before line next is called, the
+// line its name is on, and the rest of that line: the string a call opens
+// with, or the one after its table (.each), else the function declared there
+// or below the attributes, else the whole line. The id tells the test from
+// those in other files: its name, or its whole text when no name could be read.
+function nameOf(code, i, next, starts) {
+  const text = code.slice(i, next).join('\n').trim();
   const call = starts.map((r) => code[i].match(r)).find((m) => m && /[(`]$/.test(m[0]) && !/^\s*[[@#]/.test(m[0]));
   if (call) {
     let rest = code[i].slice(call.index + call[0].length);
     let line = i;
     if (BLANK.test(rest) && i + 1 < code.length) rest = code[++line];
     const m = rest.match(/^(?:[^'"`{]*\)\s*\()?\s*(['"`])((?:\\.|(?!\1).)*)\1/);
-    return m ? { key: m[2], line, rest: rest.slice(m[0].length) } : { key: rest.trim(), line, rest };
+    if (m) return { key: m[2], id: m[2], line, rest: rest.slice(m[0].length) };
+    const table = /\.\w+[(`]$/.test(call[0]) && text.match(/[\])}`]\s*\(\s*(['"`])((?:\\.|(?!\1).)*)\1/);
+    if (!table) return { key: rest.trim(), id: text, line, rest };
+    const end = table.index + table[0].length;
+    return { key: table[2], id: table[2], line: i + text.slice(0, end).split('\n').length - 1, rest: text.slice(end).split('\n')[0] };
   }
   const bare = (l) => l.replace(/^\s*(?:(?:#?\[[^\]]*\]|@[\w.]+(?:\([^)]*\))?)\s*)+/, '');
   let line = i;
   while (BLANK.test(bare(code[line])) && line + 1 < code.length) line++;
-  const text = bare(code[line]);
-  const m = text.match(/([\w$]+)(?:<[^<>()]*>)?\(/);
-  return m ? { key: m[1], line, rest: text.slice(m.index + m[0].length) } : { key: text.trim(), line, rest: text };
+  const head = bare(code[line]);
+  const m = head.match(/([\w$]+)(?:<[^<>()]*>)?\(/);
+  return m ? { key: m[1], id: m[1], line, rest: head.slice(m.index + m[0].length) } : { key: head.trim(), id: text, line, rest: head };
 }
 
 // A file's tests, and whether the file as a whole holds an assertion. A test
@@ -612,9 +621,9 @@ function testsIn(text, re) {
   const asserts = (l) => any(re.assertion, without(re.skip, l));
   const starts = code.flatMap((l, i) => (any(re['test-start'], l) ? [i] : []));
   const tests = starts.map((start, n) => {
-    const { key, line, rest } = nameOf(code, start, re['test-start']);
-    const indent = indentOf(code[start]);
     const next = n + 1 < starts.length ? starts[n + 1] : code.length;
+    const { key, id, line, rest } = nameOf(code, start, next, re['test-start']);
+    const indent = indentOf(code[start]);
     let holds = asserts(rest);
     let closed = /^\s*(?:async\s+)?def\b/.test(code[start]);
     for (let i = line + 1; i < next && !holds; i++) {
@@ -626,16 +635,18 @@ function testsIn(text, re) {
       }
       holds = asserts(code[i]);
     }
-    return { line: start + 1, named: line + 1, key, asserts: holds };
+    return { line: start + 1, named: line + 1, key, id, asserts: holds };
   });
   return { tests, asserts: code.some(asserts) };
 }
 
 // Pairs each test at the merge base with the test it is now, and returns the
-// pairs and what is left over on both sides. Within a file, a test pairs with
-// the one on the line the diff kept, then with one of the same name; then
-// with one of the same name in any file; then, taken as renamed, with one in
-// the same place, or with the next one left in the file.
+// pairs and the old tests left over, which are gone. Within a file, a test
+// pairs with the one on the line the diff kept, then with one of the same
+// name; then with one of the same name in any file; then, taken as renamed,
+// with one in the same place, or with the next one left in the file. The last
+// two hold only for a file that kept its path: git calls a new file a rename
+// of a deleted one when they are merely alike.
 function pairTests(changed) {
   const was = [];
   const is = [];
@@ -664,10 +675,11 @@ function pairTests(changed) {
   const inFile = (t) => t.f;
   take(inFile, (o, n) => o.key === n.key && o.kept === n.named);
   take(inFile, (o, n) => o.key === n.key);
-  take((t) => t.key, () => true);
-  take(inFile, (o, n) => o.hunk >= 0 && o.hunk === n.hunk);
-  take(inFile, () => true);
-  return { pairs, gone: was.filter((t) => !t.paired), added: is.filter((t) => !t.paired) };
+  take((t) => t.id, () => true);
+  const stayed = (t) => t.f.old === t.f.new;
+  take(inFile, (o, n) => stayed(o) && o.hunk >= 0 && o.hunk === n.hunk);
+  take(inFile, stayed);
+  return { pairs, gone: was.filter((t) => !t.paired) };
 }
 
 // ---- check ---------------------------------------------------------------
@@ -824,11 +836,9 @@ function check(args) {
     old: isTest(f.old) ? testsIn(oldBlobs.get(f.old) || '', re) : null,
     now: isTest(f.new) ? testsIn(blobs.get(f.new) || '', re) : null,
   }));
-  const { pairs, gone, added } = pairTests(changed);
-  // Fewer tests than before: more are gone than new ones took their place.
-  // Each one gone is named, by its file when the file went with it.
-  const missed = gone.filter((t) => !isExempt('test-deleted', t.f.old));
-  if (missed.length > added.length) for (const t of missed) flag('test-deleted', t.f.old, shown(t.f.old) + (isTest(t.f.new) ? ':' + t.line : ''));
+  const { pairs, gone } = pairTests(changed);
+  // Each test gone is named, by its file when the file went with it.
+  for (const t of gone) flag('test-deleted', t.f.old, shown(t.f.old) + (isTest(t.f.new) ? ':' + t.line : ''));
   for (const { f, old, now: is } of changed) if (old && !is && !old.tests.length) flag('test-deleted', f.old, shown(f.old));
   for (const { was: o, is: n } of pairs) if (o.asserts && !n.asserts) flag('assertion-removed', n.f.new, shown(n.f.new) + ':' + n.line);
   // With no test start to go by, the file stands for its tests.

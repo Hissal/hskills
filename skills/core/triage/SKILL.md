@@ -22,7 +22,7 @@ Post every comment during triage through the `commenting` skill, passing `during
 
 ## Reference docs
 
-- [AGENT-BRIEF.md](AGENT-BRIEF.md): how to write durable agent briefs
+- [AGENT-BRIEF.md](AGENT-BRIEF.md): the parts of an agent brief, and what may stand in each
 - [OUT-OF-SCOPE.md](OUT-OF-SCOPE.md): how the `.out-of-scope/` knowledge base works
 
 ## Roles
@@ -72,6 +72,14 @@ The maintainer invokes `/triage` and describes what they want in natural languag
 
 Put every decision triage asks of the maintainer (step 2's category and state recommendation, and any scope or design decision) in `grilling`'s round format: numbered questions, one decision each, a recommended answer for each, worded so "yes" accepts it. Load `grilling` at the first such decision, in step 2. It is a process call: when it is not installed, say so once and ask directly.
 
+Triage settles what only the maintainer can decide and proves the problem is real; the implementer chooses the fix. So ask, before you write a brief, about:
+
+- anything you inferred that the implementer should be held to;
+- the constraint that may stand behind a reporter's guess at the fix or its size, such as a release date;
+- a fix or a size the maintainer named that, by your findings, leaves the cause in place: tell them so first.
+
+Their answers are the brief's owner decisions. What they have not answered stays out of the brief.
+
 A confirmation of an action already decided, such as applying labels, posting a brief or closing an issue, stays one plain line outside the round format.
 
 Inside triage, `grilling` supplies only the rounds and how they work; where the two overlap, triage's rules win:
@@ -99,13 +107,13 @@ Ask the project's listed pack guides for classifying stack involvement, reproduc
 
 2. **Recommend.** Tell the maintainer your category and state recommendation with reasoning, plus a brief codebase summary relevant to the request (including whether it's already implemented and which parts of the stack it involves). Call the Skill tool for "grilling" and put the recommendation, with any scope or design decision, to the maintainer as rounds ([Asking the maintainer](#asking-the-maintainer)). Wait for their answers.
 
-3. **Verify the claim.** Before step 4's grilling, check that the claim holds up. For a bug, reproduce it from the reporter's steps, with the tools and environment the stack needs. For a PR, confirm the diff does what it claims: check it out, run the relevant tests or commands. Report what happened: confirmed (with code path), failed, or insufficient detail (a strong `needs-info` signal). A confirmed verification makes a much stronger agent brief.
+3. **Verify the claim.** Before step 4's grilling, check that the claim holds up. For a bug, reproduce it from the reporter's steps, with the tools and environment the stack needs. For a PR, confirm the diff does what it claims: check it out, run the relevant tests or commands. Report what happened: confirmed (with code path and commit), failed, or insufficient detail (a strong `needs-info` signal). When it is confirmed, follow the cause to everywhere else it shows: this is what the brief's findings hold.
 
 4. **Grill (if needed).** If the request needs fleshing out, call the Skill tool twice, for "grilling" and "domain-modeling", and grill it into shape a round of questions at a time, sharpening domain terms and updating `GLOSSARY.md` inline as they land. These are process calls: when one is not installed, say so once and grill the maintainer directly.
 
 5. **Apply the outcome**, clearing the [`agent-autofiled` mark](#roles) when the issue carries its label:
-   - `ready-for-agent`: post an agent brief comment ([AGENT-BRIEF.md](AGENT-BRIEF.md)). When `writing-for-agents` is installed, follow it for the prose. Name the tools and environment an agent needs to reproduce and complete the work.
-   - `ready-for-human`: same structure as an agent brief, but note why it can't be delegated (judgment calls, external access, design decisions, manual testing, or participation this stack needs from a human). A choice an agent can settle by trying each option against criteria the maintainer states stays `ready-for-agent`: ask for the criteria, then put them and the trial in the brief.
+   - `ready-for-agent`: post an agent brief comment ([AGENT-BRIEF.md](AGENT-BRIEF.md)). When `writing-for-agents` is installed, follow it for the prose. Its findings name the tools and environment an agent needs to reproduce the problem and check the work.
+   - `ready-for-human`: same structure as an agent brief, but note why it can't be delegated (judgment calls, external access, design decisions, manual testing, or participation this stack needs from a human). A choice an agent can settle by trying each option against criteria the maintainer states stays `ready-for-agent`: ask for the criteria, then put them and the trial in the brief as an owner decision.
    - `needs-info`: post triage notes (template below).
    - For `wontfix`, close the issue, with the comment depending on *why*:
      - **Already implemented**: the change already exists in the codebase. Point to where it lives; do **not** write to `.out-of-scope/` (that KB is for *rejected* requests, not built ones).
@@ -117,10 +125,10 @@ Ask the project's listed pack guides for classifying stack involvement, reproduc
 
    ```md
    > [!NOTE]
-   > Triaged: the [agent brief](<brief comment URL>) is the contract for this work. The text below is the original request, kept as context.
+   > Triaged: the [agent brief](<brief comment URL>) holds what this work must deliver. The text below is the original request, kept as context.
    ```
 
-   When the body already opens with a `Triaged:` note, point its link at the new brief instead of adding a second note. When an outcome moves the issue to a state with no brief, delete that note and the blank line after it.
+   When the body already opens with a `Triaged:` note, replace it with this one. When an outcome moves the issue to a state with no brief, delete that note and the blank line after it.
 
 ## Quick state override
 

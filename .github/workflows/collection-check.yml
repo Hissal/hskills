@@ -53,6 +53,8 @@ jobs:
         run: node scripts/gates/test/run.js
       - name: Run drift script fixtures
         run: node scripts/vendor/test/run.js
+      - name: Run risk-floor tests
+        run: python scripts/risk-floor/test/run.py
       - name: Check collection
         run: node scripts/check/check.js
 

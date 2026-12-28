@@ -40,7 +40,7 @@ The agent needs to know when it's done. Every agent brief must have concrete, te
 
 ### Owner decisions are the maintainer's own
 
-Record what the maintainer said or agreed to, each with the reason they gave. A feature they ruled out is a decision, and so is a fix or a size they named.
+Record what the maintainer said or agreed to, each with its reason: the one they gave, or the one in the recommendation they accepted. A decision that came without a reason is recorded without one. A feature they ruled out is a decision, and so is a fix or a size they named.
 
 A reporter's guess at the cause, the fix or its size stays in the original report, which the implementer can read there.
 
@@ -71,7 +71,7 @@ Be specific about edge cases and error conditions the reporter or the maintainer
 
 **Owner decisions:**
 
-- What the maintainer decided, because of the reason they gave
+- What the maintainer decided, and the reason that came with it
 
 **Acceptance criteria:**
 

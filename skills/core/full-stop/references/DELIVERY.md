@@ -28,11 +28,12 @@ These hold for the whole run, the rounds `babysit-pr` tends included. Stop and a
 - a consequential decision the goal leaves open and this run's authority does not cover;
 - access or infrastructure you lack and cannot get within scope;
 - a premise of the goal that proves false or contradicts another;
+- an owner decision you truly think is wrong, at whatever step you find it: stop before building it, and ask with your alternative and the reason;
 - an overlapping PR that makes this one obsolete;
 - `babysit-pr`'s fix-round budget spent with a finding still to fix, reported as its stop says;
 - an obstacle with no credible path left, after changing approach.
 
-Everything else is yours to decide: choose a sensible default and record the choice, its reason and the cost if wrong, for the final report. Reasonable alternatives alone are not a stop. Never drop a requested capability to finish: a run that cannot deliver it stops and says so.
+Everything else is yours to decide: choose a sensible default and record the choice, its reason and the cost if wrong, for the final report. Reasonable alternatives alone are not a stop: build an owner decision you would only have made differently as given, and record the option you prefer and why. Never drop a requested capability to finish: a run that cannot deliver it stops and says so.
 
 **How to ask.** Unwatch the PR first, if one is open. Ask through the harness's question tool, so the run visibly waits on the owner, and put the whole context in the question: the PR link, what blocks you, and the options with your recommendation first. With no question tool, or no answer from it, take the safe path: leave the PR open and unmerged, and lead your final message with the question.
 

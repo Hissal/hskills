@@ -27,6 +27,14 @@ Use this template for writing the PR body, and when updating one:
 - **Before:** <screenshot/output/failing test run>
   **After:** <screenshot/output/passing test run>
 
+## Decisions
+
+<only when the work settled something its ticket left open, or built an owner decision its author would have made differently: one entry for each>
+
+- <what was open, or the owner decision>: <what was built>
+  **Why:** <reason>
+  **Alternatives:** <the options considered, or the one the author prefers and why>
+
 ## Floor findings
 
 <only when the floor guard left findings, one entry for each>

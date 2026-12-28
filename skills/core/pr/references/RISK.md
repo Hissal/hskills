@@ -26,7 +26,7 @@ Set the level by the **harm** of a wrong merge: what it costs the people and age
 
 ## Rules
 
-- Start at the floor `risk-floor` printed and stay at or above it. A one-way door, by the author's word or by your reading, is 4.
+- Start at the floor `risk-floor` printed and stay at or above it. A `floor-guard` signal means the project's floor guard did not pass: name the exit or failure it gives as a factor, and read the diff at each `VIOLATION:` and `FINDING:` location listed with it. A one-way door, by the author's word or by your reading, is 4.
 - Score what the change does, never its line count. A repeated mechanical edit (a rename, a reformat, a move) counts once, as the one change behind it.
 - Read files a tool wrote (serialized, generated, config or data) for what differs: a value, a reference, something added or removed. Score that as you would the same change in code. Where you can't tell what changed, name it as an evidence gap and raise the level.
 - Raise the level for what paths cannot show: a behaviour change hidden in a small diff, a removed check or guard, a changed default, swallowed errors, a change to ordering, concurrency or retries.

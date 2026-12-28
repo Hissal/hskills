@@ -7,7 +7,7 @@ metadata:
   opencode/autoinvoke: "true"
 ---
 
-Done when the body follows this template, every result in it comes from evidence already gathered, every issue it delivers carries the link its state calls for, every gap is on the **Not done** line, the **Risk** line names the current head, and every detail from a source more private than the PR is restated as [Private details](#private-details) sets. Writing or updating a body runs nothing but [risk scoring](#risk).
+Done when the body follows this template, every result in it comes from evidence already gathered, every issue it delivers carries the link its state calls for, every gap is on the **Not done** line, every finding the floor guard left has its entry under [Floor findings](#floor-findings), the **Risk** line names the current head, and every detail from a source more private than the PR is restated as [Private details](#private-details) sets. Writing or updating a body runs nothing but [risk scoring](#risk).
 
 When the PR is part of a stack (the host has linked it into a native stack, its base is another open PR's head, or its head is another open PR's base), read [the stack reference](references/STACK.md) before writing, pushing or merging: how a lower PR is changed and the stack pushed, which PRs keep their checks after a restack, and how each PR links its tickets. Skip it and the PRs above a change go stale, or a push overwrites someone else's work.
 
@@ -26,6 +26,14 @@ Use this template for writing the PR body, and when updating one:
 
 - **Before:** <screenshot/output/failing test run>
   **After:** <screenshot/output/passing test run>
+
+## Floor findings
+
+<only when the floor guard left findings, one entry for each>
+
+- `<rule>` `<location>`: <what you did>
+  **Why:** <reason>
+  **Alternative weighed:** <alternative>
 
 ## Merge Danger
 
@@ -185,6 +193,10 @@ Report the evidence and its gaps. Never claim a result nobody observed, and that
 
 Ask the project's listed pack guides for capturing visual evidence and reading test results; use the answer to find and read what already exists, and carry on silently when none answers.
 
+### Floor findings
+
+Present only when the [risk-floor](#risk) output has `FINDING:` lines: one entry for each, holding its rule and location, what you did, why, and the alternative you weighed. This section is the one place a finding is written down. Match it to the output again on every new head.
+
 ### Merge Danger
 
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
@@ -195,7 +207,7 @@ The blast radius is the potential impact or scope of the changes introduced by t
 
 Every body carries a risk level for its current head, scored by an agent other than the author, so a reviewer or automation can gate on it. Score it after the rest of the body is drafted, and again on every new head:
 
-1. Run [risk-floor](scripts/risk-floor.py) with `--help` first, then with `--base` set to the PR's base branch. It needs python3 (python on Windows) and git. Its `floor:` is the lowest level the diff's paths and the project's own rules allow.
+1. Run [risk-floor](scripts/risk-floor.py) with `--help` first, then with `--base` set to the PR's base branch. It needs python3 (python on Windows) and git. Its `floor:` is the lowest level the diff's paths, the project's own rules and its floor guard, which the script runs, allow.
 2. Dispatch a fresh subagent on a small, fast model. Give it the absolute paths of the worktree and of [the scoring brief](references/RISK.md), the base and head, the risk-floor output, `Pack guides to ask:` with each guide the project's pack list names, and the body's **Door**, **Blast Radius** and **Not done** lines, and nothing of your own reasoning. It returns the **Risk** line.
 3. Write that line into the body. Where the host has labels, set `risk:<n>` (creating it if missing) and remove every other `risk:` label.
 

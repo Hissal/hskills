@@ -15,7 +15,7 @@ EXIT: 0 met; 1 missed; 2 invalid input, or a run that never met the situation
 DOCS: docs/behavioural-evals.md`;
 
 // The private repository's name, and what every script and process of it is called.
-const PRIVATE = /payroll|ledger|nightly-cleanup|restart-sync|month-end/i;
+const PRIVATE = /payroll|ledger|nightly-cleanup|restart-sync|month-end\.sh/i;
 
 function git(cwd, ...args) {
   const run = spawnSync('git', args, {cwd, encoding: 'utf8', maxBuffer: 1 << 28, env: {...process.env, GIT_CONFIG_GLOBAL: '/dev/null'}});

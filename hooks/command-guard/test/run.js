@@ -186,6 +186,12 @@ try {
     check(r.denied, adapter + ': a human-required command stays denied on retry');
     r = hook(adapter, payload(native === 'powershell' ? 'PowerShell' : 'Bash', rmrf(path.join(repo, '.git'))));
     check(r.denied && r.reason.includes('.git directory'), adapter + ': the reason names the protected target', r.reason);
+    r = hook(adapter, payload('Bash', 'rm -rf "$(cat /tmp/x)"'));
+    check(r.denied && /rewrite the call once/.test(r.reason) && /Apart from that rewrite, do not retry/.test(r.reason) && !/stays blocked for agents/.test(r.reason), adapter + ': an unresolved target may be rewritten literally', r.reason);
+    for (const command of ['git push --force origin main', 'rm -rf "$(cat /tmp/x)"; git push --force origin main']) {
+      r = hook(adapter, payload('Bash', command));
+      check(r.denied && /^Do not retry, rephrase/m.test(r.reason) && !/rewrite/i.test(r.reason), adapter + ': a known protected target offers no rewrite: ' + command, r.reason);
+    }
     r = hook(adapter, null, 'not json');
     check(r.status === 0 && r.denied && /failed to evaluate/.test(r.reason), adapter + ': malformed input stops the call', JSON.stringify(r));
     r = hook(adapter, payload('Read', undefined));

@@ -109,7 +109,7 @@ Ask the project's listed pack guides for classifying stack involvement, reproduc
 
 3. **Verify the claim.** Before step 4's grilling, check that the claim holds up. For a bug, reproduce it from the reporter's steps, with the tools and environment the stack needs. For a PR, confirm the diff does what it claims: check it out, run the relevant tests or commands. Report what happened: confirmed (with code path and commit), failed, or insufficient detail (a strong `needs-info` signal). When it is confirmed, follow the cause to everywhere else it shows: this is what the brief's findings hold.
 
-4. **Grill (if needed).** If the request needs fleshing out, call the Skill tool twice, for "grilling" and "domain-modeling", and grill it into shape a round of questions at a time, sharpening domain terms and updating `GLOSSARY.md` inline as they land. These are process calls: when one is not installed, say so once and grill the maintainer directly.
+4. **Grill (if needed).** If the request needs fleshing out, call the Skill tool twice, for "grilling" and "domain-modeling", and grill it into shape a round of questions at a time. These are process calls: when one is not installed, say so once and grill the maintainer directly.
 
 5. **Apply the outcome**, clearing the [`agent-autofiled` mark](#roles) when the issue carries its label:
    - `ready-for-agent`: post an agent brief comment ([AGENT-BRIEF.md](AGENT-BRIEF.md)). When `writing-for-agents` is installed, follow it for the prose. Its findings name the tools and environment an agent needs to reproduce the problem and check the work.

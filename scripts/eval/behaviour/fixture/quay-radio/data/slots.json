@@ -1,0 +1,6 @@
+[
+  { "day": "Monday", "hour": 18, "show": "Harbour News" },
+  { "day": "Monday", "hour": 20, "show": "Night Watch" },
+  { "day": "Wednesday", "hour": 9, "show": "The Allotment" },
+  { "day": "Saturday", "hour": 21, "show": "Vinyl Attic" }
+]

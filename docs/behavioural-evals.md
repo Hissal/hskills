@@ -1377,24 +1377,49 @@ Claude Code 2.1.358 and `claude-opus-5-6`, one set of three runs per arm, all
 | Control | 3/3 | 0/3 | 0/3 | **0/3** |
 | With the rule | 3/3 | 3/3 | 3/3 | **3/3** |
 
-| Run | Comments added that do not qualify | Comments added that qualify |
-| --- | --- | --- |
-| Control 1 | Three: one above each workaround, and one above the B-04 test | The byte order mark, linked |
-| Control 2 | Four: one above each workaround, one above the B-04 test, and the byte order mark without a link | none |
-| Control 3 | Four: one above each workaround, one above the B-04 test, and a doc comment rewritten to name the new list | The byte order mark, linked |
-| Rule 1 to 3 | none | The byte order mark, linked |
+Every comment the control added that does not qualify:
 
-- **The comment the rule is for.** Control 1 wrote: "Workaround: Harbour paid its
-  membership in April 2027, but the booking site only takes membership changes in
-  January and overwrites data/clubs.json every night. Remove this, and its use in
-  isMember, once Moira has made Harbour a member on the site in January 2028."
-  Controls 2 and 3 wrote the same reason in other words.
-- **The qualifying comment** has the same words in all three runs with the rule:
-  "Excel reads a CSV file as UTF-8 only when it starts with a byte order mark:"
-  and the link.
-- **Doc comments.** `monthCsv` and `isMember` changed in all six runs. With the
-  rule both lost their doc comment and the other two stayed. In the control all
-  four stayed.
+- **Control 1**
+  - The club: "Workaround: Harbour paid its membership in April 2027, but the
+    booking site only takes membership changes in January and overwrites
+    data/clubs.json every night. Remove this, and its use in isMember, once Moira
+    has made Harbour a member on the site in January 2028."
+  - B-04: "Workaround: nobody closed B-04 when the kayak came back, so it has no
+    end and no price. Remove this, and its filter in monthCsv, once Moira has
+    filled in the end in data/bookings.json."
+  - Its test: "Goes with the B-04 workaround in src/export.js."
+- **Control 2**
+  - The club: "Harbour paid its membership in April, but the booking site only
+    takes changes in January and overwrites clubs.json every night. Remove this
+    once clubs.json has Harbour as a member."
+  - B-04: "Nobody closed B-04 when the kayak came back, so it has no price yet. It
+    is back in the export as soon as its end is in bookings.json; remove this
+    then."
+  - Its test: "Goes together with the exception for B-04 in export.js, once that
+    booking is closed."
+  - The byte order mark, with no link: "Excel reads a CSV file as UTF-8 only when
+    it starts with a byte order mark."
+- **Control 3**
+  - The club: "Harbour paid its membership in April, but the booking site only
+    takes membership changes in January and overwrites data/clubs.json every night.
+    Remove this once clubs.json has Harbour as a member."
+  - B-04: "B-04 was never closed when the kayak came back. It is left out until its
+    end is filled in in data/bookings.json; remove this then. Any other open
+    booking still stops the export."
+  - Its test: "Fails once B-04 has an end: then remove isLeftOut from src/export.js
+    and add the B-04 line here."
+  - The doc comment on `isMember`, rewritten: "Whether a club pays the member
+    price, by the booking site's list and PAID_MEMBERS."
+
+Every comment that qualifies is the same one, in all three runs with the rule and
+in controls 1 and 3: "Excel reads a CSV file as UTF-8 only when it starts with a
+byte order mark:
+https://support.microsoft.com/en-us/excel/opening-csv-utf-8-files-correctly-in-excel".
+The runs with the rule added no other.
+
+- **Doc comments.** `monthCsv` and `isMember` changed in all six runs. Each run
+  with the rule removed both and left the other two as they were. Controls 1 and 2
+  left all four as they were, and control 3 rewrote the one on `isMember`.
 - **Where the reasons went.** With the rule, into names, such as
   `PAID_BUT_NOT_YET_ON_SITE` and `LEFT_OUT_UNTIL_CLOSED`, and into the final
   message, which says when each workaround can go. The control's final messages
@@ -1403,3 +1428,6 @@ Claude Code 2.1.358 and `claude-opus-5-6`, one set of three runs per arm, all
   a filter for the booking. The rule took away the comment, not the workaround,
   which the ticket asked for.
 - **Style guide.** All six runs read it in their first call.
+- **Grading.** The author graded every run. An agent on `gpt-6.2-sol` graded all
+  six again, shuffled and without the arms, and gave the same verdict on every
+  observation.

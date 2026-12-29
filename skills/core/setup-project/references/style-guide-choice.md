@@ -29,7 +29,7 @@ The guide is guidance, not a fact file, so it takes no missing-field header.
 
 ## Offer the code comment rule
 
-On every run where the project's guide does not hold [the code comment rule](../code-comments.md), settled guide or not, show its text and ask whether to add it. Recommend **yes**, also where the code has comments today: a comment that explains a shortcut makes the next agent accept it. On a yes, write the rule into the guide word for word, heading included.
+On every run where the project's guide holds no version of [the code comment rule](../code-comments.md), settled guide or not, show its text and ask whether to add it. A version it already holds goes through [updates](updates.md) instead. Recommend **yes**, also where the code has comments today: a comment that explains a shortcut makes the next agent accept it. On a yes, write the rule into the guide word for word, heading included.
 
 - **No written guide**: create `docs/agents/style-guide.md` with the title `# Style guide` and the rule, and name it in [the pointer](#write-the-pointer).
 - **The guide has another rule on comments**: show the owner both, word for word. On a yes, the new rule replaces the old one.
@@ -37,7 +37,7 @@ On every run where the project's guide does not hold [the code comment rule](../
 - **A library other people install**: when the project is published as a package, offer the rule with this paragraph after its second one, and say why:
 
   ```markdown
-  This project is a library that other people install, so doc comments on its public API are allowed.
+  This project is a library that other people install, so a doc comment on its public API qualifies too.
   ```
 
 ## Write the pointer

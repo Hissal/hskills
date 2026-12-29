@@ -205,6 +205,12 @@ try {
     const two = merge(table('| `filed` | robots only |', '| `triage` | our triage |') + owners, table('| `triage` | our triage |'), table('| `triage` | our triage |', '| `filed` | `filed` |'));
     for (const side of [two.project, two.shipped]) assert.equal(side.replace(owners, '').split('| `filed` |').length, 2, side);
     assert.equal(merge(table('| `filed` | robots only |') + '\n| Role | Owner |\n| --- | --- |\n', table() + '\n| Role | Owner |\n| --- | --- |\n', table() + owners).text, table('| `filed` | robots only |') + owners);
+    // Nor does it matter where a second table with the same header stands.
+    const today = table('| `triage` | our triage |', '| `filed` | `filed` |'), main = table('| `filed` | robots only |', '| `triage` | our triage |');
+    for (const other of [table('| `triage` | scanner |'), table('| `triage` | our triage |')]) for (const own of [`${other}\n${main}`, `${main}\n${other}`]) {
+      const either = merge(own, table('| `triage` | our triage |'), today);
+      for (const side of [either.project, either.shipped]) once(side, '| `filed` |');
+    }
     // Backticks apart do not end a fenced block, so its two edits are one conflict.
     const block = (one, two) => `\`\`\`txt\n\` \` \`\n# ${one}\n# ${two}\n\`\`\`\n`;
     assert.match(merge(block('base', 'project'), block('base', 'base'), block('shipped', 'base')).text, /^<{7} project$/m);
@@ -272,13 +278,16 @@ try {
     for (const args of [['--log', `${dir}/last-name/seed.md`], [`${dir}/last-name/seed.md`, `${dir}/last-name/seed.md`]]) assert.equal(run(...args).status, 3);
   }
   {
-    // Nor is a tree that cannot be read taken for a skill that lost its name.
+    // Nor is a tree that cannot be read taken for a skill that lost its name, or a
+    // failed look at the history for a version from before the skill.
     const [real, wrapper] = [spawnSync(BASH, ['-c', 'command -v git'], {encoding: 'utf8'}).stdout.trim(), write(`${dir}/bin/git`, '')];
-    write(wrapper, `#!/bin/sh\ncase "$*" in *"ls-tree -r --name-only HEAD"*) echo unreadable >&2; exit 128;; esac\nexec "${real}" "$@"\n`);
-    fs.chmodSync(wrapper, 0o755);
-    const failed = spawnSync(BASH, ['-c', 'PATH="$(cd "$1" && pwd):$PATH"; shift; exec bash "$@"', '-', path.posix.dirname(wrapper), SCRIPT, '--log', seed], {encoding: 'utf8', env});
-    assert.equal(failed.status, 3, failed.stdout);
-    assert.match(failed.stderr, /unreadable/);
+    for (const [command, of] of [['ls-tree -r --name-only HEAD', seed], ['merge-base --is-ancestor', `${dir}/final/seed.md`]]) {
+      write(wrapper, `#!/bin/sh\ncase "$*" in *"${command}"*) echo unreadable >&2; exit 128;; esac\nexec "${real}" "$@"\n`);
+      fs.chmodSync(wrapper, 0o755);
+      const failed = spawnSync(BASH, ['-c', 'PATH="$(cd "$1" && pwd):$PATH"; shift; exec bash "$@"', '-', path.posix.dirname(wrapper), SCRIPT, '--log', of], {encoding: 'utf8', env});
+      assert.equal(failed.status, 3, failed.stdout);
+      assert.match(failed.stderr, /unreadable/);
+    }
   }
   console.log('ok: a renamed skill keeps its versions, and one that cannot be read is not passed over');
 

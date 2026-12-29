@@ -51,9 +51,7 @@ function count_words(side,   i, j, n, plain, word) {
       gsub(/\\\|/, "\001", plain); gsub(/[ \t]*\|[ \t]*/, "|", plain)
       if (plain !~ /[^|:-]/) gsub(/-+/, "-", plain)
       if (kind[side, i - 1] != "row" || blank[side, i - 1] != "") {
-        n = ++tables[side]
-        header[side, n] = plain "\n" (++headers[side, plain])
-        has_header[side, header[side, n]] = 1
+        header[side, ++tables[side]] = plain
       }
       table[side, i] = tables[side]
     }
@@ -68,24 +66,32 @@ function count_words(side,   i, j, n, plain, word) {
   }
 }
 
-# A row is named by its first cell and its table. A table goes by its header, and
-# one with a header of a side's own by the base's header that the side lacks.
-function name_rows(side,   i, n, k, word) {
-  for (n = 1; n <= tables[side]; n++) {
-    if (has_header["base", header[side, n]]) continue
-    for (k = 1; k <= tables["base"]; k++) if (!has_header[side, header["base", k]]) {
-      header[side, n] = header["base", k]
-      has_header[side, header[side, n]] = 1
-      break
-    }
+# A row is named by its first cell and its table. A side's table is the base's one
+# that it shares the most rows and first cells with.
+function name_rows(side,   i, n, k, word, common, most, at, now) {
+  for (i = 1; i <= units[side]; i++) {
+    if (!(n = table[side, i])) continue
+    split(key[side, i], word, "|")
+    if (word[2] ~ /[A-Za-z0-9]/) cell[side, i] = word[2] ""
+    if (side == "base") { holds[n, key[side, i]] = 1; if (cell[side, i] != "") holds[n, cell[side, i]] = 1 }
+    else for (k = 1; k <= tables["base"]; k++) common[n, k] += ((k, key[side, i]) in holds) + ((k, cell[side, i]) in holds)
+  }
+  for (most = 0; side != "base" && most >= 0;) {
+    most = -1
+    for (n = 1; n <= tables[side]; n++) for (k = 1; k <= tables["base"]; k++)
+      if (!same_table[side, n] && !base_taken[side, k] && common[n, k] > most) { most = common[n, k]; at = n; now = k }
+    if (most >= 0) { same_table[side, at] = now; base_taken[side, now] = 1 }
   }
   for (i = 1; i <= units[side]; i++) {
-    if (!table[side, i]) continue
-    split(key[side, i], word, "|")
-    if (word[2] ~ /[A-Za-z0-9]/) name[side, i] = header[side, table[side, i]] "\n" word[2]
+    if (cell[side, i] == "") continue
+    n = table[side, i]
+    k = side == "base" ? n : same_table[side, n]
+    name[side, i] = (k ? k : header[side, n]) "\n" cell[side, i]
     names[side, name[side, i]]++
   }
 }
+
+function is_only_row(side, i) { return name[side, i] != "" && names[side, name[side, i]] == 1 }
 
 # How alike two units are, from 0 to 1. Under 0.5 they are different paragraphs.
 function alike(a, i, b, j,   n, k, word, seen, same, small, score) {
@@ -100,7 +106,7 @@ function alike(a, i, b, j,   n, k, word, seen, same, small, score) {
   # One cut down to a few sentences of the other.
   small = size[a, i] < size[b, j] ? size[a, i] : size[b, j]
   # A table has one row for a name.
-  if (name[a, i] != "" && name[a, i] == name[b, j] && names[a, name[a, i]] == 1 && names[b, name[b, j]] == 1) return known[a, i, b, j] = score > 0.75 ? score : 0.75
+  if (name[a, i] == name[b, j] && is_only_row(a, i) && is_only_row(b, j)) return known[a, i, b, j] = score > 0.75 ? score : 0.75
   if (score < 0.5 && small >= 6 && same >= 0.8 * small) score = 0.5
   if (small >= 10) shared[a, i, b, j] = same / small
   # Two words in common say little when there are only two.
@@ -245,6 +251,8 @@ function in_place_of(side, j, i,   k) {
 
 function versions_of_one(j, k) {
   if (key["project", j] == key["shipped", k]) return has_unique_text("project", j) && has_unique_text("shipped", k)
+  # Of tables with one header, a row may be in either.
+  if (!(from["project", j] && from["shipped", k]) && is_only_row("project", j) && is_only_row("shipped", k) && cell["project", j] == cell["shipped", k] && header["project", table["project", j]] == header["shipped", table["shipped", k]]) return 1
   if (source["project", j] && source["shipped", k]) return source["project", j] == source["shipped", k]
   if (source["project", j]) return in_place_of("shipped", k, source["project", j])
   if (source["shipped", k]) return in_place_of("project", j, source["shipped", k])
@@ -274,7 +282,7 @@ END {
   no_blank_at_end = blank["project", units["project"]] == ""
   for (n = 1; n <= 3; n++) if (blank[sides[n], units[sides[n]]] == "") blank[sides[n], units[sides[n]]] = "\n"
   for (n = 1; n <= 3; n++) count_words(sides[n])
-  for (n = 1; n <= 3; n++) name_rows(sides[n])
+  name_rows("base"); name_rows("project"); name_rows("shipped")
   align("project"); align("shipped")
   align_headings("project"); align_headings("shipped")
   trace("project"); trace("shipped")

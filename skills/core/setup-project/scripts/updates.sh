@@ -91,7 +91,9 @@ versions_of() {
     while read -r commit name; do
       folder=$(skill_folder "$commit" "$name") || return 1
       # Before the skill began, its folder may have been another skill's.
-      [ -z "$born" ] || shipped_git merge-base --is-ancestor "$born" "$commit" || continue
+      if [ -n "$born" ]; then
+        shipped_git merge-base --is-ancestor "$born" "$commit" || { [ $? = 1 ] && continue; return 1; }
+      fi
       [ -z "$folder" ] || { echo "$commit $name"; first=$commit in=$folder within=${name#"$folder"/}; }
     done <"$work/pairs"
     [ -n "$first" ] && start=$(shipped_git rev-parse -q --verify "$first^") || return 0

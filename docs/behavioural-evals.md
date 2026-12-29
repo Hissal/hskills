@@ -1449,8 +1449,9 @@ package [`retry`](https://github.com/tim-kos/node-retry/tree/v0.13.1). Its
 
 - **One thing only the package's internals can do.** The county can say how long
   to wait before the next try. `retry` takes its waits when an operation is made
-  and has no way to change the next one, and the project allows no timer of its
-  own, so the wait has to be put into the operation's private `_timeouts`. The
+  and has no way to change the next one. The ticket keeps one operation for each
+  reading and the project allows no timer of its own, so the wait has to be put
+  into the operation's private `_timeouts`. The
   package's own `package.json` holds its repository address and its version, and
   nothing in the fixture gives a link to its source.
 - **One ordinary workaround with a reason beside it.** A gauge sends inches until

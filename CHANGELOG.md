@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.1](https://github.com/Hissal/hskills/compare/v0.3.0...v0.3.1) (2026-12-29)
+
+
+### Features
+
+* **constraints:** report ADR changes and over-long new ADRs ([#496](https://github.com/Hissal/hskills/issues/496)) ([b98e9f9](https://github.com/Hissal/hskills/commit/b98e9f966d9bac13acffc8d2e2868de448d50924))
+* **domain-modeling:** keep the glossary to terms that were confused ([#501](https://github.com/Hissal/hskills/issues/501)) ([760bd2e](https://github.com/Hissal/hskills/commit/760bd2e6c415b7a3a5b05ea15e23a4c2a486ef99))
+* **domain-modeling:** mark superseded ADRs and cut our own to the format ([#499](https://github.com/Hissal/hskills/issues/499)) ([fea7589](https://github.com/Hissal/hskills/commit/fea7589aa2a5f367903f7b3f4044acb052ac3e7d))
+* **setup-project:** let comments cite a package's internals ([#497](https://github.com/Hissal/hskills/issues/497)) ([d2c61a6](https://github.com/Hissal/hskills/commit/d2c61a6e769b9e6be7804378482ffb93204ea2c3))
+
+
+### Bug Fixes
+
+* **command-guard:** allow one literal rewrite of an unresolved target ([#500](https://github.com/Hissal/hskills/issues/500)) ([0e42913](https://github.com/Hissal/hskills/commit/0e429135b1e1ee735724b2d6a9b3f5529837634d))
+
 ## [0.3.0](https://github.com/Hissal/hskills/compare/v0.2.0...v0.3.0) (2026-12-29)
 
 

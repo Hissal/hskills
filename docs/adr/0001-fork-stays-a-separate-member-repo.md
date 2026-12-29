@@ -1,4 +1,4 @@
-# The fork stays a separate member repo
+# The fork stays a separate member repo (superseded by ADR-0002)
 
 Skills derived from Matt Pocock's are authored only in the fork (`Hissal/mattpocock-skills-unity`), with no unmodified copies here. Rejected: absorbing the fork, which loses the `git merge` that cheaply follows a fast upstream, and merging it whole, which brings every skill unpicked.
 

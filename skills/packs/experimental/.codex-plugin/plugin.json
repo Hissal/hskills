@@ -1,6 +1,6 @@
 {
   "name": "hskills-experimental",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Generated experimental skill list from collection.json.",
   "skills": [
     "./arena",

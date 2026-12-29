@@ -20,7 +20,7 @@ When the project's choices change what its seed says (its own label rows, multi-
 |---|---|
 | `up-to-date` | Leave the file as it is, with no offer. |
 | `behind` | Offer the merged copy, with each `OLD` line brought up to today's text. |
-| `conflict` | Offer the merged copy. For each conflict show the project's text and the shipped text, and ask which stays. |
+| `conflict` | Offer the merged copy. In each conflict, the project's edits are what differs from the text it was written from: keep those, and bring everything around them to today's text. Where today's text changed the same passage as an edit, show both passages in full and ask which stays. |
 | `unknown` | Say that no history was reachable, so an edit cannot be told from older text. Show each difference and ask about it. |
 
 ## Text inside other files
@@ -29,4 +29,4 @@ The `## Agent skills` block, `docs/agents/vendor-sources.md` and a pack's fact f
 
 ## The offer
 
-Name each text that is behind and show its changes, old and new, then ask which to take. Write the ones the owner takes. One they decline stays byte-for-byte, and the next run offers it again, because setup keeps no record of it.
+Name each text that is behind and show each of its changes word for word, old and new, then ask which to take. Write the ones the owner takes. One they decline stays byte-for-byte, and the next run offers it again, because setup keeps no record of it.

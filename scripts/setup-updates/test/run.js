@@ -73,10 +73,24 @@ try {
   assert.equal(compare(edits(V1).replace(/\n/g, '\r\n')).merged, edits(V3).replace(/\n/g, '\r\n'));
   const conflict = compare(edits(V2).replace('Say nothing about conflicts.', 'Tell Ines about conflicts.'));
   assert.equal(conflict.status, 'conflict');
-  assert.match(conflict.merged, /<<<<<<< project\nTell Ines about conflicts\.\n=======\nTell the owner about conflicts\.\n>>>>>>> shipped\n/);
+  assert.match(conflict.merged, /<<<<<<< project\n[^|]*Tell Ines about conflicts\.\n\n\|{7} written from\n[^=]*Say nothing about conflicts\.\n\n=======\n[^>]*Tell the owner about conflicts\.\n\n>>>>>>> shipped\n/);
   assert.match(conflict.merged, /^Read the notes and the map first\.$/m);
   assert.match(conflict.merged, /^- our own two$/m);
   console.log('ok: the project\'s edits stay, and a conflict holds both texts');
+
+  // Two paragraphs replace the one the project edited. Neither may arrive as a
+  // clean addition beside the conflict.
+  const older = lines('# Rules', '', 'First.', '', '## Decisions', '', 'Raise a clash.', '', '> old example');
+  const newer = lines('# Rules', '', 'First.', '', '## The owner decides', '', 'A decision is the owner\'s.', '', 'Report a clash.', '', '> new example');
+  write(`${collection}/skills/setup/rules.md`, older); git('add', '-A'); git('commit', '-q', '-m', 'rules');
+  write(`${collection}/skills/setup/rules.md`, newer); git('add', '-A'); git('commit', '-q', '-m', 'new rules');
+  const rules = write(`${dir}/project/docs/rules.md`, older.replace('Raise a clash.', 'File a clash.'));
+  const paired = run(rules, write(`${dir}/project/.claude/skills/setup/rules.md`, newer)).stdout;
+  assert.match(paired, /^STATUS: conflict$/m);
+  const [, ours, , theirs] = paired.match(/<<<<<<< project\n([^]*?)\|{7} written from\n([^]*?)=======\n([^]*?)\+>>>>>>> shipped/);
+  assert.match(ours, /File a clash/);
+  assert.match(theirs, /A decision is the owner's[^]*Report a clash/);
+  console.log('ok: a conflict holds every paragraph that replaced the edited one');
 
   // The owner took one change of the third version and left the other.
   const partly = compare(V3.replace('Read the notes and the map first.', 'Read the notes first.'));
@@ -108,6 +122,6 @@ try {
   }
   assert.equal(run('--help').status, 0);
   for (const args of [[], [seed], [`${dir}/none.md`, seed], [seed, write(`${dir}/loose/guide.md`, V1)], ['--log']]) assert.equal(run(...args).status, 2, args.join(' '));
-  assert.ok(fs.readdirSync(`${dir}/tmp`).every(name => fs.readdirSync(`${dir}/tmp/${name}`).every(file => /^guide\.md$/.test(file))), 'only merged copies are left behind');
+  assert.ok(fs.readdirSync(`${dir}/tmp`).every(name => fs.readdirSync(`${dir}/tmp/${name}`).every(file => /^(?:guide|rules)\.md$/.test(file))), 'only merged copies are left behind');
   console.log('ok: no history is unknown, bad arguments are refused, and only merged copies stay');
 } finally { fs.rmSync(dir, {recursive: true, force: true}); }

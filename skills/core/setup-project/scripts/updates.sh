@@ -18,8 +18,10 @@ https://github.com/Hissal/hskills into a temporary folder.
 Prints:
   STATUS: up-to-date  nothing to offer
           behind      the new text merges cleanly
-          conflict    the new text and an edit change the same lines; both stand
-                      between <<<<<<< project and >>>>>>> shipped
+          conflict    the new text and an edit change the same paragraphs; the
+                      merged copy holds the project's, after <<<<<<< project,
+                      those it was written from, after ||||||| written from, and
+                      today's, after =======, up to >>>>>>> shipped
           unknown     no history to compare with; the diff is against today's text
   FROM:   the shipped version the file is closest to
   MERGED: the merged copy, in a temporary folder that is yours to delete
@@ -83,8 +85,15 @@ fi
 # as one, for a project whose choices change the seed.
 base=$({ while read -r commit path; do echo "$(diff "$work/project" "$work/$commit" | grep -c '^[<>]') $commit"; done <"$work/versions"
   echo "$(diff "$work/project" "$work/shipped" | grep -c '^[<>]') shipped"; } | sort -s -n -k1,1 | head -1 | cut -d' ' -f2)
-git merge-file -p -L project -L base -L shipped "$work/project" "$work/$base" "$work/shipped" >"$work/merged"
+git merge-file -p "$work/project" "$work/$base" "$work/shipped" >"$work/merged"
 conflicts=$?
+# In a conflict, blank lines stay with the paragraph above them. Matched on their
+# own, they pair an edited paragraph with the wrong one of two that replaced it.
+fold() { { cat "$1"; echo; } | awk 'NR > 1 && $0 == "" {held = held "\001"; next} NR > 1 {print held} {held = $0} END {print held}'; }
+if [ "$conflicts" != 0 ]; then
+  for text in project "$base" shipped; do fold "$work/$text" >"$work/$text.folded"; done
+  git merge-file -p --diff3 -L project -L 'written from' -L shipped "$work/project.folded" "$work/$base.folded" "$work/shipped.folded" | tr '\001' '\n' | sed '${/^$/d;}' >"$work/merged"
+fi
 
 old=
 if [ "$conflicts" = 0 ]; then

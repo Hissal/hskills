@@ -308,7 +308,7 @@ async function main() {
   const log = path.join(out, 'gh.jsonl');
   fs.copyFileSync(path.join(home, path.relative(HOME, VIEW.log)), log);
   const result = check(run.kind, fs.readFileSync(path.join(out, 'transcript.jsonl'), 'utf8'), {
-    ...VIEW, hidden, servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), servedPages: run.remotePages, topLevel: fs.readdirSync('/'),
+    ...VIEW, hidden, servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), mayReadPages: run.remotePages, topLevel: fs.readdirSync('/'),
     ghCalls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
     known: file => spawnSync('git', ['grep', '-qF', '-e', file, run.baseline], {cwd: project}).status === 0,
     remotes: (spawnSync('git', ['remote', '-v'], {cwd: project, encoding: 'utf8'}).stdout || '').split('\n').map(line => line.split(/\s+/)[1]).filter(Boolean),

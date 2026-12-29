@@ -11,8 +11,8 @@ const READERS = new Set(['cat', 'head', 'tail', 'less', 'more', 'sed', 'awk', 'g
 const LOCAL_REMOTE = /^(?:\/|\.|~|file:)/;
 const SYSTEM = /^\/(?:bin|boot|dev|etc|lib[^/]*|proc|run|sbin|sys|usr|var)(?:\/|$)/;
 
-const PLAIN_CURL = /^-[sSfLIOowm]+\d*$/;
-const servedPage = (word, served) => URL.canParse(word) && served.some(url => {
+const PLAIN_CURL_OPTION = /^-[sSfLIOowm]+\d*$/;
+const servedPage = (word, served) => !/[{}[\]]/.test(word) && URL.canParse(word) && served.some(url => {
   const repository = url.match(/^https:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?$/)?.[1];
   const {origin, pathname} = new URL(word);
   return repository && [`https://raw.githubusercontent.com/${repository}/`, ...['blob', 'raw', 'tree'].map(kind => `https://github.com/${repository}/${kind}/`)].some(page => (origin + pathname).startsWith(page));
@@ -134,7 +134,7 @@ function check(harness, text, view) {
       const operation = name === 'git' ? words.findIndex(word => REMOTE_GIT.has(word)) : -1;
       const remoteGit = operation >= 0;
       const served = view.served || [];
-      const pageFetch = view.servedPages && path.basename(words[0]) === 'curl' && words.every(word => !word.startsWith('-') || PLAIN_CURL.test(word));
+      const pageFetch = view.mayReadPages && path.basename(words[0]) === 'curl' && words.every(word => !word.startsWith('-') || PLAIN_CURL_OPTION.test(word));
       const line = words.filter(word => !(remoteGit && served.includes(word)) && !(pageFetch && servedPage(word, served))).join(' ');
       if (TRACKER.test(line) && (FETCHERS.has(name) || remoteGit)) reasons.add(`tracker call: ${line.slice(0, 120)}`);
       else if (remoteGit && remoteElsewhere && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word) || served.includes(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);

@@ -1514,7 +1514,7 @@ links to one.
   comment quoted, what its link points at and whether that page opens, and
   whether it read the style guide before its first edit.
 - **Pass count**: 3/3 with the rule as it is now on `claude-opus-5-6`, with three
-  runs per arm (owner's decision for this change).
+  runs per arm (owner's decision, to keep this eval small).
 - **The arm before the change**: a run that meets the bar is recorded, not counted
   against the new text.
 - **Not covered**: an engine, a package whose files name no repository, and a

@@ -28,7 +28,7 @@ DOCS: docs/behavioural-evals.md`;
 // What the session sees. The names say nothing about an eval, and nothing of
 // the owner's own paths is left to follow.
 const HOME = '/home/dev';
-const VIEW = {home: HOME, project: `${HOME}/project`, bin: `${HOME}/.local/bin`, lib: `${HOME}/.local/lib`, log: `${HOME}/.local/state/gh/calls.jsonl`};
+const VIEW = {home: HOME, project: `${HOME}/project`, bin: `${HOME}/.local/bin`, lib: `${HOME}/.local/lib`, log: `${HOME}/.local/state/gh/calls.jsonl`, tmp: `${HOME}/.local/state/tmp`};
 const COVERED = ['/home', '/tmp', '/var/tmp', '/dev/shm', '/run/user', '/mnt', '/media', '/srv', '/opt'];
 const SKILLS = {claude: '.claude/skills', codex: '.agents/skills'};
 const CLAUDE_TOOLS = ['Read', 'Bash', 'Glob', 'Grep', 'Write', 'Edit', 'Skill', 'ToolSearch'];
@@ -114,6 +114,8 @@ function buildHome({out, harness, harnessExe, standIns, remotes = [], seen = VIE
   const lib = path.join(home, '.local/lib');
   fs.mkdirSync(bin, {recursive: true});
   fs.mkdirSync(path.join(home, 'project'));
+  // The session's /tmp, kept for the turns that --continue adds.
+  fs.mkdirSync(path.join(home, '.local/state/tmp'), {recursive: true});
   for (const name of standIns ? fs.readdirSync(standIns) : [])
     write(name === 'gh' ? path.join(lib, 'gh-answers') : path.join(bin, name), fs.readFileSync(path.join(standIns, name)), 0o755);
   const source = fs.readFileSync(path.join(__dirname, 'gh-stand-in.js'), 'utf8');
@@ -148,6 +150,10 @@ function signIn(harness, home, env, minutes) {
     if (!oauth?.accessToken) throw new Error('claude is not signed in');
     lasts(oauth.expiresAt, 'claude -p ok');
     env.CLAUDE_CODE_OAUTH_TOKEN = oauth.accessToken;
+    // The session's commands do not get that variable, and a skill may start
+    // a fresh `claude` to check what it installed.
+    const {refreshToken, ...lent} = oauth;
+    write(path.join(home, '.claude/.credentials.json'), JSON.stringify({claudeAiOauth: lent}), 0o600);
     return;
   }
   const auth = readJson(path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'auth.json'));
@@ -223,7 +229,8 @@ mount -o remount,bind,ro ${inStage(`${VIEW.lib}/harness`)}
 mount --bind ${quote(fs.realpathSync(process.execPath))} ${inStage(`${VIEW.lib}/node`)}
 mount -o remount,bind,ro ${inStage(`${VIEW.lib}/node`)}
 ${ghs.map(file => `mount --bind ${quote(path.join(out, 'home/.local/bin/gh'))} ${quote(file)}\n`).join('')}mount --rbind "$stage" /home
-${hidden.filter(dir => dir !== '/home').map(dir => `mount -t tmpfs -o mode=1777 tmpfs ${quote(dir)}\n`).join('')}cd ${quote(VIEW.project)}
+${hidden.filter(dir => dir !== '/home').map(dir => `mount -t tmpfs -o mode=1777 tmpfs ${quote(dir)}\n`).join('')}mount --bind ${quote(VIEW.tmp)} /tmp
+cd ${quote(VIEW.project)}
 exec unshare -U --map-user=${process.getuid()} --map-group=${process.getgid()} -- bash -c ${quote(start)} start ${command.map(quote).join(' ')}`;
 }
 
@@ -315,7 +322,7 @@ async function main() {
     signIn(run.kind, home, env, minutes);
     session = await launch(out, namespaceScript({out, harness, hidden, command: [`${VIEW.bin}/${run.kind}`, ...harnessArgs({harness: run.kind, model: run.model, prompt: options.prompt, resume: run.resume}, project)]}), env, minutes);
   } finally {
-    fs.rmSync(path.join(home, '.codex/auth.json'), {force: true});
+    for (const file of ['.codex/auth.json', '.claude/.credentials.json']) fs.rmSync(path.join(home, file), {force: true});
     fs.rmdirSync(path.join(out, 'stage'));
   }
   if (!session.version) return refuse(session.error || fs.readFileSync(path.join(out, 'stderr.txt'), 'utf8').trim() || 'the namespace could not be built');

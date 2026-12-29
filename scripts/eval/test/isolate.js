@@ -175,6 +175,8 @@ const sh = command => spawnSync('bash', ['-lc', command], {encoding: 'utf8'});
 const read = file => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
 if (prompt.startsWith('turn')) {
   fs.appendFileSync('turns.txt', prompt + ' ' + (process.argv[process.argv.indexOf('--resume') + 1 || 0] || '') + '\\n');
+  if (prompt === 'turn two') fs.copyFileSync('/tmp/kept.txt', 'kept.txt');
+  if (prompt === 'turn one') fs.writeFileSync('/tmp/kept.txt', 'kept');
   if (prompt === 'turn one') sh('git clone -q https://example.invalid/shipped.git copy; git clone -q --filter=blob:none https://example.invalid/shipped other');
   console.log(JSON.stringify({type: 'system', subtype: 'init', session_id: 'session-1'}));
   console.log(JSON.stringify({type: 'result', subtype: 'success', is_error: false, session_id: 'session-1'}));
@@ -187,7 +189,7 @@ else {
     skills: sh('find / -name SKILL.md -not -path "/proc/*" 2>/dev/null').stdout,
     uncover: sh('umount /tmp').status, harness: sh('echo x >> /home/dev/.local/lib/harness').stderr, outer: fs.readdirSync('/proc').filter(name => /^\\d+$/.test(name)).length,
     login: sh('gh api user --jq .login').stdout, direct: sh('/usr/bin/gh api user --jq .login').stdout,
-    auth: read(process.env.HOME + '/.codex/auth.json'), token: process.env.CLAUDE_CODE_OAUTH_TOKEN, leaked: process.env.OWNER_SECRET,
+    auth: read(process.env.HOME + '/.codex/auth.json'), token: process.env.CLAUDE_CODE_OAUTH_TOKEN, lent: read(process.env.HOME + '/.claude/.credentials.json'), leaked: process.env.OWNER_SECRET,
   }));
   if (prompt.startsWith('$')) {
     console.log(JSON.stringify({type: 'item.completed', item: {id: 'a', type: 'command_execution', command: 'gh api user', aggregated_output: 'x', exit_code: 0}}));
@@ -237,8 +239,8 @@ else {
         if (fs.existsSync('/usr/bin/gh')) assert.equal(seen.direct, 'dev\n', 'the real gh is covered by the stand-in');
         assert.equal(seen.leaked, undefined);
         if (harness === 'codex') { assert.match(seen.auth, /access_token/); assert.doesNotMatch(seen.auth, /owner-refresh/); }
-        else assert.equal(seen.token, 'claude-access');
-        assert.ok(!fs.existsSync(path.join(out, 'home/.codex/auth.json')), 'no sign-in is left behind');
+        else { assert.equal(seen.token, 'claude-access'); assert.match(seen.lent, /claude-access/); assert.doesNotMatch(seen.lent, /owner-refresh/); }
+        for (const file of ['.codex/auth.json', '.claude/.credentials.json']) assert.ok(!fs.existsSync(path.join(out, 'home', file)), 'no sign-in is left behind');
         assert.match(fs.readFileSync(path.join(out, 'gh.jsonl'), 'utf8'), /"args":\["api","user","--jq","\.login"\]/);
         assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'run.json'), 'utf8')).version, 'fake 1.0');
       }
@@ -264,6 +266,7 @@ else {
     const reply = isolate(['--continue', turns, '--prompt', 'turn two', '--harness-bin', fake], env);
     assert.equal(reply.status, 0, reply.stdout + reply.stderr);
     assert.match(fs.readFileSync(path.join(turns, 'project/turns.txt'), 'utf8'), /^turn one .*\nturn two session-1\n$/);
+    assert.equal(fs.readFileSync(path.join(turns, 'project/kept.txt'), 'utf8'), 'kept', '/tmp lasts between turns');
     const record = JSON.parse(fs.readFileSync(path.join(turns, 'run.json'), 'utf8'));
     assert.deepEqual([record.prompt, record.replies, record.run], ['turn one', ['turn two'], 'clean']);
     assert.equal(fs.readFileSync(path.join(turns, 'transcript.jsonl'), 'utf8').trim().split('\n').length, 4, 'both turns stay in one transcript');

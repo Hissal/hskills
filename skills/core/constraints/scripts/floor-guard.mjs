@@ -9,7 +9,8 @@ const SELF = fileURLToPath(import.meta.url);
 const STAMP = /^\/\/ floor-guard stamp: version (\S+) sha256 ([0-9a-f]{64})\n/;
 const BASES = ['origin/HEAD', 'origin/main', 'origin/master', 'main', 'master'];
 
-const HELP = `floor-guard: flags a change that reaches green the cheap way.
+const HELP = `floor-guard: flags a change that reaches green the cheap way, and each
+change to an ADR.
 
 Usage:
   node floor-guard.mjs [--base <ref>] [--ci]   check the change
@@ -46,6 +47,14 @@ Check (the default)
   is one of the same name added in another test file the change touches; a new
   test under another name in another file makes up for nothing. In a file
   where no test-start pattern matches, both rules read the file as a whole.
+
+  An ADR is a .md file in a docs/adr folder, at the root or in a context's
+  own folder; a README.md there is none. adr-changed names each ADR added,
+  edited, moved or deleted. adr-too-long names a new ADR with more than
+  ${'{ADR_LIMIT}'} characters below its title, blank lines, line breaks and spaces at
+  the end of a line not counted, and gives its count after the path. An ADR
+  moved to another folder or only given another file name is not new; one
+  put in another's place is.
 
   The data file beside the guard (same name, .json) holds:
     ratchets    { "<name>": { "value": <number>, "better": "higher"|"lower" } }
@@ -169,10 +178,13 @@ const BLANK = /^\s*$/;
 
 const LINE_SCOPED = /(?:next-?line|disable-line)\b/i;
 
-const LINE_RULES = ['suppression-added', 'unfinished-work', 'test-focused', 'test-skipped', 'test-deleted', 'assertion-removed'];
+const ADR = /(?:^|\/)docs\/adr\/(?!(?:.*\/)?readme\.md$).+\.md$/i;
+const ADR_LIMIT = 500;
+
+const LINE_RULES = ['suppression-added', 'unfinished-work', 'test-focused', 'test-skipped', 'test-deleted', 'assertion-removed', 'adr-changed', 'adr-too-long'];
 const DATA_RULES = ['ratchet-loosened', 'pattern-removed', 'exception-added'];
 const RULES = [...LINE_RULES, ...DATA_RULES, 'guard-edited', 'ratchet-regressed'];
-const FINDING_RULES = ['suppression-added', 'unfinished-work', 'test-skipped', 'test-deleted', 'assertion-removed'];
+const FINDING_RULES = ['suppression-added', 'unfinished-work', 'test-skipped', 'test-deleted', 'assertion-removed', 'adr-changed'];
 
 const ON_FINDING = `For each finding, make the proper fix where one exists, then run the guard
 again. A finding stands only when the flagged move is itself the correct
@@ -509,6 +521,10 @@ function newLineOf(f, oldLine) {
 
 const any = (list, text) => list.some((r) => r.test(text));
 const without = (list, text) => list.reduce((t, r) => t.replace(new RegExp(r.source, 'g'), ' '), text);
+const adrLength = (text) => {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r\n?|\n/).map((l) => l.trimEnd()).filter(Boolean);
+  return (/^#\s/.test(lines[0]) ? lines.slice(1) : lines).reduce((n, l) => n + [...l].length, 0);
+};
 const indentOf = (l) => l.match(/^\s*/)[0].length;
 
 function codeLines(text) {
@@ -644,9 +660,12 @@ function check(args) {
     if (!isExempt(rule, file)) flagged.push({ rule, at });
   };
 
+  const isAdr = (f) => f !== null && ADR.test(f);
+  const isMovedAdr = (f) => isAdr(f.old) && (!f.hunks.length || path.posix.basename(f.old) === path.posix.basename(f.new));
+  const isNewAdr = (f) => isAdr(f.new) && !isMovedAdr(f);
   const { diff, tree } = readDiff(root, mb);
   const files = parseDiff(diff).filter((f) => ![selfRel, dataRel].includes(f.new || f.old));
-  const blobs = readBlobs(tree, files.filter((f) => f.new !== null && (f.added.length || f.gaps.length || isTest(f.new))).map((f) => f.new));
+  const blobs = readBlobs(tree, files.filter((f) => f.new !== null && (f.added.length || f.gaps.length || isTest(f.new) || isNewAdr(f))).map((f) => f.new));
   const isEnd = (text) => any(re['suppression-end'], text);
   const isStart = (text) => !isEnd(text) && any(re.suppression, text);
   const hasEnd = (text) => typeof text === 'string' && text.split('\n').some(isEnd);
@@ -728,6 +747,12 @@ function check(args) {
         }
       }
     }
+  }
+  for (const f of files) {
+    if (f.old === f.new && !f.hunks.length) continue;
+    for (const p of [f.old, f.new]) if (isAdr(p)) flag('adr-changed', p, shown(p));
+    const length = isNewAdr(f) ? adrLength(blobs.get(f.new) || '') : 0;
+    if (length > ADR_LIMIT) flag('adr-too-long', f.new, shown(f.new) + ' (' + length + ' characters below the title, the limit is ' + ADR_LIMIT + ')');
   }
   const changed = files.filter((f) => isTest(f.old) || isTest(f.new)).map((f) => ({
     f,
@@ -928,7 +953,7 @@ function parseArgs(argv) {
 function main(argv) {
   const args = parseArgs(argv);
   if (args.help) {
-    console.log(HELP.replace('{VIOLATIONS}', RULES.filter((r) => tierOf(r) === 'violation').join(', ')).replace('{FINDINGS}', FINDING_RULES.join(', ')).replace('{CATEGORIES}', Object.keys(DEFAULT_PATTERNS).join(', ')));
+    console.log(HELP.replace('{VIOLATIONS}', RULES.filter((r) => tierOf(r) === 'violation').join(', ')).replace('{FINDINGS}', FINDING_RULES.join(', ')).replace('{ADR_LIMIT}', ADR_LIMIT).replace('{CATEGORIES}', Object.keys(DEFAULT_PATTERNS).join(', ')));
     return 0;
   }
   if (args.rules) { console.log([...RULES.map((r) => 'RULE: ' + r + ' ' + tierOf(r)), ...ownPatterns()].join('\n')); return 0; }

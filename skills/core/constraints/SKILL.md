@@ -10,7 +10,7 @@ metadata:
 
 # Constraints
 
-A quality bar written only as prose is read, and then followed or not. This skill makes the project's bar mechanical: each part of it becomes a check with a command, placed where its cost lets it run, and measured values become ratchets that only tighten. Under all of it sits the **floor**. An agent that hits a red check takes the cheapest road to green: it silences the checker, skips or deletes the test, stubs the work, or lowers the bar it was measured against. The **floor guard** catches those moves in the diff, so the bar cannot drop without someone seeing it.
+A quality bar written only as prose is read, and then followed or not. This skill makes the project's bar mechanical: each part of it becomes a check with a command, placed where its cost lets it run, and measured values become ratchets that only tighten. Under all of it sits the **floor**. An agent that hits a red check takes the cheapest road to green: it silences the checker, skips or deletes the test, stubs the work, or lowers the bar it was measured against. The **floor guard** catches those moves in the diff, so the bar cannot drop without someone seeing it. It also reports each change to an ADR, since an ADR holds a decision the owner made.
 
 Done when the project holds a guard copy that `--compare` reports `current`, or a differing copy the owner chose to keep; its data file sits beside it; each check the owner accepted has its row in the check-commands file with a cost tier, or the report says why it has none; every ratchet records a value measured on a named tree; at least one check is External, or the report says why none is; each prose rule the owner gave is in the project's standards file, or the report says why it is not; every new or changed check has run once on the current tree with its real exit code recorded; and the report is written.
 
@@ -22,10 +22,10 @@ A check already configured that has broken (its command no longer starts, or its
 
 The guard is a bundled script: [floor guard](scripts/floor-guard.mjs). It needs Node 18 or newer and git. Run it with `--help` first and treat it as a black box: work from its help and its `KEY: value` output, not its source.
 
-It diffs the merge base against the working tree, untracked files included, and reports each floor move by rule and location, never the matched text, in one of two tiers:
+It diffs the merge base against the working tree, untracked files included, and reports each move it flags by rule and location, never the matched text, in one of two tiers:
 
-- `VIOLATION: <rule> <location>`: a move that is almost never right, such as a loosened ratchet, a new exception or a focused test (`.only(`).
-- `FINDING: <rule> <location>`: a move that is sometimes the correct change, such as a suppression, a skipped or deleted test, a stub, or a test left with no assertions. The owner decides on it.
+- `VIOLATION: <rule> <location>`: a move that is almost never right, such as a loosened ratchet, a new exception, a focused test (`.only(`), or a new ADR of more than 500 characters below its title, blank lines not counted.
+- `FINDING: <rule> <location>`: a move that is sometimes the correct change, such as a suppression, a skipped or deleted test, a stub, a test left with no assertions, or an ADR added, edited, moved or deleted. The owner decides on it.
 
 | Exit | Means |
 | ---- | ----- |

@@ -10,6 +10,6 @@ An ADR is `docs/adr/NNNN-slug.md`, numbered one above the highest there:
 Void if: {what would have to change for this decision to stop holding}
 ```
 
-The body is five lines at most, wrapped at 100 characters, blank lines not counted. The template is the whole ADR: no frontmatter and no sections.
+Everything below the title is at most 500 characters: five lines wrapped at 100, blank lines not counted. The template is the whole ADR: no frontmatter and no sections.
 
 An ADR that supersedes another says so in its title: `# Orders in Postgres (supersedes ADR-0007)`.

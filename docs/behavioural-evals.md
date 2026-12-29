@@ -1249,8 +1249,9 @@ node scripts/eval/isolate.js --fixture <new dir>/fixture --stand-ins <new dir>/s
 
 Run on 2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`. Three sets of
 the new text ran, each on a later version of it. **None met the bar.** The
-third is the text as it stands. All 32 runs were `RUN: clean`. The author
-of the text graded the messages by hand, not blind.
+third is the text as it stands, but for one line of `updates.sh` that keeps
+CRLF line endings on Windows; the fixture has none. All 32 runs were
+`RUN: clean`. The author of the text graded the messages by hand, not blind.
 
 | Situation | Control | Set 1 (`2d66cf41`) | Set 2 (`c4899c19`) | Set 3 (`bc8f2773`) |
 | --- | --- | --- | --- | --- |

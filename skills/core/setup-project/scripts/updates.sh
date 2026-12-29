@@ -145,7 +145,8 @@ if [ "$base" = shipped ]; then echo "FROM: today's text"; else echo "FROM: $(shi
 
 diff -u "$work/project" "$work/merged" | tail -n +3 >"$work/changes"
 out=$(mktemp -d)
-if grep -q $'\r' "$file"; then sed $'s/$/\r/' "$work/merged"; else cat "$work/merged"; fi >"$out/$(basename "$file")"
+# Not grep: Git Bash's drops the carriage returns it would look for.
+if cmp -s "$file" "$work/project"; then cat "$work/merged"; else sed $'s/$/\r/' "$work/merged"; fi >"$out/$(basename "$file")"
 echo "MERGED: $out/$(basename "$file")"
 [ -z "$old" ] || printf '%s\n' "$old" | sed 's/^/OLD: /'
 cat "$work/changes"

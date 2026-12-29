@@ -96,6 +96,20 @@ try {
   assert.equal(run(rules, `${dir}/a project/.claude/skills/setup/rules.md`).stdout, 'STATUS: up-to-date\n');
   console.log('ok: a conflict holds the edit and every paragraph that replaced it, and nothing around them');
 
+  // Marker lines of the project's own are text like any other.
+  const example = '\n```\n<<<<<<< project\nmine\n=======\ntheirs\n>>>>>>> shipped\n```\n\nA last rule of ours.\n';
+  const quoting = compare(edits(V2).replace('Say nothing about conflicts.', 'Tell Ines about conflicts.') + example);
+  assert.equal(quoting.status, 'conflict');
+  assert.ok(quoting.merged.endsWith(example), quoting.merged);
+  console.log('ok: a file that quotes conflict markers keeps them');
+
+  // An installed copy that was changed by hand still leaves later versions out.
+  const changedSeed = write(`${dir}/changed/setup/guide.md`, V3.replace('# The guide', '# Our guide'));
+  write(`${dir}/changed/setup/SKILL.md`, '# Setup\n');
+  const later = run(write(`${dir}/later/guide.md`, V4), changedSeed).stdout;
+  assert.doesNotMatch(later, /^-Done, and later/m);
+  console.log('ok: an installed copy that is no shipped version is not a way back from a later one');
+
   // The owner took one change of the third version and left the other.
   const partly = compare(V3.replace('Read the notes and the map first.', 'Read the notes first.'));
   assert.equal(partly.status, 'behind');

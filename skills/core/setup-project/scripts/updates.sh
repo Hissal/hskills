@@ -56,17 +56,23 @@ git clone -q --bare --filter=blob:none https://github.com/Hissal/hskills.git "$w
 shipped_git() { git -C "$work/history" "$@" 2>>"$work/error"; }
 shipped=$(shipped_git ls-tree -r --name-only HEAD | awk -v end="/$rest" 'substr($0, length($0) - length(end) + 1) == end' | head -1)
 
+changed_lines() { git diff --no-index --no-ext-diff --no-textconv --numstat "$1" "$2" | awk '{n = $1 + $2} END {print n + 0}'; }
+# Reads "<commit> ..." lines and prints the commit whose text is closest to a
+# file, the older one when two are as close.
+closest() { while read -r commit path; do echo "$(changed_lines "$1" "$work/$commit") $commit"; done | sort -s -n -k1,1 | head -1 | cut -d' ' -f2; }
+
 # The shipped versions as "<commit> <path>", oldest first, up to the installed
-# one: a later version is not what ships here.
+# one: a later version is not what ships here. A copy changed after its install
+# counts as the version it is closest to.
 tr -d '\r' <"$seed" >"$work/seed"
 : >"$work/versions"
 if [ -n "$shipped" ]; then
-  shipped_git log --follow --name-only --format=%h -- "$shipped" | awk 'NF' | awk 'NR % 2 {c = $0; next} {line[++n] = c " " $0} END {while (n) print line[n--]}' >"$work/all"
+  shipped_git log --follow --name-only --format=%h -- "$shipped" | awk 'NF' | awk 'NR % 2 {c = $0; next} {line[++n] = c " " $0} END {while (n) print line[n--]}' >"$work/log"
   while read -r commit path; do
-    shipped_git show "$commit:$path" >"$work/$commit" || continue
-    echo "$commit $path" >>"$work/versions"
-    cmp -s "$work/$commit" "$work/seed" && break
-  done <"$work/all"
+    shipped_git show "$commit:$path" >"$work/$commit" && echo "$commit $path"
+  done <"$work/log" >"$work/all"
+  installed=$(closest "$work/seed" <"$work/all")
+  awk -v last="$installed" '{print} $1 == last {exit}' "$work/all" >"$work/versions"
 fi
 
 if [ -n "$log" ]; then
@@ -86,10 +92,8 @@ if [ ! -s "$work/versions" ]; then
   exit 3
 fi
 
-# The closest version, the older one when two are as close. Today's text counts
-# as one, for a project whose choices change the seed.
-base=$({ while read -r commit path; do echo "$(diff "$work/project" "$work/$commit" | grep -c '^[<>]') $commit"; done <"$work/versions"
-  echo "$(diff "$work/project" "$work/shipped" | grep -c '^[<>]') shipped"; } | sort -s -n -k1,1 | head -1 | cut -d' ' -f2)
+# Today's text counts as a version, for a project whose choices change the seed.
+base=$({ cat "$work/versions"; echo shipped; } | closest "$work/project")
 git merge-file -p "$work/project" "$work/$base" "$work/shipped" >"$work/merged"
 conflicts=$?
 # In a conflict, blank lines stay with the paragraph above them. Matched on their
@@ -99,21 +103,31 @@ conflicts=$?
 fold() { { cat "$1"; echo; } | awk 'NR > 1 && $0 == "" {held = held "\001"; next} NR > 1 {print held} {held = $0} END {print held}'; }
 if [ "$conflicts" != 0 ]; then
   for text in project "$base" shipped; do fold "$work/$text" >"$work/$text.folded"; done
-  git merge-file -p --diff3 -L project -L 'written from' -L shipped "$work/project.folded" "$work/$base.folded" "$work/shipped.folded" | awk '
-    /^<<<<<<< project$/ {side = "p"; p = b = s = 0; next}
-    /^\|\|\|\|\|\|\| written from$/ && side == "p" {side = "b"; next}
-    /^=======$/ && side == "b" {side = "s"; next}
-    /^>>>>>>> shipped$/ && side == "s" {
-      top = 0; while (top < p && top < b && top < s && P[top] == B[top]) top++
-      end = 0; while (end < p - top && end < b - top && end < s - top && P[p - 1 - end] == B[b - 1 - end]) end++
-      for (i = 0; i < top; i++) print S[i]
-      print "<<<<<<< project"; for (i = top; i < p - end; i++) print P[i]
-      print "======="; for (i = top; i < s - end; i++) print S[i]
-      print ">>>>>>> shipped"; for (i = s - end; i < s; i++) print S[i]
-      side = ""; next}
-    side == "p" {P[p++] = $0; next}
-    side == "b" {B[b++] = $0; next}
-    side == "s" {S[s++] = $0; next}
+  # Markers longer than any the files hold themselves.
+  marker() { printf '%60s' '' | tr ' ' "$1"; }
+  git merge-file -p --diff3 --marker-size=60 -L project -L base -L shipped "$work/project.folded" "$work/$base.folded" "$work/shipped.folded" |
+    awk -v open="$(marker '<') project" -v middle="$(marker '|') base" -v split_at="$(marker '=')" -v shut="$(marker '>') shipped" '
+    $0 == open {side = "project"; projects = bases = ships = 0; next}
+    $0 == middle {side = "base"; next}
+    $0 == split_at {side = "shipped"; next}
+    $0 == shut {
+      top = 0
+      while (top < projects && top < bases && top < ships && project[top] == base[top]) top++
+      end = 0
+      while (end < projects - top && end < bases - top && end < ships - top && project[projects - 1 - end] == base[bases - 1 - end]) end++
+      for (i = 0; i < top; i++) print shipped[i]
+      print "<<<<<<< project"
+      for (i = top; i < projects - end; i++) print project[i]
+      print "======="
+      for (i = top; i < ships - end; i++) print shipped[i]
+      print ">>>>>>> shipped"
+      for (i = ships - end; i < ships; i++) print shipped[i]
+      side = ""
+      next
+    }
+    side == "project" {project[projects++] = $0; next}
+    side == "base" {base[bases++] = $0; next}
+    side == "shipped" {shipped[ships++] = $0; next}
     {print}' | tr '\001' '\n' | sed '${/^$/d;}' >"$work/merged"
 fi
 

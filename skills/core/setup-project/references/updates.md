@@ -6,9 +6,11 @@ What ships now can be newer than what an earlier run wrote. Compare every text i
 
 Done when each text is up to date or in the draft.
 
+[The script](../scripts/updates.sh) does the comparing, with bash and git. Run it with `--help` first.
+
 ## Files copied from a seed
 
-The tracker file, `domain.md`, `triage-labels.md`, `check-commands.md`, and a style guide copied from a pack's template. Run [the script](../scripts/updates.sh), `--help` first, on each with its seed. It needs bash and git:
+The tracker file, `domain.md`, `triage-labels.md`, `check-commands.md`, and a style guide copied from a pack's template. Compare each with its seed:
 
 ```sh
 bash <this skill's folder>/scripts/updates.sh docs/agents/domain.md <this skill's folder>/domain.md
@@ -20,7 +22,7 @@ When the project's choices change what its seed says (its own label rows, multi-
 |---|---|
 | `up-to-date` | Leave the file as it is, with no offer. |
 | `behind` | Offer the merged copy, with each `OLD` line brought up to today's text. |
-| `conflict` | Offer the merged copy. For each conflict show the project's passage and the shipped one, both in full, and ask which stays between the markers. The rest of the merged copy is the same either way. |
+| `conflict` | Offer the merged copy. For each conflict show the project's passage and the shipped one, both in full, and ask which stays. A shipped paragraph in it about something else than the project's passage comes in either way: say so. |
 | `unknown` | Say that no history was reachable, so an edit cannot be told from older text. Show each difference and ask about it. |
 
 ## Text inside other files

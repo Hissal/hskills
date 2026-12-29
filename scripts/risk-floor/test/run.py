@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Behaviour tests for the pr skill's bundled risk-floor script.
-
-    python3 scripts/risk-floor/test/run.py
-
-Each case commits files on a branch of a scratch repository, runs risk-floor
-against main as the agent would, and checks its signals and floor.
-"""
 from __future__ import annotations
 
 import json
@@ -98,8 +91,6 @@ class RiskFloor(unittest.TestCase):
         self.write({"requirements.txt": "a==1\n", "requirements-dev.txt": "b==1\n"})
         self.assertEqual(self.run_floor(), ("floor: 2", ["deps"]))
 
-    # -- project rules, read from the base branch --
-
     RULES = ".agents/config/risk-floor.json"
 
     def rules_on_main(self, text: str) -> None:
@@ -164,8 +155,6 @@ class RiskFloor(unittest.TestCase):
                 self.write({"docs/a.md": text + "x\n"})
                 self.assertEqual(self.run_floor(), ("floor: 3", ["scoring"]))
 
-    # -- the project's floor guard, a stand-in command named by the check-commands file --
-
     COMMANDS = "docs/agents/check-commands.md"
     GUARD = f'"{sys.executable}" tools/guard.py'
     STEERING = ("# App\n\n## Agent skills\n\n### Issue tracker\n\nSee `docs/agents/issues.md`.\n\n"
@@ -176,7 +165,6 @@ class RiskFloor(unittest.TestCase):
                 + "".join(f"| `{command}` | {what} | {tier} |\n" for command, what, tier in rows))
 
     def guard_files(self, code: str, command: str = GUARD) -> dict[str, str]:
-        """A stand-in guard that leaves a `ran` file where it runs, then does <code>."""
         return {"AGENTS.md": self.STEERING,
                 self.COMMANDS: self.commands(
                     ("npm test", "The full test suite", "task end"),
@@ -190,7 +178,6 @@ class RiskFloor(unittest.TestCase):
         self.write({"README.md": "more\n"})
 
     def after_files(self, *args: str, cwd: str = ".") -> list[str]:
-        """What the script prints after its base and files lines."""
         return self.output(*args, cwd=cwd)[2:]
 
     def test_guard_exit_three_holds_the_floor_and_lists_findings(self) -> None:
@@ -225,7 +212,6 @@ class RiskFloor(unittest.TestCase):
                     "signal: 3 floor-guard (the guard could not start)", "floor: 3"])
 
     def test_guard_that_times_out_holds_the_floor(self) -> None:
-        # the guard's own child holds its output open, so stopping only the guard would still wait
         self.guard_on_main("import subprocess\n"
                            "print('FINDING: test-deleted tests/a.py', flush=True)\n"
                            "subprocess.run([sys.executable, '-c', 'import time; time.sleep(10)'])")

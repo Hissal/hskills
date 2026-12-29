@@ -68,16 +68,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, NoReturn
 
-# How long ready waits, after the checks go green, for a review bot with no
-# running check to review the head. Some bots review only a PR's first push.
 BOT_GRACE_SECONDS = 600
-# Merged PRs a person wrote whose bot reviewers count as the review bots the
-# repo uses. Bot-written PRs (Dependabot) are skipped: review bots often skip
-# them, and their own approver bots are no review bots. HISTORY_SCAN merged PRs
-# are read to find them.
 HISTORY_PRS = 10
 HISTORY_SCAN = 50
-# Failed reads of that history hold ready back for this many polls, then stop.
 HISTORY_ATTEMPTS = 3
 # CI and deploy bots report through checks. Their PR comments are status reports.
 STATUS_BOTS = ("github-actions", "vercel", "netlify", "railway", "cloudflare")
@@ -180,7 +173,6 @@ def squash(text: str | None) -> str:
 
 
 def bot_stem(login: str) -> str:
-    """The name a bot's checks carry: its login without [bot] and an app or ai suffix."""
     stem = squash(re.sub(r"\[bot\]$", "", login))
     return re.sub(r"(apps?|ai|bot)$", "", stem) or stem
 
@@ -272,9 +264,8 @@ def lock(repo: str, pr: int) -> Any:
 
 def required_checks(repo: str, base: str) -> tuple[set[str], list[str]]:
     """Required check names for the base branch, from rulesets and classic branch
-    protection, and the sources that could not be read. Knowing them up front
-    means a required check that has not started yet counts as pending, instead of
-    green by omission. Classic protection needs admin access to read."""
+    protection. Knowing them up front means a required check that has not started
+    yet counts as pending, instead of green by omission."""
     sources = (
         (
             f"repos/{repo}/rules/branches/{base}",
@@ -358,8 +349,6 @@ class Watcher:
         return pr
 
     def fetch_history(self) -> set[str] | None:
-        """Bots that reviewed the repo's recently merged PRs a person wrote, or
-        None when the read failed."""
         try:
             proc = gh([
                 "api", "graphql", "-f", f"query={HISTORY_QUERY}",
@@ -393,8 +382,7 @@ class Watcher:
         return checks
 
     def base_overlap(self, head: str, old: str, new: str) -> list[str] | None:
-        """Files this PR touches that the new base commits also touch, or None
-        when the compare failed, so the caller can retry it."""
+        """Files this PR touches that the new base commits also touch."""
         try:
             if head not in self.pr_files:
                 self.pr_files[head] = set(gh_lines(["pr", "diff", str(self.pr), "-R", self.repo, "--name-only"]))
@@ -426,8 +414,6 @@ class Watcher:
             self.required, unread = required_checks(self.repo, base)
             self.required_base = base
             for source in unread:
-                # A stdout line, not a log: the agent must know the gate may miss
-                # a required check that has not started yet.
                 using = "the required checks it could read" if self.required else "every visible check"
                 self.say(
                     f"could not read required checks from {source}; gating on {using}, "
@@ -445,11 +431,6 @@ class Watcher:
         thread_total = pr["reviewThreads"].get("totalCount", len(threads))
         self.events = 0
 
-        # Review bots: those that reviewed recent merged PRs, and any bot that
-        # reviewed here. A bot that only comments (a changeset or preview bot) is
-        # not one.
-        # A failed read holds ready back and is retried on the next poll, up to
-        # HISTORY_ATTEMPTS times.
         if self.history is None:
             self.history = self.fetch_history() if self.until == "ready" else set()
             if self.history is None:
@@ -515,17 +496,11 @@ class Watcher:
                 kind = "new thread" if index == 0 else "thread reply"
                 self.emit(f"c:{comment['id']}", f"{kind} from {login} on {where}: {snippet(comment['body'])} {comment['url']}")
 
-        # Review bots on the current head. A bot with checks is done when they
-        # finish. Otherwise it is done once it reviews the head commit or its
-        # summary names the head, or once it has skipped the head for the grace
-        # period after the checks went green.
         if green:
             self.green_since.setdefault(head, now())
         waited = now() - self.green_since[head] if head in self.green_since else 0.0
         bot_status: dict[str, str] = {}
         waiting: list[str] = []
-        # A bot whose own check failed with no review of the head never
-        # reviewed it: ready cannot count it, and waiting will not rerun it.
         crashed: list[str] = []
         for bot in bots:
             own_checks = {name: c for name, c in checks.items() if owns_check(bot, name)}
@@ -575,7 +550,6 @@ class Watcher:
                     f"base:{base_oid}",
                     f"{base} moved to {base_oid[:7]} and touches files in this PR: {', '.join(touched[:5])}{more}",
                 )
-        # After a failed compare, keep the old base so the next poll retries it.
         if base_oid and compared:
             self.state["base_oid"] = base_oid
         merge_state = pr["mergeStateStatus"]
@@ -615,7 +589,6 @@ class Watcher:
             if green and self.until == "green":
                 self.reported.add(checks_key)
                 self.finish(0, [f"green on {short}: {summary}{self.behind(base, base_oid, head)}"])
-            # ready waits for every review bot the repo uses.
             if green and crashed and self.until == "ready":
                 self.finish(1, crashed)
             if green and not waiting and history_known:

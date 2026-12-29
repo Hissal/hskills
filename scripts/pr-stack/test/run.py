@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Behaviour tests for the pr skill's bundled pr-stack script.
-
-    python3 scripts/pr-stack/test/run.py
-
-Each case builds a scratch repository with a local bare remote, runs pr-stack
-as the agent would, and observes its exit code, its KEY: value lines, and the
-refs left locally and on the remote. Runs on Linux, macOS and Windows.
-"""
 from __future__ import annotations
 
 import os
@@ -23,14 +15,14 @@ SCRIPT = ROOT / "skills/core/pr/scripts/pr-stack.py"
 STACK = ["s1", "s2", "s3"]
 
 
-# A run from a git hook would aim these at the outer repository.
+# Git exports these to a hook, where they would aim the tests at the outer repository:
+# https://git-scm.com/docs/githooks
 GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
                 "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX")
 
 
 def run(cwd: Path, *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
     base = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION}
-    # No global or system config: a hooksPath or commit signing there would change what the cases see.
     base.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
     return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, env=dict(base, **(env or {})))
 
@@ -63,8 +55,6 @@ def force_remove(func, path, _exc):
 
 
 class Stack(unittest.TestCase):
-    """origin (bare) holds main <- s1 <- s2 <- s3; `w` is the agent's clone, `o` someone else's."""
-
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="pr-stack-"))
         self.addCleanup(shutil.rmtree, self.tmp, onerror=force_remove)
@@ -79,8 +69,6 @@ class Stack(unittest.TestCase):
         git(seed, "push", "-q", "origin", "main", *STACK)
         self.w = clone(self.remote, self.tmp / "w")
         self.o = clone(self.remote, self.tmp / "o")
-
-    # helpers -----------------------------------------------------------
 
     def pr_stack(self, *args: str, env: dict | None = None, cwd: Path | None = None) -> subprocess.CompletedProcess:
         return run(cwd or self.w, sys.executable, str(SCRIPT), *args, env=env)
@@ -129,11 +117,8 @@ class Stack(unittest.TestCase):
         git(self.o, "push", "-q", "origin", f"{ref}-new:{ref}")
 
     def conflict_on(self, ref: str) -> None:
-        """Commit on s1 a file that <ref>'s own commit also adds, so carrying <ref> conflicts."""
         git(self.w, "switch", "-q", "s1")
         commit(self.w, f"{ref}.txt", "s1 wrote this\n", f"s1 touches {ref}.txt")
-
-    # cases -------------------------------------------------------------
 
     def test_carry_moves_every_ref_above_and_keeps_the_changed_refs_commits(self):
         out = self.ok("sync", *STACK)
@@ -167,7 +152,8 @@ class Stack(unittest.TestCase):
         self.assertEqual(self.heads()["s3"], before["s3"])
 
     def test_a_ref_the_rebase_left_behind_is_caught_and_every_ref_goes_back(self):
-        # The hook checks s2 out in another worktree once the rebase starts, so --update-refs skips it.
+        # git rebase --update-refs skips a branch checked out in another worktree:
+        # https://git-scm.com/docs/git-rebase
         hook = self.w / ".git" / "hooks" / "pre-rebase"
         hook.write_text(f"#!/bin/sh\ngit worktree add -q '{(self.tmp / 'late').as_posix()}' s2 >/dev/null 2>&1\nexit 0\n",
                         encoding="utf-8")
@@ -250,7 +236,7 @@ class Stack(unittest.TestCase):
         remote_before = self.remote_heads()
         self.fix("s1")
         self.ok("carry", "s1")
-        git(self.w, "fetch", "-q")  # a background fetch must not defeat the lease
+        git(self.w, "fetch", "-q")
         out = self.fails("push")
         self.assertIn(f"pushed-by-others: s2 ", out)
         self.assertIn("nothing pushed", out)
@@ -379,7 +365,7 @@ class Stack(unittest.TestCase):
         self.conflict_on("s3")
         before = self.heads()
         self.fails("carry", "s1", env=old)
-        self.assertNotEqual(self.heads()["s2"], before["s2"])  # s2 carried before s3 conflicted
+        self.assertNotEqual(self.heads()["s2"], before["s2"])
         self.ok("carry", "--abort", env=old)
         self.assertEqual(self.heads(), before)
 
@@ -404,7 +390,6 @@ class Stack(unittest.TestCase):
         self.assertEqual(run(self.w, "git", "merge-base", "--is-ancestor", fix, "refs/heads/s2").returncode, 0)
 
     def test_a_new_stack_is_recorded_absent_and_never_adopts_a_remote_branch(self):
-        # The local group branches share names with branches someone else pushed meanwhile.
         git(self.w, "switch", "-q", "-c", "s1", "origin/main")
         for ref in STACK:
             if ref != "s1":

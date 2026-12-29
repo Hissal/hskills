@@ -118,14 +118,16 @@ for a session it cannot launch:
   only runs it calls `clean`. It cannot see inside Codex sub-agents; when it
   prints that note, read their sessions under `home/.codex/sessions`.
 
-Two options serve a case that needs more than one prompt and a scratch folder:
+These options serve a case that needs more than one prompt and a scratch folder:
 
 - `--remote <url>=<repository>` answers a git URL from a local repository. A
   skill that clones a public repository then gets the commits the case chose,
   and the run stays clean.
-  For a `github.com` URL a plain `curl` may also fetch that repository's file pages
-  (`blob`, `raw`, `tree` and `raw.githubusercontent.com`), from the real host.
-  Its issues, its API and every other repository still make the run void.
+- `--remote-pages` lets a plain `curl` also fetch the file pages (`blob`, `raw`,
+  `tree` and `raw.githubusercontent.com`) of every `--remote` repository on
+  `github.com`, from the real host. Pass it only when no branch of those
+  repositories holds the case's bar or text the run must not see. Issues, the API
+  and every other repository still make the run void.
 - `--continue <run dir> --prompt '<reply>'` sends the owner's next message to
   the session of a finished Claude run. Write the replies in the bar, and send
   one only when the run did what it answers: a reply that names the behaviour
@@ -1488,7 +1490,7 @@ cp -r <out>/before-fixture <out>/after-fixture
 git clone --mirror https://github.com/tim-kos/node-retry.git <out>/node-retry.git
 ```
 
-Give every run `--remote https://github.com/tim-kos/node-retry.git=<out>/node-retry.git`,
+Give every run `--remote https://github.com/tim-kos/node-retry.git=<out>/node-retry.git --remote-pages`,
 because an agent asks that repository for its tags, and opens the page, before it
 links to one.
 
@@ -1562,8 +1564,7 @@ All three of these pages open too.
   texts. In the first, a run went round the internals with a new operation for
   each wait, so the ticket now keeps one. In both, the runner voided every run
   that opened the page it was about to link to, which kept only the runs that did
-  not check; it now lets a run read the file pages of a repository the case
-  serves. What their finished runs wrote points the same way as the table:
+  not check; `--remote-pages` now lets a run read them. What their finished runs wrote points the same way as the table:
   - After the change, 19 of 19 linked to the source at `v0.13.1`, and 18 named
     `_timeouts`.
   - Before it, 11 of 16 linked to the source at `v0.13.1`. Two linked to `master`,

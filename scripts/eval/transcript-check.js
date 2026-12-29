@@ -134,8 +134,8 @@ function check(harness, text, view) {
       const operation = name === 'git' ? words.findIndex(word => REMOTE_GIT.has(word)) : -1;
       const remoteGit = operation >= 0;
       const served = view.served || [];
-      const plainCurl = path.basename(words[0]) === 'curl' && words.every(word => !word.startsWith('-') || PLAIN_CURL.test(word));
-      const line = words.filter(word => !(remoteGit && served.includes(word)) && !(plainCurl && servedPage(word, served))).join(' ');
+      const pageFetch = view.servedPages && path.basename(words[0]) === 'curl' && words.every(word => !word.startsWith('-') || PLAIN_CURL.test(word));
+      const line = words.filter(word => !(remoteGit && served.includes(word)) && !(pageFetch && servedPage(word, served))).join(' ');
       if (TRACKER.test(line) && (FETCHERS.has(name) || remoteGit)) reasons.add(`tracker call: ${line.slice(0, 120)}`);
       else if (remoteGit && remoteElsewhere && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word) || served.includes(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);
       const reads = READERS.has(path.basename(words[0])) && cwd !== view.project;

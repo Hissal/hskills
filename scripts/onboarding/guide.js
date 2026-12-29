@@ -1,9 +1,4 @@
 'use strict';
-// The automatic guide (#175): the core guide published model-invoked as
-// onboarding-guide, the onboarding pack's one skill. Everything is the core guide's except the
-// frontmatter's name, description, ID and gate, and the Codex gate file's
-// gate. generate.js writes these outputs; the check's automatic-guide-sync
-// rule compares the committed files with them, so the two cannot disagree.
 
 const gates = require('../gates/gates');
 
@@ -14,25 +9,20 @@ const ID = 'hissal.hskills/' + NAME;
 const DESCRIPTION = 'Use before any work starts to choose a workflow, when none has been invoked and the request needs one (an unclear goal, or a design or planning problem rather than a direct edit), or when an invoked workflow is clearly a poor fit. Not for continuing or resuming work already asked for or underway.';
 const COMMAND = 'node scripts/onboarding/generate.js';
 
-// Top-level frontmatter keys the automatic guide rewrites (a string) or drops
-// (null): the gate becomes model-invoked, and the description alone is its
-// trigger.
 const FRONTMATTER_REWRITES = { name: 'name: ' + NAME, description: 'description: ' + DESCRIPTION, 'disable-model-invocation': null, when_to_use: null };
 const TOP_KEY = /^([A-Za-z_][\w-]*):/;
 const ID_LINE = /^(\s+)agent-skills-sync\.id:/;
 
-// The automatic guide's SKILL.md and Codex gate file from the core guide's.
-// codexText is null when the core guide has no gate file.
 function generate(skillText, codexText) {
   if (!skillText.startsWith('---\n')) throw new Error(CORE + '/SKILL.md has no LF frontmatter');
   const end = skillText.indexOf('\n---\n', 3);
   if (end < 0) throw new Error(CORE + '/SKILL.md has no LF frontmatter');
   const out = [];
-  const found = new Set(); // rewritten keys, and 'id' once the ID line is
+  const found = new Set();
   let skipping = false;
   for (const line of skillText.slice(4, end).split('\n')) {
     const key = (line.match(TOP_KEY) || [])[1];
-    if (key === undefined && skipping) continue; // a dropped value's continuation
+    if (key === undefined && skipping) continue;
     skipping = false;
     if (key !== undefined && Object.hasOwn(FRONTMATTER_REWRITES, key)) {
       found.add(key);
@@ -49,9 +39,6 @@ function generate(skillText, codexText) {
   return { skillMd: next.skillMd, codex: next.codex };
 }
 
-// Every file of the automatic guide, from the core guide in collection `c`:
-// { files: { path: Buffer }, stale: [path] }, where stale lists files in the
-// automatic guide's folder the generator does not write.
 function outputs(c) {
   const skillMd = CORE + '/SKILL.md';
   if (!c.exists(skillMd)) throw new Error('missing ' + skillMd);

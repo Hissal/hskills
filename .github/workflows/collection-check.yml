@@ -1,9 +1,5 @@
 name: Collection check
 
-# Ready pull requests are checked once per push, and a newer push cancels the
-# older run; draft pull requests are skipped until marked ready. main is checked
-# after each merge; any other branch, a draft's included, runs by hand (Actions
-# tab, or `gh workflow run`).
 on:
   push:
     branches: [main]
@@ -14,9 +10,9 @@ on:
 permissions:
   contents: read
 
-# A pull request's runs share a group, so a newer push cancels the older run.
-# Every other run gets its own group: a shared group keeps only one pending
-# run, which would drop queued pushes to main.
+# By default GitHub Actions keeps one pending run per concurrency group, which
+# would drop queued pushes to main, so only a pull request's runs share a group:
+# https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -24,7 +20,6 @@ concurrency:
 jobs:
   collection-check:
     name: Collection check (${{ matrix.os }})
-    # Skipped on draft pull requests; ready_for_review starts the real run.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ${{ matrix.os }}
     strategy:
@@ -34,15 +29,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # ID stability checks compare against the last release tag.
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Install pinned agnix
-        # bash, not the Windows default pwsh: agnix's installer unpacks with
-        # Windows PowerShell, which under pwsh inherits PowerShell 7's module
-        # path, loads its Archive module and fails to extract.
+        # Not pwsh, the Windows default: agnix's installer starts Windows PowerShell,
+        # which then inherits PowerShell 7's module path and fails to load its modules:
+        # https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_psmodulepath#starting-windows-powershell-from-powershell-7
         shell: bash
         run: npm ci
       - name: Verify release candidates offline
@@ -72,7 +66,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # The scan diffs against the push's or pull request's base commit.
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.3.3
         with:
@@ -86,7 +79,6 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           base="${PR_BASE:-$PUSH_BEFORE}"
-          # A manual run has no base; a force push to main may drop its before commit.
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             base="origin/$DEFAULT_BRANCH"
           fi

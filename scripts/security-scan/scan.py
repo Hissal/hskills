@@ -25,7 +25,6 @@ import sys
 import urllib.request
 from pathlib import Path
 
-# The scanner pin: getsentry/skills commit and the sha256 of its scan_skill.py.
 SCANNER_COMMIT = "d12f250460ffd961f549dbebf7eeb0cf4afd4c2e"
 SCANNER_SHA256 = "58f6f3f0164b5d1b96378207f9c717dd26554175df30d1ebbc7128fbf5d593ac"
 SCANNER_URL = (
@@ -49,7 +48,6 @@ def git(root: Path, *args: str) -> str:
 
 
 def load_scanner():
-    """Fetch the pinned scan_skill.py into the cache once, verify it, import it."""
     cache = Path(os.environ.get("SKILL_SCANNER_CACHE") or Path.home() / ".cache" / "hskills" / "skill-scanner")
     file = cache / SCANNER_COMMIT / "scan_skill.py"
     if not file.exists():
@@ -74,7 +72,6 @@ def in_scope(rel: str) -> bool:
 
 
 def skill_dir(root: Path, rel: str) -> str | None:
-    """The nearest folder under skills/ holding a SKILL.md, as a repo path."""
     if not rel.startswith("skills/"):
         return None
     parts = rel.split("/")[:-1]
@@ -86,7 +83,6 @@ def skill_dir(root: Path, rel: str) -> str | None:
 
 
 def split_location(location: str) -> tuple[str, int | None]:
-    """'SKILL.md:42' -> ('SKILL.md', 42); 'SKILL.md frontmatter' -> ('SKILL.md', None)."""
     if location.endswith(" frontmatter"):
         return location[: -len(" frontmatter")], None
     name, sep, line = location.rpartition(":")
@@ -96,7 +92,6 @@ def split_location(location: str) -> tuple[str, int | None]:
 
 
 def scan_file(scanner, root: Path, rel: str) -> list[dict]:
-    """The scanner's per-file checks, for files its skill walk does not read."""
     path = root / rel
     if path.is_symlink() or not path.is_file():
         return []
@@ -125,7 +120,6 @@ def scan(scanner, root: Path, changed: list[str]) -> list[tuple[str, int | None,
             rel = f"{d}/{name}"
             if rel in changed:
                 results.append((rel, line, f))
-        # Files the skill walk reads; anything else changed gets the per-file checks.
         reads = {"SKILL.md"}
         reads |= {f"references/{n}" for n in report["structure"]["reference_files"]}
         reads |= {f"scripts/{n}" for n in report["structure"]["script_files"]}
@@ -139,7 +133,6 @@ def scan(scanner, root: Path, changed: list[str]) -> list[tuple[str, int | None,
 
 
 def load_accepted(root: Path) -> list[dict]:
-    """The reviewed accepted findings; a missing file is an empty list."""
     path = root / ACCEPTED
     if not path.is_file():
         return []
@@ -169,7 +162,6 @@ def load_accepted(root: Path) -> list[dict]:
 
 
 def line_text(root: Path, rel: str, line: int | None) -> str | None:
-    """The flagged line's trimmed text, split the way the scanner splits it."""
     if line is None:
         return None
     lines = (root / rel).read_bytes().decode("utf-8", errors="replace").split("\n")
@@ -190,8 +182,6 @@ def main(argv: list[str]) -> int:
         root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
         changed = changed_files(root, argv)
         accepted = load_accepted(root)
-        # A changed accepted list is reviewed against every file it names,
-        # not only the files the change touched.
         if ACCEPTED in changed:
             for rel in dict.fromkeys(e["file"] for e in accepted):
                 if rel not in changed and (root / rel).is_file():
@@ -217,7 +207,6 @@ def main(argv: list[str]) -> int:
             fails += 1
             failed.add(rel)
             print(f"FAIL {where} [skill-scanner] {f['severity']} {f['type']}: {f['description']}")
-    # Staleness is judged for files this run scanned, and for files that are gone.
     scanned_files = {rel for rel in changed if in_scope(rel) and (root / rel).is_file()}
     for i, e in enumerate(accepted):
         gone = not (root / e["file"]).is_file()

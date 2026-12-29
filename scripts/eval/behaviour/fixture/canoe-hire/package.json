@@ -1,0 +1,7 @@
+{
+  "name": "canoe-hire",
+  "version": "1.6.0",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test" }
+}

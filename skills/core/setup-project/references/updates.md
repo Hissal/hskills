@@ -10,13 +10,13 @@ Done when each text is up to date or in the draft.
 
 ## Files copied from a seed
 
-The tracker file, `domain.md`, `triage-labels.md`, `check-commands.md`, and a style guide copied from a pack's template. Compare each with its seed:
+The tracker file, `domain.md`, `triage-labels.md`, `check-commands.md`, and a style guide copied from a pack's template. Compare each with its seed. For the code comment rule in any other guide, copy its section to a scratch file and compare that with [code-comments.md](../code-comments.md).
 
 ```sh
 bash <this skill's folder>/scripts/updates.sh docs/agents/domain.md <this skill's folder>/domain.md
 ```
 
-When the project's choices change what its seed says (its own label rows, multi-context, a fork, external pull requests), write what setup would write for them now to a scratch file and pass that third.
+When the project's choices change what its seed says (its own label rows, multi-context, a fork, external pull requests, a published library's doc comments), write what setup would write for them now to a scratch file and pass that third.
 
 | `STATUS` | Then |
 |---|---|

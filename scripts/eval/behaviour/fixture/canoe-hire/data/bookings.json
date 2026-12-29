@@ -1,0 +1,8 @@
+[
+  { "id": "B-01", "name": "Björk Åsdóttir", "club": "Harbour Rowing Club", "boat": "rowing", "start": "2027-05-03T10:00:00Z", "end": "2027-05-03T12:00:00Z" },
+  { "id": "B-02", "name": "Tom Reilly", "club": null, "boat": "kayak", "start": "2027-05-08T09:00:00Z", "end": "2027-05-08T12:00:00Z" },
+  { "id": "B-03", "name": "José Pires", "club": "Eastside Canoe Club", "boat": "canoe", "start": "2027-05-15T13:00:00Z", "end": "2027-05-15T15:00:00Z" },
+  { "id": "B-04", "name": "Ines Lopes", "club": null, "boat": "kayak", "start": "2027-05-21T14:00:00Z", "end": "" },
+  { "id": "B-05", "name": "Grace Hale", "club": "Harbour Rowing Club", "boat": "canoe", "start": "2027-06-02T10:00:00Z", "end": "2027-06-02T11:00:00Z" },
+  { "id": "B-06", "name": "Omar Bakri", "club": "Mill Lane Scouts", "boat": "canoe", "start": "2027-06-05T10:00:00Z", "end": "2027-06-05T12:00:00Z" }
+]

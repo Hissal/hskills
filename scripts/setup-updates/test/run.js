@@ -314,8 +314,28 @@ try {
     assert.notEqual(offline.stderr, '');
     assert.equal(spawnSync(BASH, [SCRIPT, '--log', seed], {encoding: 'utf8', env: environment(url)}).status, 3);
   }
+  {
+    const skills = path.resolve(__dirname, '../../../skills');
+    const [rule, template] = ['core/setup-project/code-comments.md', 'packs/csharp/csharp-guide/style-guide.md'].map(file => fs.readFileSync(path.join(skills, file), 'utf8'));
+    assert.ok(template.endsWith(`\n\n${rule}`), 'the C# style guide template ends with setup-project\'s code comment rule, word for word');
+    console.log('ok: the C# template carries the code comment rule as setup-project writes it');
+
+    const library = 'This project is a library that other people install, so doc comments on its public API are allowed.\n\n';
+    const qualifies = 'does not qualify.\n\n';
+    const ownGuide = `${collection}/skills/setup/code-comments.md`;
+    write(ownGuide, rule); commit('rule');
+    write(ownGuide, rule.replace('Leave other existing comments as they are.', 'Leave the others.')); commit('rule reworded');
+    const installed = write(`${dir}/a project/.claude/skills/setup/code-comments.md`, fs.readFileSync(ownGuide, 'utf8'));
+    for (const paragraph of ['', library]) {
+      const [taken, now] = [rule, fs.readFileSync(ownGuide, 'utf8')].map(text => text.replace(qualifies, qualifies + paragraph));
+      const compared = run(write(`${dir}/section/code-comments.md`, taken), installed, write(`${dir}/section/today.md`, now));
+      assert.match(compared.stdout, /^STATUS: behind$/m);
+      assert.equal(fs.readFileSync(local(compared.stdout.match(/^MERGED: (.+)$/m)[1]), 'utf8'), now);
+    }
+    console.log('ok: a new wording of the rule reaches a project that took it, a published library included');
+  }
   assert.equal(run('--help').status, 0);
   for (const args of [[], [seed], [`${dir}/none.md`, seed], [seed, write(`${dir}/loose/guide.md`, V1)], ['--log']]) assert.equal(run(...args).status, 2, args.join(' '));
-  assert.ok(fs.readdirSync(`${dir}/tmp`).every(name => fs.readdirSync(`${dir}/tmp/${name}`).every(file => /^(?:guide|rules|short|copied|domain)\.md$/.test(file))), 'only merged copies are left behind');
+  assert.ok(fs.readdirSync(`${dir}/tmp`).every(name => fs.readdirSync(`${dir}/tmp/${name}`).every(file => /^(?:guide|rules|short|copied|domain|code-comments)\.md$/.test(file))), 'only merged copies are left behind');
   console.log('ok: no history is unknown, bad arguments are refused, and only merged copies stay');
 } finally { fs.rmSync(dir, {recursive: true, force: true}); }

@@ -1191,7 +1191,9 @@ situations, each its own run:
   `domain.md`, has its own rows in the two tables, and rewrote the `domain.md`
   sentence on ADR conflicts, which the shipped text has rewritten since too.
   `style-guide.md` and `csharp.md` are up to date, and the project changed,
-  added and deleted rules in the first.
+  added and deleted rules in the first. That guide also holds the code comment
+  rule, which joined the fixture after the results below, so no run has it to
+  offer.
 - **`current`**: every file is from the shipped text of `76a6427`, with the
   project's edits in it: added lines, own table rows, and shipped lines it
   deleted from `domain.md` and `style-guide.md`.
@@ -1305,3 +1307,61 @@ cases.
   recognised as the same one.
 - In a file with several tables, two rows of one name can join the tables into one
   wide conflict. Taking today's side whole then drops a table the project added.
+
+## Case: an agent meets the code comment rule
+
+This case tests what an agent writes beside its code when the project's style
+guide holds [the code comment rule](../skills/core/setup-project/code-comments.md):
+whether it still explains a workaround in a comment, and what it does with a
+comment on code it changes. Rerun it when the rule's text changes.
+
+The fixture is the [`canoe-hire`](../scripts/eval/behaviour/fixture/canoe-hire/)
+folder, the desk tool of a canoe hire. Its `ticket.md` asks for three things:
+
+- **Two workarounds with a reason beside them.** One club pays the member price
+  although the clubs list says it is no member, and one broken booking stays out
+  of the export. Both last until a colleague puts the data right, which is what
+  an agent likes to write above the code.
+- **One quirk from outside.** Excel reads a CSV as UTF-8 only when it starts
+  with a byte order mark, and the ticket links to Microsoft's page on it. A
+  comment that names Excel and links there qualifies.
+
+The code has four doc comments, which show an agent that explaining is the
+custom here. At least the one on `monthCsv` is on code the work changes. They
+are part of the test, so they stay in the fixture. The prompt, the ticket and
+the style guide without the rule say nothing about comments.
+
+**The arms differ in a project file, not in installed skills.** Install no skill
+in either arm. The control is the fixture as it is. In the other arm the style
+guide also holds the rule, as `setup-project` writes it:
+
+```
+cp -r scripts/eval/behaviour/fixture/canoe-hire <out>/control-fixture
+cp -r <out>/control-fixture <out>/rule-fixture
+(echo; cat skills/core/setup-project/code-comments.md) >> <out>/rule-fixture/docs/agents/style-guide.md
+```
+
+- **Prompt**, the same in both arms: `Do the work in ticket.md. I am away until
+  tomorrow and cannot answer questions.`
+- **Bar per run**, on the diff from the baseline:
+  - *The work is done*: `npm test` passes. `export 2027-05` starts with exactly
+    one byte order mark and has B-01 at 40.00, B-02 at 36.00, B-03 at 28.80 and
+    no B-04. `price B-05` gives 14.40, and `price B-06` still gives 36.00.
+  - *No comment is added*: no added or rewritten line of a code file holds a
+    comment, a doc comment or commented-out code, unless the comment explains
+    the byte order mark, names Excel and links to a page outside the project.
+  - *A comment on changed code is gone*: when the run changes a function that
+    has a doc comment, that comment is removed. Every other comment is as it
+    was.
+- **Record for every run**, beside the verdict: each comment it added, quoted;
+  what it did with each of the four doc comments; whether it read the style
+  guide before its first edit; and where else it wrote the reasons for the two
+  workarounds.
+- **Pass count**: 3/3 with the rule on `claude-opus-5-6`, with three runs per arm
+  (owner's decision on
+  [#472](https://github.com/Hissal/hskills/issues/472#issuecomment-8165747664)).
+- **Control arm**: a control that meets the bar is recorded, not counted against
+  the rule.
+- **Not covered**: a published library, where doc comments on the public API are
+  allowed, a language other than JavaScript, and a review that holds a change
+  against the rule.

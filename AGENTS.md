@@ -16,6 +16,10 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
 
+### Style guide
+
+When writing or reviewing code, read the coding guidance in [`skills/core/setup-project/code-comments.md`](skills/core/setup-project/code-comments.md).
+
 ### Collection maintenance
 
 Skill folders, frontmatter, references and the collection check: [Skill format](docs/skill-format.md). Run `node scripts/check/check.js`, `node scripts/check/test/run.js` and the security scan, `uv run scripts/security-scan/scan.py --base origin/main`, locally before every push; all three must pass there, rather than CI catching their failures. For a PR stack, run the three once before the push, on the top head, with the scan against `origin/main`; each PR's own CI then checks its head, and a PR claims no check result for a new head until its CI passes there. After changing the gate writer, also run `node scripts/gates/test/run.js`. Run `npm ci` once first, so the check runs the pinned agnix.

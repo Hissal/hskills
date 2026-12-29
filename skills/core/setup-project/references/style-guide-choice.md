@@ -27,6 +27,19 @@ The selected guide lives in the project, so ordinary work reads it without the p
 
 The guide is guidance, not a fact file, so it takes no missing-field header.
 
+## Offer the code comment rule
+
+Offer [the code comment rule](../code-comments.md), recommended, on every run where the project's guide does not hold it, settled guide or not. Show its text, and on a yes write it into the guide as it stands, heading included.
+
+- **No written guide**: create `docs/agents/style-guide.md` with the title `# Style guide` and the rule, and name it in [the pointer](#write-the-pointer).
+- **The guide has another rule on comments**: show the owner both, word for word. On a yes, the new rule replaces the old one.
+- **A template that carries the rule**: the copy or its [update](updates.md) brings it in, so ask about it once. On a no, leave it out of the copy.
+- **A library other people install**: when the project is published as a package, offer the rule with this paragraph after its second one, and say why:
+
+  ```markdown
+  This project is a library that other people install, so doc comments on its public API are allowed.
+  ```
+
 ## Write the pointer
 
 The pointer is one conditional line in the block, under `### Style guide`, naming only files that exist. On a run that scaffolds, step 4 writes it with what exists then, and step 6 adds the tooling paths the scaffolder created:
@@ -39,6 +52,6 @@ With no tooling configuration yet, the line is `When writing or reviewing code, 
 
 ## Flag conflicts
 
-Compare each rule the guide states against the tooling configuration on the same topic (indentation, quotes, line length, naming, nullability). For each disagreement, name the guide line and the tooling setting, and say that the tooling setting wins. A guide rule the tooling says nothing about is no disagreement. Put the list in the draft when there is one, and always in the final report.
+Compare each rule the guide states against the tooling configuration on the same topic (indentation, quotes, line length, naming, nullability, doc comments). For each disagreement, name the guide line and the tooling setting, and say that the tooling setting wins. A guide rule the tooling says nothing about is no disagreement. Put the list in the draft when there is one, and always in the final report.
 
 The guide and the tooling stay as they are unless the user asks for one to change. Run this comparison in step 6, against the project as it then stands, on every run that has a guide, settled or not; a settled pointer with a new disagreement gets the flag and keeps its line.

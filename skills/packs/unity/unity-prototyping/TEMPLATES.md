@@ -11,6 +11,8 @@ Starting points for a prototype's menu item, logic driver and variant switcher, 
 
 ## Menu item
 
+The validate method disables the item during Play, because `OpenScene` is for Edit mode. A standalone greybox scene drops `HostScene` and the additive `OpenScene`.
+
 ```csharp
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -21,10 +23,10 @@ namespace Prototypes.<Name>
     static class PrototypeMenu
     {
         const string PrototypeScene = "<Folder>/<Name>/<Name>.unity";
-        const string HostScene = "<Host>"; // a standalone greybox scene drops this line and the additive OpenScene
+        const string HostScene = "<Host>";
 
         [MenuItem("Prototypes/<Name>", true)]
-        static bool CanOpen() => !EditorApplication.isPlayingOrWillChangePlaymode; // OpenScene throws during Play
+        static bool CanOpen() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
         [MenuItem("Prototypes/<Name>")]
         static void Open()
@@ -48,7 +50,7 @@ static void Open() => EditorWindow.GetWindow<<Name>Driver>("<Name>");
 
 ## Logic driver
 
-The pure class holds the logic and uses no `UnityEngine` or `UnityEditor` type; the window is a thin shell over it. Label everything in domain language.
+The pure class holds the logic and uses no `UnityEngine` or `UnityEditor` type; the window is a thin shell over it. Label everything in domain language. End `OnGUI` with one ordered button per step of the chosen scenario; each performs its action and advances `step`.
 
 ```csharp
 using UnityEditor;
@@ -77,7 +79,7 @@ namespace Prototypes.<Name>
             EditorGUILayout.Space();
             var picked = GUILayout.Toolbar(tab, Scenarios);
             if (picked != tab) { tab = picked; step = 0; model = new <Model>(); }
-            // One ordered button per step of the chosen scenario; each performs its action and advances `step`.
+            <Step buttons>
         }
     }
 }
@@ -132,7 +134,7 @@ namespace Prototypes.<Name>
 
 ### Guarding other text fields
 
-When the prototype has uGUI, TextMesh Pro or UI Toolkit text fields, replace `GUIUtility.keyboardControl == 0` in `OnGUI` with `!TextFieldHasFocus()` and add the members below, keeping only the checks for the UI systems the prototype uses. Each needs its assembly referenced from the prototype's asmdef (`UnityEngine.UI`, `Unity.TextMeshPro`), and a TextMesh Pro field needs the TMP Essential Resources imported into the project. UI Toolkit documents are listed on the switcher rather than found, so no find call is needed.
+When the prototype has uGUI, TextMesh Pro or UI Toolkit text fields, replace `GUIUtility.keyboardControl == 0` in `OnGUI` with `!TextFieldHasFocus()` and add the members below to `PrototypeSwitcher`, keeping only the checks for the UI systems the prototype uses. Each needs its assembly referenced from the prototype's asmdef (`UnityEngine.UI`, `Unity.TextMeshPro`), and a TextMesh Pro field needs the TMP Essential Resources imported into the project. List in `documents` the UI Toolkit documents whose text fields should keep the arrow keys.
 
 ```csharp
 using TMPro;
@@ -140,12 +142,11 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using UnityEngine.UIElements;
 
-// in PrototypeSwitcher:
-public UIDocument[] documents; // UI Toolkit documents whose text fields should keep the arrow keys
+public UIDocument[] documents;
 
 bool TextFieldHasFocus()
 {
-    if (GUIUtility.keyboardControl != 0) return true; // IMGUI
+    if (GUIUtility.keyboardControl != 0) return true;
     var selected = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
     if (selected)
     {

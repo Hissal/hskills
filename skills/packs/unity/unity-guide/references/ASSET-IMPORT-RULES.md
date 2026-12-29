@@ -42,8 +42,10 @@ A `.preset` file in a folder governs the assets under it, through an `AssetPostp
 
 The import cache is why the dependencies matter. Without them, a changed, added or removed preset reaches only assets imported afterwards. Register both:
 
-- `context.DependsOnArtifact(presetPath)` for each preset applied, so a change to its values reimports the asset.
+- `context.DependsOnArtifact(presetPath)` for each preset applied or not loadable yet, so a change to its values, or its first load, reimports the asset.
 - `context.DependsOnCustomDependency(key)` for each folder, with `AssetDatabase.RegisterCustomDependency(key, hash)` outside the import, so adding or removing a preset reimports the folder's assets.
+
+List a folder's presets from the disk: an import can run in a worker process, where `AssetDatabase` searches fail.
 
 ```csharp
 using System.Collections.Generic;
@@ -64,19 +66,16 @@ public class FolderPresets : AssetPostprocessor
         ApplyFrom(FolderOf(assetPath));
     }
 
-    // Outermost folder first, so the preset nearest the asset wins.
     void ApplyFrom(string folder)
     {
         string parent = FolderOf(folder);
         if (!string.IsNullOrEmpty(parent))
             ApplyFrom(parent);
 
-        // Reimports the asset when a preset is added to or removed from this folder.
         context.DependsOnCustomDependency(KeyPrefix + folder);
         foreach (string path in PresetsIn(folder))
         {
             Preset preset = AssetDatabase.LoadAssetAtPath<Preset>(path);
-            // Reimports the asset when the preset's values change or it first becomes loadable.
             if (preset == null || preset.ApplyTo(assetImporter))
                 context.DependsOnArtifact(path);
         }
@@ -96,7 +95,8 @@ public class FolderPresets : AssetPostprocessor
         if (folders.Count == 0)
             return;
 
-        // RegisterCustomDependency throws during an import, so wait for the next Editor update.
+        // Unity's RegisterCustomDependency throws during an import:
+        // https://docs.unity3d.com/ScriptReference/AssetDatabase.RegisterCustomDependency.html
         EditorApplication.delayCall += () =>
         {
             foreach (string folder in folders)
@@ -110,7 +110,6 @@ public class FolderPresets : AssetPostprocessor
         };
     }
 
-    // Reads the disk: an import can run in a worker process, where AssetDatabase searches fail.
     static string[] PresetsIn(string folder)
     {
         if (!Directory.Exists(folder))
@@ -144,7 +143,6 @@ public class TextureImportRules : AssetPostprocessor
     const string Scope = "Assets/Art/";
     const int MaxSize = 2048;
 
-    // Bump on every rule change: only then does Unity reimport and recheck the textures.
     public override uint GetVersion() => 1;
 
     void OnPostprocessTexture(Texture2D texture)

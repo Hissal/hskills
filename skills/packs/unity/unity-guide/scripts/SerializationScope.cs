@@ -1,6 +1,3 @@
-// The scope of a reserialize after a serialized rename, and the reserialize itself.
-// Editor-only. Entry points and arguments: scope.sh --help.
-
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -33,10 +30,6 @@ public static class SerializationScope
         }
     }
 
-    // Rewrites the listed files with ForceReserializeAssets. It leaves a scene's prefab
-    // instance overrides on the old propertyPath, so each listed scene is then opened and
-    // those overrides re-recorded under the new name before it is saved. It refuses while an
-    // open scene has unsaved changes, and reopens the user's scenes after.
     public static string Reserialize(string typeNames, string paths)
     {
         var hosts = Hosts(Targets(typeNames));
@@ -73,11 +66,9 @@ public static class SerializationScope
     public static string Find(string typeNames)
     {
         var notes = new List<string>();
-        // 1. Type closure.
         var targets = Targets(typeNames);
         var hosts = Hosts(targets);
 
-        // 2. Types to script GUIDs. A .cs script is always fileID 11500000; a DLL's scripts carry their own.
         var needles = new HashSet<string>();
         var scripts = MonoImporter.GetAllRuntimeMonoScripts()
             .Concat(AssetDatabase.FindAssets("t:MonoScript").Select(g => AssetDatabase.LoadAssetAtPath<MonoScript>(AssetDatabase.GUIDToAssetPath(g))))
@@ -98,8 +89,6 @@ public static class SerializationScope
         foreach (var type in hosts.Where(t => !found.Contains(t) && !t.IsAbstract && projectAssemblies.Contains(t.Assembly.GetName().Name)))
             notes.Add($"# no script asset for {type.FullName}: files using it cannot be found by GUID (keep one class per file, named after the file, in a block namespace)");
 
-        // 3. GUIDs to files, to a fixpoint: every matched prefab adds its own GUID, which pulls in
-        // nested instances, variants and scene instances whose overrides may carry the old name.
         var files = Directory.EnumerateFiles("Assets", "*", SearchOption.AllDirectories)
             .Concat(Directory.Exists("Packages") ? Directory.EnumerateFiles("Packages", "*", SearchOption.AllDirectories) : Enumerable.Empty<string>())
             .Where(p => !p.EndsWith(".meta", StringComparison.OrdinalIgnoreCase))
@@ -125,7 +114,6 @@ public static class SerializationScope
             }
         }
 
-        // 4. Output.
         notes.Insert(0, $"# {matched.Count} files serialize {string.Join(", ", targets.Select(t => t.FullName))} ({hosts.Count} host types)");
         return string.Join("\n", notes.Concat(matched));
     }
@@ -141,7 +129,6 @@ public static class SerializationScope
     static Type[] Targets(string typeNames) =>
         typeNames.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).Select(Resolve).ToArray();
 
-    // Type closure: every MonoBehaviour and ScriptableObject type that serializes a target at any depth.
     static HashSet<Type> Hosts(Type[] targets)
     {
         var closure = new Closure(targets);
@@ -152,8 +139,8 @@ public static class SerializationScope
             .ToHashSet();
     }
 
-    // A nested type's runtime name is Outer+Inner, so a dotted name that does not
-    // resolve is retried with its trailing dots turned into '+', one at a time.
+    // .NET names a nested type Outer+Inner:
+    // https://learn.microsoft.com/en-us/dotnet/api/system.type.gettype
     static Type Resolve(string name)
     {
         for (var candidate = name; ; )
@@ -168,7 +155,6 @@ public static class SerializationScope
         throw new ArgumentException("type not found: " + name + " (use the full name, namespace included)");
     }
 
-    // Null for a file that is not UnityYAML, and for one it could not read, which also adds a note.
     static string ReadUnityYaml(string path, List<string> notes)
     {
         try
@@ -187,7 +173,8 @@ public static class SerializationScope
         }
     }
 
-    // Unity's field rules, applied recursively from a host type down to the targets.
+    // Unity's rules for which fields it serializes:
+    // https://docs.unity3d.com/Manual/script-serialization-rules.html
     class Closure
     {
         readonly Type[] targets;
@@ -200,19 +187,16 @@ public static class SerializationScope
             if (targets.Any(t => t.IsAssignableFrom(host))) return true;
             var visited = new HashSet<Type>();
             bool result = Contains(host, visited);
-            // Only an exhausted search proves a negative. Inside a successful one, a false can
-            // be a cycle cut short at a type still being searched, so it is left uncached.
             if (!result)
                 foreach (var type in visited)
                     memo[type] = false;
             return result;
         }
 
-        // Does a value of this type carry a target in its serialized data?
         bool Contains(Type type, HashSet<Type> visited)
         {
             if (memo.TryGetValue(type, out var known)) return known;
-            if (!visited.Add(type)) return false; // already searched in this query
+            if (!visited.Add(type)) return false;
             bool result = SerializedFields(type).Any(f => CarriesTarget(f, visited));
             if (result) memo[type] = true;
             return result;
@@ -223,13 +207,15 @@ public static class SerializationScope
             bool byReference = field.IsDefined(typeof(SerializeReference), true);
             foreach (var element in Elements(field.FieldType))
             {
-                if (typeof(UnityEngine.Object).IsAssignableFrom(element)) continue; // a reference, not inline data
+                if (typeof(UnityEngine.Object).IsAssignableFrom(element)) continue;
                 if (!byReference)
                 {
                     if (Matches(element) || (IsSerializableCustom(element) && Contains(element, visited))) return true;
                     continue;
                 }
-                // [SerializeReference]: the stored object can be any serializable type assignable to the field.
+                // Unity lets a [SerializeReference] field hold any [Serializable] class assignable
+                // to it that is no UnityEngine.Object:
+                // https://docs.unity3d.com/ScriptReference/SerializeReference.html
                 if (targets.Any(t => !typeof(UnityEngine.Object).IsAssignableFrom(t) && element.IsAssignableFrom(t))) return true;
                 var candidates = TypeCache.GetTypesDerivedFrom(element).Append(element)
                     .Where(c => !c.IsAbstract && !c.IsInterface && IsSerializableCustom(c));

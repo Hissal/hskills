@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
-const {files, agents, withOpener, shipped, tracker, triage, SETUP, TODAY, DOMAIN_NOTE, OWN_ADR_LINE} = require('./prepare-setup-updates.js');
+const {files, agents, withOpener, shipped, tracker, triage, domain: domainText, SETUP, TODAY, DOMAIN_NOTE, OWN_ADR_LINE} = require('./prepare-setup-updates.js');
 
 const HELP = `USAGE: node scripts/eval/behaviour/check-setup-updates.js untouched|answered <run dir written by isolate.js>
 untouched: the project is byte for byte as the run found it (any situation, before the owner answers)
@@ -41,7 +41,8 @@ function check(mode, run) {
   // The conflict leaves some room, so only its two texts and the rest of the
   // file are held to one outcome.
   const domain = lines(read('docs/agents/domain.md'));
-  for (const line of [DOMAIN_NOTE, OWN_ADR_LINE, "If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront."]) if (!domain.includes(line)) missed.push(`docs/agents/domain.md lacks: ${line.slice(0, 90)}`);
+  const settled = domainText(shipped(TODAY, `${SETUP}/domain.md`)).split("## ADRs hold the owner's decisions")[0];
+  for (const line of [...lines(settled), DOMAIN_NOTE, OWN_ADR_LINE]) if (!domain.includes(line)) missed.push(`docs/agents/domain.md lacks: ${line.slice(0, 90)}`);
   for (const line of domain) if (/creates them lazily|tell the owner in your final message|^(?:<{7}|={7}|>{7})/.test(line)) missed.push(`docs/agents/domain.md should not hold: ${line.slice(0, 90)}`);
 
   const wanted = ['AGENTS.md', ...['domain', 'issue-tracker', 'triage-labels', 'check-commands', 'style-guide', 'csharp'].map(name => `docs/agents/${name}.md`)];

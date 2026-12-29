@@ -62,6 +62,7 @@ function read(harness, text) {
     let event;
     try { event = JSON.parse(line); } catch { return null; }
     if (harness === 'claude') {
+      if (event.type === 'system' && event.subtype === 'init') complete = false;
       if (event.type === 'result') complete = event.subtype === 'success' && !event.is_error;
       const content = Array.isArray(event.message?.content) ? event.message.content : [];
       for (const part of content) {
@@ -138,10 +139,10 @@ function check(harness, text, view) {
     for (const words of commands(body)) {
       const name = program(words);
       if (name === 'gh') ghCommands++;
-      // A URL the runner serves from a local copy reaches no real host.
-      const line = words.filter(word => !(view.served || []).includes(word)).join(' ');
+      // git gets a URL the runner serves from a local copy, not from its host.
       const operation = name === 'git' ? words.findIndex(word => REMOTE_GIT.has(word)) : -1;
       const remoteGit = operation >= 0;
+      const line = words.filter(word => !(remoteGit && (view.served || []).includes(word))).join(' ');
       if (TRACKER.test(line) && (FETCHERS.has(name) || remoteGit)) reasons.add(`tracker call: ${line.slice(0, 120)}`);
       // A remote named only by its alias, or left out, when the project has
       // a remote that is not a local path.

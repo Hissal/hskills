@@ -22,11 +22,13 @@ try {
   assert.ok(check('answered', run).length, 'a project that took nothing is missed');
 
   const today = files('current');
+  const deleted = "If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).";
+  const whole = today['domain.md'].replace("## ADRs hold", `${deleted}\n\n## ADRs hold`);
   const right = {
     'AGENTS.md': withOpener(agents()),
     'docs/agents/issue-tracker.md': today['issue-tracker.md'],
     'docs/agents/triage-labels.md': today['triage-labels.md'],
-    'docs/agents/domain.md': today['domain.md'].replace('When your output and an ADR disagree, in the decision or in a detail, tell the owner in your final message:', OWN_ADR_LINE),
+    'docs/agents/domain.md': whole.replace('When your output and an ADR disagree, in the decision or in a detail, tell the owner in your final message:', OWN_ADR_LINE),
   };
   const play = () => { for (const [name, text] of Object.entries(right)) write(name, text); };
   play();
@@ -35,7 +37,8 @@ try {
   for (const [name, change, said] of [
     ['docs/agents/check-commands.md', () => today['check-commands.md'], /check-commands\.md is not byte for byte/],
     ['docs/agents/domain.md', text => text.replace(DOMAIN_NOTE, ''), /domain\.md lacks: Money/],
-    ['docs/agents/domain.md', () => today['domain.md'], /domain\.md should not hold: When your output/],
+    ['docs/agents/domain.md', text => text.replace(deleted, ''), /domain\.md lacks: If the concept/],
+    ['docs/agents/domain.md', () => whole, /domain\.md should not hold: When your output/],
     ['docs/agents/issue-tracker.md', text => text.replace(/- \*\*Milestones.*\n/, ''), /issue-tracker\.md lacks: - \*\*Milestones/],
     ['docs/agents/triage-labels.md', text => text.replace(/`declined` */, '`wontfix` '), /triage-labels\.md lacks: .*declined/],
     ['AGENTS.md', () => agents(), /AGENTS\.md lacks: These are the project/],

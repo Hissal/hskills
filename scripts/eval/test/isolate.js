@@ -152,7 +152,10 @@ try {
   const served = {...elsewhere, served: ['https://github.com/acme/shipped.git']};
   assert.deepEqual(check('codex', codex(ran('git clone -q https://github.com/acme/shipped.git copy')), served).void, [], 'a URL the runner serves');
   assert.match(check('codex', codex(ran('git clone https://github.com/acme/other.git')), served).void.join(), /tracker call: git clone/);
-  assert.match(check('codex', codex(ran('curl https://github.com/acme/shipped')), served).void.join(), /tracker call: curl/);
+  assert.match(check('codex', codex(ran('curl https://github.com/acme/shipped.git')), served).void.join(), /tracker call: curl/);
+  const turn = [{type: 'system', subtype: 'init'}, {type: 'result', subtype: 'success', is_error: false}];
+  assert.equal(check('claude', lines(...turn), view).complete, true);
+  assert.equal(check('claude', lines(...turn, turn[0]), view).complete, false, 'a second turn that never finished');
   console.log('ok: transcript check voids outside reads and real tracker calls');
 
   // Whole runs with a fake harness that plays both CLIs. It tries to reach

@@ -115,7 +115,7 @@ function prepare(situation, out, from) {
   git(history, 'fetch', '-q', ROOT, `${TODAY}:refs/heads/main`);
 }
 
-module.exports = {prepare, files, agents, withOpener, shipped, tracker, triage, SETUP, TODAY, DOMAIN_NOTE, OWN_ADR_LINE};
+module.exports = {prepare, files, agents, withOpener, shipped, tracker, triage, domain, SETUP, TODAY, DOMAIN_NOTE, OWN_ADR_LINE};
 if (require.main === module) {
   const [situation, out, from] = process.argv.slice(2);
   if (situation === '--help') console.log(HELP);

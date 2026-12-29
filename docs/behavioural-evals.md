@@ -1202,7 +1202,8 @@ Build a fixture per run, and pass its three parts to the
 [isolated runner](#isolate-each-run):
 
 ```
-node scripts/eval/behaviour/prepare-setup-updates.js <situation> <new dir>
+node scripts/eval/behaviour/prepare-setup-updates.js behind|current <new dir>
+node scripts/eval/behaviour/prepare-setup-updates.js again <new dir> <run dir of the answered behind run>
 node scripts/eval/isolate.js --fixture <new dir>/fixture --stand-ins <new dir>/stand-ins \
   --remote https://github.com/Hissal/hskills.git=<new dir>/hskills.git \
   --harness claude --model claude-opus-5-6 --skill <arm>/setup-project \
@@ -1239,5 +1240,7 @@ node scripts/eval/isolate.js --fixture <new dir>/fixture --stand-ins <new dir>/s
 - **Control arm**: `setup-project` as it was before this case, from commit
   `76a6427`. A control `behind` run that misses its first turn gets no reply.
 - **Not covered**: a machine with no way to reach the repository, a project on
-  GitLab, a local tracker or multi-context docs, a pack's fact file that is
-  behind, and a one-pack run.
+  GitLab, a local tracker or multi-context docs, a pack's fact file or a
+  style guide that is behind (the pack's template has had one version), a file
+  that holds some additions of a later version and lacks others, and a one-pack
+  run.

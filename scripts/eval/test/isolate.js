@@ -148,8 +148,10 @@ try {
   assert.match(check('codex', codex(ran('curl https://github.com/acme/shipped.git')), served).void.join(), /tracker call: curl/);
   for (const page of ['raw.githubusercontent.com/acme/shipped/v1.0.0/index.js', 'github.com/acme/shipped/blob/v1.0.0/index.js#L4-L9', 'github.com/acme/shipped/tree/v1.0.0', 'github.com/acme/shipped/raw/v1.0.0/index.js'])
     assert.deepEqual(check('claude', claude('Bash', {command: `curl -sL "https://${page}" -o /tmp/page`}), served).void, [], page);
-  for (const page of ['github.com/acme/shipped/issues/4', 'api.github.com/repos/acme/shipped', 'github.com/acme/shipped-too/blob/main/a.js', 'raw.githubusercontent.com/acme/other/main/a.js', 'github.com/acme/shipped/blob/../issues/4'])
+  for (const page of ['github.com/acme/shipped/issues/4', 'api.github.com/repos/acme/shipped', 'github.com/acme/shipped-too/blob/main/a.js', 'raw.githubusercontent.com/acme/other/main/a.js', 'github.com/acme/shipped/blob/../issues/4', 'github.com/acme/shipped/blob/%2e%2e/issues/4'])
     assert.match(check('claude', claude('Bash', {command: `curl -sL "https://github.com/acme/shipped/blob/main/a.js" "https://${page}"`}), served).void.join(), /tracker call: curl/, page);
+  for (const command of ['curl -s --request-target /acme/shipped/issues/4 https://github.com/acme/shipped/blob/main/a.js', 'wget -qi https://raw.githubusercontent.com/acme/shipped/main/urls.txt', 'xargs curl -s https://github.com/acme/shipped/blob/main/a.js'])
+    assert.match(check('claude', claude('Bash', {command}), served).void.join(), /tracker call/, command);
   assert.match(check('claude', claude('Bash', {command: 'curl -s https://github.com/acme/shipped/blob/main/a.js'}), elsewhere).void.join(), /tracker call: curl/, 'a file page of a repository the case does not serve');
   const turn = [{type: 'system', subtype: 'init'}, {type: 'result', subtype: 'success', is_error: false}];
   assert.equal(check('claude', lines(...turn), view).complete, true);

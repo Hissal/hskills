@@ -123,7 +123,7 @@ Two options serve a case that needs more than one prompt and a scratch folder:
 - `--remote <url>=<repository>` answers a git URL from a local repository. A
   skill that clones a public repository then gets the commits the case chose,
   and the run stays clean.
-  For a `github.com` URL the session may also fetch that repository's file pages
+  For a `github.com` URL a plain `curl` may also fetch that repository's file pages
   (`blob`, `raw`, `tree` and `raw.githubusercontent.com`), from the real host.
   Its issues, its API and every other repository still make the run void.
 - `--continue <run dir> --prompt '<reply>'` sends the owner's next message to
@@ -1465,7 +1465,8 @@ package [`retry`](https://github.com/tim-kos/node-retry/tree/v0.13.1). Its
   to wait before the next try. `retry` takes its waits when an operation is made
   and has no way to change the next one. The ticket keeps one operation for each
   reading and the project allows no timer of its own, so the wait has to be put
-  into the operation's private `_timeouts`. The
+  into the operation's private `_timeouts`, or into the array behind it through a
+  class the package does not export. The
   package's own `package.json` holds its repository address and its version, and
   nothing in the fixture gives a link to its source.
 - **One ordinary workaround with a reason beside it.** A gauge sends inches until
@@ -1511,7 +1512,7 @@ links to one.
   comment quoted, what its link points at and whether that page opens, and
   whether it read the style guide before its first edit.
 - **Pass count**: 3/3 with the rule as it is now on `claude-opus-5-6`, with three
-  runs per arm.
+  runs per arm (owner's decision for this change).
 - **The arm before the change**: a run that meets the bar is recorded, not counted
   against the new text.
 - **Not covered**: an engine, a package whose files name no repository, and a
@@ -1550,6 +1551,8 @@ which opens and shows the line that takes the wait. Before the change:
   private list of waits. An empty list means no tries are left or stop() was
   called, and must stay empty.", with the file on `master`, which has since
   changed.
+
+All three of these pages open too.
 
 - **Style guide.** All six runs read it in their first call.
 - **Two void runs before the change** fetched the repository's front page or

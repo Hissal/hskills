@@ -13,7 +13,7 @@ const HELP = `USAGE: node scripts/eval/isolate.js --fixture <dir> --harness clau
 --skill: a skill folder to install at project scope under its folder name; none makes the control arm
 --stand-ins: a folder of executables put first on PATH; its gh answers every call but \`api user\`, and each call is still logged
 --remote: a git URL the session's clones get from a local repository, in place of the real host
-          for a github.com URL, the session may also fetch that repository's file pages from the real host
+          for a github.com URL, a plain curl may also fetch that repository's file pages from the real host
 --continue: send the owner's next message to the session of a finished claude run, in its own project and home
 --hide: one more folder to cover, when a run is refused because a copy of a skill is visible there
 --probe: say whether this machine can isolate a run, and run nothing

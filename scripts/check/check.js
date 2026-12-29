@@ -1,19 +1,10 @@
 #!/usr/bin/env node
 'use strict';
-// The collection check: node scripts/check/check.js [root]
-// Checks the tree at root (default: this repository) against
-// docs/skill-format.md. Prints one line per finding:
-//   FAIL <file>[:<line>] [<rule>] <message>
-//   WARN <file>[:<line>] [<rule>] <message>
-// and exits 1 on any FAIL. Warnings never fail the run.
 
 const path = require('path');
 const { load } = require('./collection');
 const rules = require('./rules');
 
-// run(root) checks one tree, prints its lines and returns the exit code. The
-// fixture runner calls it in its own process, so it never exits and reads the
-// environment afresh on every call.
 function run(root) {
   let collection;
   try {

@@ -1,32 +1,4 @@
 'use strict';
-// Fixture runner: node scripts/check/test/run.js
-// Each case in cases.js is written to a scratch git repository (untracked
-// unless the case stages files), the check runs on it, and
-// the exit code and the FAIL/WARN lines are compared with the case's
-// expectation. Message wording is never compared. The check must leave every
-// fixture file as written: it never rewrites the tree.
-//
-// agnix: a case runs against agnix-stub.js unless it sets `agnix`:
-//   { diagnostics, version, raw }  the stub's reply (see agnix-stub.js)
-//   'missing'                      no agnix installed
-//   'real'                         the pinned agnix from node_modules; the case
-//                                  is skipped, and said so, when it is absent
-//
-// A case runs the check inside this process (check.js's run), with the case's
-// environment and the stub answering for agnix, so it costs no Node start. A
-// case that sets `agnix` runs `node check.js <fixture>` as a child process
-// instead: those cases cover the command line, its exit code and the way the
-// check starts agnix. `--spawn` runs every case that way.
-//
-// `--only <text>` runs just the fixture cases whose name contains the text and
-// none of the suites below. It is for repeating one failing case: it says it
-// was partial, and the run a push needs is the one without it.
-//
-// It also runs babysit-pr's pr-wait tests (scripts/pr-wait/test/run.py) as
-// one case, skipped on Windows or without python3, and pr's pr-stack tests
-// (scripts/pr-stack/test/run.py) and prune-landed's prune-plan tests
-// (scripts/prune-landed/test/run.py) as one case each on every platform, skipped
-// only without Python 3, and failed for that in CI.
 
 const fs = require('fs');
 const path = require('path');
@@ -67,7 +39,6 @@ let failed = 0;
 let passed = 0;
 let skipped = 0;
 
-// Runs the check on one fixture and returns { status, stdout, stderr }.
 function runCheck(c, dir, env) {
   if (flags.spawn || c.agnix) return spawnSync(process.execPath, [CHECK, dir], { encoding: 'utf8', env });
   const saved = { env: Object.assign({}, process.env), log: console.log, exec: agnixRule.exec };
@@ -81,7 +52,6 @@ function runCheck(c, dir, env) {
   try {
     status = check.run(dir);
   } catch (e) {
-    // an uncaught error ends the command line with exit 1 and its stack
     status = 1;
     stderr = e.stack;
   } finally {
@@ -93,7 +63,6 @@ function runCheck(c, dir, env) {
   return { status, stdout: out.map((l) => l + '\n').join(''), stderr };
 }
 
-// An expectation line is "<fail|warn> <rule> <file>".
 const key = (level, rule, file) => level.toLowerCase() + ' ' + rule + ' ' + file;
 
 const scratch = tempDir('hskills-check-test-');
@@ -107,7 +76,6 @@ try {
     const dir = path.join(scratch, String(i));
     fs.mkdirSync(dir);
     git(dir, ['init', '-q']);
-    // history: earlier commits, each a whole tree, optionally tagged
     for (const h of c.history || []) {
       git(dir, ['rm', '-rqf', '--ignore-unmatch', '.']);
       write(dir, h.files);
@@ -122,10 +90,6 @@ try {
       git(dir, ['commit', '-q', '--allow-empty', '-m', 'fixture']);
     }
     write(dir, c.files || {});
-    // before: repository scripts run on the fixture first, as
-    // `node <script> <fixture>` (e.g. a generator); clean: they must leave
-    // the committed files unchanged
-    // a script that exits nonzero fails the case
     const preFailed = [];
     for (const script of c.before || []) {
       const pre = spawnSync(process.execPath, [path.join(REPO, script), dir], { encoding: 'utf8' });
@@ -139,7 +103,6 @@ try {
     else if (c.agnix) env.AGNIX_STUB = JSON.stringify(c.agnix);
     Object.assign(env, c.env);
 
-    // a file a before script deleted is not compared
     const written = Object.fromEntries(Object.keys(Object.assign({}, c.committed, c.files)).filter((f) => fs.existsSync(path.join(dir, ...f.split('/')))).map((f) => [f, fs.readFileSync(path.join(dir, ...f.split('/')))]));
     const res = runCheck(c, dir, env);
     const got = res.stdout.split('\n').map((l) => l.match(FINDING)).filter(Boolean).map((m) => key(m[1], m[3], m[2])).sort();
@@ -174,9 +137,6 @@ if (flags.only !== null) {
   }
   console.log('partial run: ' + cases.length + ' of ' + allCases.length + ' fixture cases and no other suite; run without --only before a push');
 } else {
-  // babysit-pr's bundled pr-wait has Python behaviour tests. pr-wait runs on
-  // Linux and macOS only (it locks with fcntl), so Windows skips them, as does a
-  // machine without python3.
   const PR_WAIT_TESTS = path.join(REPO, 'scripts', 'pr-wait', 'test', 'run.py');
   if (process.platform === 'win32') {
     skipped++;
@@ -195,7 +155,6 @@ if (flags.only !== null) {
     }
   }
 
-  // setup-project's bundled updates.sh has Node behaviour tests.
   const UPDATES_TESTS = path.join(REPO, 'scripts', 'setup-updates', 'test', 'run.js');
   const updates = spawnSync(process.execPath, [UPDATES_TESTS], { encoding: 'utf8' });
   if (updates.status === 0) {
@@ -206,9 +165,6 @@ if (flags.only !== null) {
     console.log('     ' + (updates.stderr || updates.stdout).trim().split('\n').slice(-20).join('\n     '));
   }
 
-  // pr's bundled pr-stack runs on every platform, Windows included, so its tests
-  // do too. Windows runners may name Python 3 `python` rather than `python3`.
-  // So do prune-landed's prune-plan tests.
   const python = ['python3', 'python'].find((cmd) => {
     const probe = spawnSync(cmd, ['-c', 'import sys; sys.exit(sys.version_info[0] != 3)'], { encoding: 'utf8' });
     return !probe.error && probe.status === 0;
@@ -218,7 +174,6 @@ if (flags.only !== null) {
     ['prune-plan', path.join(REPO, 'scripts', 'prune-landed', 'test', 'run.py')],
   ]) {
     if (!python && process.env.CI) {
-      // CI is where the Windows run is proved, so a missing Python fails there.
       failed++;
       console.log('FAIL ' + name + ' tests: Python 3 not found');
     } else if (!python) {

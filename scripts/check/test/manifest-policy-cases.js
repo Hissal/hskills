@@ -1,5 +1,4 @@
 'use strict';
-// #111: policy rules that read the manifest's lists.
 
 module.exports = ({ skill, tree }) => {
   const manifest = (data) => ({ 'collection.json': JSON.stringify(Object.assign({ core: [], packs: {}, expensive: [] }, data)) + '\n' });
@@ -20,7 +19,6 @@ module.exports = ({ skill, tree }) => {
       files: tree(skill('skills/core/alpha'), manifest({ core: ['skills/core/alpha'] })),
       expect: [] },
 
-    // ADR 0003: extension points name the need, never a pack's guide or skill.
     { name: '#111 a core skill naming a pack skill fails',
       files: tree(skill('skills/core/alpha', { body: '# alpha\n\nFor tests, call the `web-testing` skill.\n' }), skill('skills/packs/web/web-testing'),
         manifest({ core: ['skills/core/alpha'], packs: { web: ['skills/packs/web/web-testing'] } })),

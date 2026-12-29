@@ -1,11 +1,4 @@
 'use strict';
-// The automatic guide is the core guide published model-invoked (#77, #101):
-// onboarding-guide, the onboarding pack's one skill (#175). It is generated
-// from the core guide (skills/core/guide) by scripts/onboarding/generate.js
-// and committed. Only frontmatter and the Codex gate file may differ from
-// the core guide, and both must be what the generator writes. Every skill in
-// the onboarding pack's folder is held to this, so a renamed or second skill
-// there fails too. Silent until both guides exist.
 
 const gates = require('../../gates/gates');
 const guide = require('../../onboarding/guide');
@@ -27,8 +20,6 @@ module.exports = {
     } catch (e) {
       return [{ file: core.skillMd, message: 'cannot generate the automatic guide: ' + e.message }];
     }
-    // The generator's SKILL.md and Codex gate file; every other file it
-    // writes is a core guide file, compared byte for byte below.
     const expectedSkillMd = generated[guide.DIR + '/SKILL.md'];
     const expectedCodex = generated[guide.DIR + '/' + gates.CODEX_FILE];
     return autos.flatMap((auto) => {
@@ -50,8 +41,6 @@ module.exports = {
   },
 };
 
-// a skill's files other than SKILL.md and its Codex gate file (compared
-// above), keyed by path inside its folder
 function bundled(s) {
   return new Map(s.files.filter((f) => f !== s.skillMd).map((f) => [f.slice(s.dir.length + 1), f]).filter(([rel]) => rel !== gates.CODEX_FILE));
 }

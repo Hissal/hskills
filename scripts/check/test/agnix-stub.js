@@ -1,22 +1,11 @@
 #!/usr/bin/env node
 'use strict';
-// A stand-in for agnix in the fixture runner, so cases do not depend on the
-// real tool being installed. The runner points HSKILLS_CHECK_AGNIX here.
-// AGNIX_STUB (JSON, optional) shapes the reply:
-//   diagnostics: agnix JSON diagnostics, `file` relative to the checked root
-//   version:     the version reported (default: the pin in package.json)
-//   raw:         print this instead of JSON (a broken agnix)
-// The stub refuses the calls the check must never make: any autofix flag, no
-// `--format json`, or no `--config` file. It then prints non-JSON, which the
-// check reports as a warning, so the case fails on the unexpected finding.
 
 const fs = require('fs');
 const path = require('path');
 
 const PIN = require(path.join(__dirname, '..', '..', '..', 'package.json')).devDependencies.agnix;
 
-// The stub's answer to one call: { stdout, status }. The fixture runner calls
-// this directly for cases it runs in its own process.
 function reply(args, stubJson) {
   const opt = JSON.parse(stubJson || '{}');
   const config = args[args.indexOf('--config') + 1];

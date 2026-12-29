@@ -1,6 +1,4 @@
 'use strict';
-// Shared manifest view for checks and install tooling. Membership policy:
-// rules/pack-membership.js, plugin-paths.js and plugin-requirements.js (#110).
 const FILE = 'collection.json';
 
 function parse(text) {
@@ -16,7 +14,6 @@ function parse(text) {
     if (!valid) return { data: null, errors: [
       'expected exactly core and expensive skill-path arrays and a packs object of named skill-path arrays; see docs/skill-format.md',
     ] };
-    // Pack plugins are named hskills-<pack>, so a pack named core would share core's plugin name.
     if (Object.hasOwn(data.packs, 'core')) return { data: null, errors: [
       'pack name core is reserved: its plugin would share the core plugin name hskills-core; see docs/skill-format.md',
     ] };

@@ -1,8 +1,6 @@
 'use strict';
 const { keyIndex } = require('../frontmatter-value');
 
-// Plugin installs ignore paths:, so a plugin-listed skill using it would be
-// silently unlisted on that route (#110).
 module.exports = {
   id: 'plugin-paths',
   level: 'fail',

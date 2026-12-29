@@ -1,9 +1,6 @@
 'use strict';
 const { resolveSkills } = require('../metadata');
 
-// A plugin is closed under requirements: core resolves within core, a pack
-// within itself plus core (#77, owner answer 2). Requirements missing from the
-// whole tree are skill-requirements' finding, not this one.
 module.exports = {
   id: 'plugin-requirements',
   level: 'fail',

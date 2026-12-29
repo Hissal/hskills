@@ -1,6 +1,4 @@
 'use strict';
-// #246: examples shipped beside a JSON schema are validated against it, and a
-// schema may use only the keyword subset the check implements.
 const fs = require('fs');
 const path = require('path');
 
@@ -38,8 +36,6 @@ module.exports = ({ skill }) => {
       expect: ['fail schema-examples ' + ex('one')] },
   ];
 
-  // The delegating policy schema itself: a valid policy passes, and each
-  // broken shape the policy guide forbids fails.
   const policy = (p) => skill('skills/core/delegating', { files: { 'references/policy.schema.json': realSchema(), 'references/policy-examples/case.json': JSON.stringify(p) } });
   const caseFile = 'skills/core/delegating/references/policy-examples/case.json';
   const choice = { harness: 'claude-code', family: 'opus' };

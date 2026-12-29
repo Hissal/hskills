@@ -1,10 +1,4 @@
 'use strict';
-// Every harness must agree on whether a skill is model-invoked (#77, #99).
-// `disable-model-invocation` is the source; the Codex gate (agents/openai.yaml)
-// and the OpenCode gate (SKILL.md metadata) are generated from it by the gate
-// writer. A gate that is missing, unreadable or disagrees with the source
-// fails, so a skill is never user-invoked on one harness and model-invoked on
-// another. Gate parsing lives in scripts/gates/gates.js, shared with the writer.
 
 const gates = require('../../gates/gates');
 

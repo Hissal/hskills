@@ -1,13 +1,6 @@
 'use strict';
-// A dependency-free validator for the small JSON Schema (2020-12) subset the
-// collection's schemas use (#246). It implements only the keywords in
-// KEYWORDS; `unsupported(schema)` names any other keyword, so a schema never
-// relies on a keyword this file would silently ignore. To use a new keyword,
-// implement it in `validate` and add it here.
 
-// Annotations: read by people and editors, no effect on validation.
 const ANNOTATIONS = ['$schema', 'title', 'description'];
-// Assertions and applicators this validator implements.
 const ASSERTIONS = ['$defs', '$ref', 'type', 'const', 'enum', 'pattern', 'properties', 'required', 'additionalProperties', 'items', 'minItems', 'oneOf', 'anyOf'];
 const KEYWORDS = new Set([...ANNOTATIONS, ...ASSERTIONS]);
 const TYPES = new Set(['object', 'array', 'string', 'number', 'integer', 'boolean', 'null']);
@@ -26,8 +19,6 @@ const equal = (a, b) => {
 const REF = /^#\/\$defs\/([^/]+)$/;
 const ptr = (base, key) => base + '/' + String(key).replace(/~/g, '~0').replace(/\//g, '~1');
 
-// Problems with the schema itself: unsupported keywords, malformed keyword
-// values and $refs that name no definition. Returns ['<pointer>: <problem>'].
 function unsupported(root) {
   const out = [];
   const walk = (s, at) => {
@@ -62,8 +53,6 @@ function unsupported(root) {
   return out;
 }
 
-// Validates `value` against `schema` (assumed to pass `unsupported`).
-// Returns ['<instance pointer>: <problem>'], empty when valid.
 function validate(schema, value) {
   const run = (s, v, at) => {
     const out = [];
@@ -99,7 +88,6 @@ function validate(schema, value) {
   return run(schema, value, '#');
 }
 
-// A short form of the alternatives, for messages: {required:[x]} -> "x".
 const describe = (subs) => '[' + subs.map((s) => (s.required ? s.required.join('+') : JSON.stringify(s))).join(' | ') + ']';
 
 module.exports = { KEYWORDS, unsupported, validate };

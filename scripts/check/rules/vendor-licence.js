@@ -1,6 +1,4 @@
 'use strict';
-// Each source a skill is copied from has its licence in full at
-// licenses/<owner>/<repo>.txt.
 
 const { LOCK } = require('../../vendor/lock');
 

@@ -4,7 +4,6 @@ module.exports = {
   id: 'release-catalog',
   level: 'fail',
   check(c) {
-    // Subset trees with neither catalog do not publish release artifacts.
     if (!c.files.includes(FILE) && !c.files.includes(JSON_FILE)) return [];
     let reason;
     try {

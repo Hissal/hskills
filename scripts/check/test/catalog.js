@@ -1,5 +1,4 @@
 'use strict';
-// Exercise the writer and check CLIs against a real fixture tree.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');

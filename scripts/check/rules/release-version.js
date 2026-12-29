@@ -1,13 +1,10 @@
 'use strict';
-// Plugin manifest versions match the last release tag (#112), so installed
-// versions are truthful. Silent until the first release tag, like id-stability.
-// A release PR stamps the version it is about to tag: release-please records
-// it in the release manifest, so a version there newer than the tag is the
-// one expected.
+// release-please writes the next version to its manifest in the release PR,
+// before the tag exists:
+// https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md
 
 const RELEASE_MANIFEST = '.release-please-manifest.json';
 
-// x.y.z only; anything else is never newer
 const parts = (v) => (/^\d+\.\d+\.\d+$/.test(v) ? v.split('.').map(Number) : null);
 function newer(a, b) {
   const x = parts(a), y = parts(b);

@@ -1,17 +1,10 @@
 'use strict';
-// Each copied skill's folder carries the NOTICE.md that
-// scripts/vendor/notice.js generates from the lock and the licence area, so
-// the notice travels with plugin and folder installs. A skill adapted in its
-// own words has no lock entry; its NOTICE.md is hand-written and links each
-// source pinned to a full commit SHA (#157).
 
 const { copiedSkillOf } = require('../../vendor/lock');
 const { renderNotice, GENERATED } = require('../../vendor/notice');
 
 const FIX = 'run node scripts/vendor/notice.js';
 
-// A skill adapted in its own words (no lock entry) may carry a hand-written
-// NOTICE.md naming its sources. Returns why it is not one, or null.
 const SOURCE_LINK = /\]\((https:\/\/github\.com\/[^/)\s]+\/[^/)\s]+\/(?:blob|tree)\/([^/)\s]+)[^)\s]*)\)/g;
 function adaptedNoticeProblem(text) {
   if (text.startsWith(GENERATED)) return 'is a generated copy notice';
@@ -29,7 +22,7 @@ module.exports = {
     if (v.errors.length) return [];
     const out = [];
     for (const e of v.entries) {
-      if (!c.skills.some((s) => s.dir === e.skill)) continue; // vendor-lock reports it
+      if (!c.skills.some((s) => s.dir === e.skill)) continue;
       if (!c.files.includes(e.notice)) {
         out.push({ file: e.notice, message: 'copied skill has no NOTICE.md: ' + FIX });
       } else if (c.files.includes(e.licence) && c.text(e.notice) !== renderNotice(e, c.text(e.licence))) {

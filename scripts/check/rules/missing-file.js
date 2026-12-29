@@ -1,8 +1,4 @@
 'use strict';
-// A skill names its own files with relative Markdown links. Every link from a
-// Markdown file in the skill folder that lands inside that folder must reach a
-// file (or a folder holding one) in the collection. Ignored files do not
-// count: they never ship.
 
 const isInside = (dir, p) => p.startsWith(dir + '/');
 

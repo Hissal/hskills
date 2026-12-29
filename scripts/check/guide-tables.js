@@ -1,6 +1,4 @@
 'use strict';
-// The guide contract uses two-column Markdown tables headed Need | Target.
-// Keep parsing in the collection view so later guide rules can share it.
 function needsTables(skill) {
   const rows = [];
   let table = false;

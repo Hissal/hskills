@@ -1,18 +1,9 @@
 'use strict';
-// The personal steering source (spec 2, #118) never points at nothing (#112).
-// It is user-scope steering, linked into ~/.claude/CLAUDE.md and the global
-// AGENTS.md and loaded in every project, so no path in it resolves against
-// this repository: a relative or root-absolute Markdown link fails, because
-// it breaks once loaded from there, and paths in code are left alone. A skill
-// command (`/name` or Codex `$name`, optionally `<plugin>:`-qualified) fails
-// when that skill was in any release and no skill carries the name now; other
-// commands may be harness built-ins.
 
 const { links } = require('../collection');
 
 const STEERING = 'steering.md';
 
-// [{ word, line }] for every whitespace-separated word of code in the text
 function codeWords(text) {
   const out = [];
   let fence = null;

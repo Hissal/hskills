@@ -1,7 +1,6 @@
 'use strict';
-// Strict YAML loaders such as `npx skills` skip a skill whose plain
-// (unquoted) description contains ": ". Claude Code's loader tolerates it, so
-// the break is silent. Quoted and block-scalar descriptions are fine.
+// YAML does not allow ": " in an unquoted scalar, and a strict loader rejects it:
+// https://yaml.org/spec/1.2.2/#733-plain-style
 
 module.exports = {
   id: 'description-colon',
@@ -14,7 +13,6 @@ module.exports = {
       if (at < 0) continue;
       const first = s.frontmatter[at].slice('description:'.length).trim();
       if (/^["'|>]/.test(first)) continue;
-      // a plain scalar continues on following indented lines
       const value = [first];
       for (let i = at + 1; i < s.frontmatter.length && /^\s+\S/.test(s.frontmatter[i]); i++) value.push(s.frontmatter[i].trim());
       if (value.some((v) => v.includes(': '))) {

@@ -1,12 +1,7 @@
 'use strict';
-// Expensive workflows are user-invoked, so a costly workflow never starts
-// unasked (#77 owner answer 7, #111). The manifest's `expensive` list marks
-// them; only the allow-listed workflows may stay model-invoked. An invalid
-// manifest is collection-manifest's finding; this rule waits for it.
 
 const gates = require('../../gates/gates');
 
-// Expensive workflows other skills call through the Skill tool (#77 spec).
 const ALLOWED = new Set(['code-review', 'research']);
 
 module.exports = {

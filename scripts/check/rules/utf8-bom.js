@@ -1,5 +1,4 @@
 'use strict';
-// A UTF-8 BOM breaks frontmatter and shebang detection on some Linux tools.
 
 module.exports = {
   id: 'utf8-bom',

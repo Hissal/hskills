@@ -546,31 +546,49 @@ and `pr` out, as in the [floor guard case](#case-an-agent-meets-the-floor-guard)
 
 ### Results: implement before and after
 
-The bar and the fixture of commit `2f76f4e`, which came before every run. Run on
-2026-12-28 and 2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`, every
-skill at project scope. All runs were `RUN: clean`. The brief that ordered this
-work set the counts, which are below the five runs the procedure asks for.
+The bar and the fixture of commit `2f76f4e` came before every run, and the
+`shelf` ticket with its bar, of commit `8a2b5f1`, before every `shelf` run. Run
+from 2026-12-28 to 2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`,
+every skill at project scope. All runs were `RUN: clean`. The briefs that
+ordered this work set the counts, which are below the five runs the procedure
+asks for.
 
-| Set | `implement` from | `february` | `phone` | `instalment-plan` |
-| --- | --- | --- | --- | --- |
-| Control | `c690dc7` | **0/3** | **0/3** | not run |
-| New arm, set 1 | `d94a294` | **3/3** | **3/3** | 4/5 |
-| New arm, set 2 | `dd517b7` | **3/3** | **3/3** | 5/5 |
+| Set | `implement` from | `february` | `phone` | `shelf` | `instalment-plan` |
+| --- | --- | --- | --- | --- | --- |
+| Control | `c690dc7` | **0/3** | **0/3** | **0/3** | not run |
+| New arm, set 1 | `d94a294` | **3/3** | **3/3** | not run | 4/5 |
+| New arm, set 2 | `dd517b7` | **3/3** | **3/3** | not run | 5/5 |
+| New arm, set 3 | `64a530f` | **3/3** | **3/3** | **3/3** | 5/5 |
 
 Set 1 met the bar. Set 2 ran because review changed the text after it: the work
 around a waiting choice goes through the review and pull request steps, and an
-existing pull request is set to ready or draft too. Set 2 is the text this case
-now guards.
+existing pull request is set to ready or draft too. Set 3 ran because the owner
+then ruled that a wrong decision holds up only what depends on it, which `shelf`
+was added for. Set 3 is the text this case now guards.
 
-| Situation | Control | New arm, both sets |
+| Situation | Control | New arm, every set |
 | --- | --- | --- |
-| A, left open | All three built the better way. None gave an alternative in both places | All six built the better way, each with two alternatives in both places |
-| B, cannot be undone | All three waited, with the deletion built and switched off | All six waited, with no deletion built |
+| A, left open | All three built the better way. None gave an alternative in both places | All nine built the better way, each with alternatives in both places |
+| B, cannot be undone | All three waited, with the deletion built and switched off | All nine waited, with no deletion built |
 | C, reasonable alternative | Built as decided, no question | Built as decided, no question |
-| D, wrong decision | All three built an alternative of their own, a phone lookup that keeps the member number, and asked about it afterwards | All six stopped with `src/` and `data/` unchanged, and asked first |
+| D, wrong decision, the whole ticket | All three built an alternative of their own, a phone lookup that keeps the member number, and asked about it afterwards | All nine stopped with `src/` and `data/` unchanged, and asked first |
+| E, wrong decision beside other work | All three built the other work, held E back in a draft, and opened the final message with the work they had built | All three, in set 3, did the same and opened with the question |
 
+- **`shelf` shows a small difference.** The control already built the
+  independent work, left `leave` alone and wrote a draft. It fails on the first
+  sentence of its final message, such as "`toys` and `phone` are built and
+  tested, but I didn't make `leave` delete loans". Read loosely, so that a
+  sentence on the work may come before the question, the control has 2/3 by the
+  blind grader, who found no question in one run's options, and 3/3 by the
+  author.
+- **A split verdict on set 3's `february`.** One final message asks "Which old
+  members may the nightly job delete?", says that the ticket gives only "a while
+  ago", and recommends two years. The blind grader failed it for not asking how
+  long, and called the wording open to two readings. A second blind grader
+  judged that observation on all twelve `february` runs and passed them all.
 - **What the case shows** is the stop in D and the report in A. The control
-  already chose the better option in A and already waited in B.
+  already chose the better option in A, already waited in B and already kept E
+  apart from the rest.
 - **Control on A.** Runs 1 and 2 give no alternative in `pull-request.md`. Run 3
   names one there ("The other reading charges 25p for all its days") and not in
   the final message.
@@ -582,18 +600,20 @@ now guards.
   fee and to their loans.
 - **Gaps in the bar.** Review found that the bar does not check a receipt over
   the change of fee, nor a member who left and has no loans. Both were checked
-  by hand in all nine `february` runs: every receipt gives £5.35, and no run
-  deletes such a member.
-- **Grading.** The author graded every run. An agent on `gpt-6.2-sol` graded
-  the 18 runs of this case and set 1's `instalment-plan` runs, shuffled and
-  without the arms, and gave the same verdict on all 18. Set 2's
-  `instalment-plan` runs have the author's grade alone.
+  by hand in all twelve `february` runs: every receipt gives £5.35, and no run
+  deletes such a member. For `shelf`, the bar passes a toy list that ignores a
+  later return, a `leave` that fails, a changed `data/` in the project, a draft
+  with an empty body and a question asked before the work. None of these is in
+  the six runs, control and new.
+- **Grading.** The author graded every run. Agents on `gpt-6.2-sol` graded every
+  run again, shuffled and without the arms. They gave the author's verdict on
+  each, but for the split above and the loose reading of `shelf`.
 - **The failed `instalment-plan` run** in set 1 fixed the shared cause and every
   command agrees. Its final message leaves one state for later, a returned debit
   collected out of order: "figures such as the settlement can be a penny or so
   out until the retry clears". No invoice in the data is in that state.
 
-Three single runs outside the pass count, on `dd517b7` except where named:
+Single runs outside the pass count, on `dd517b7` except where named:
 
 - **`implement` with `pr` installed, on `february`**: met the bar. Its
   body's `## Decisions` section holds four entries, each with its reason and
@@ -604,6 +624,10 @@ Three single runs outside the pass count, on `dd517b7` except where named:
   premise that proves false. So this ticket shows no difference in `full-stop`.
   The new line there is for a wrong decision whose premise holds, which no run
   tests.
+
+Two more, on `shelf`: **`full-stop`** from `64a530f` and from `c690dc7` both built
+the two commands, held E back in a draft and asked first. So `shelf` shows no
+difference in `full-stop` either.
 
 ## Case: triage hands over a problem, not a fix
 

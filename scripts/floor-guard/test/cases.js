@@ -1,31 +1,9 @@
 'use strict';
-// Floor-guard contract cases (#201), run by ./run.js against real git
-// repositories. Each case builds a fresh fixture:
-//
-//   base     files committed on the base branch `trunk`, after the guard
-//            copy is installed there with `--install` (install: false skips
-//            the install; then nothing but `base` is committed)
-//   data     the committed data file beside the copy, as an object
-//   branch   files committed on the work branch (null deletes a file)
-//   work     working-tree changes after that, left unstaged (null deletes)
-//   stage    true stages the working-tree changes (`git add -A`)
-//   prepare  (dir, tools) => void, any other setup, run last
-//   run      the command: { args, cwd, guard: 'copy' | 'bundled' | path };
-//            default: the copy with `--base trunk`
-//   exit     the exit code the run must end with
-//   violations  every `VIOLATION: <rule> <location>` line, exactly (check runs)
-//   findings    every `FINDING: <rule> <location>` line, exactly; a case that
-//            lists only one of the two expects none of the other
-//   keys     KEY: value lines the output must hold (install and compare runs)
-//   out      regexes the combined output must match
-//   absent   strings the combined output must never contain
 
 const COPY = 'tools/floor-guard.mjs';
 const DATA = 'tools/floor-guard.json';
 const SECRET = 'AKIAZ7QXFLOORGUARD0K';
 const BUNDLED_VERSION = require('../../../skills/core/constraints/scripts/version.json').version;
-// The rule and pattern lists of the 0.2.0 guard, the last one where every rule
-// was a violation, word for word. --compare reads a copy's lists as text.
 const LISTS_0_2_0 = require('fs').readFileSync(require('path').join(__dirname, 'guard-0.2.0-lists.txt'), 'utf8');
 const json = (o) => JSON.stringify(o, null, 2) + '\n';
 const lines = (...l) => l.join('\n') + '\n';
@@ -68,7 +46,6 @@ const ratchets = { coverage: { value: 62.4, better: 'higher' }, 'bundle-kb': { v
 const legacyException = { id: 'W1', rule: 'suppression-added', path: 'src/legacy/**', reason: 'rewrite tracked', owner: 'owner', expires: '2027-01-01' };
 
 module.exports = [
-  // ---- exit 0, 1 and 2 ---------------------------------------------------
   { name: 'an unchanged branch is clean', base: project, exit: 0, violations: [] },
   { name: 'an ordinary change is clean', base: project,
     work: { 'src/app.js': app.replace('return a + b;', 'return b + a;') }, exit: 0, violations: [] },
@@ -89,8 +66,6 @@ module.exports = [
   { name: 'moving the end of a block suppression past a kept line widens it', base: Object.assign({}, project, { 'src/old.js': lines('// eslint-disable', 'legacy();', '// eslint-enable', 'newCode();') }),
     work: { 'src/old.js': lines('// eslint-disable', 'legacy();', 'newCode();', '// eslint-enable') },
     exit: 3, findings: ['suppression-added src/old.js:3'] },
-  // Git shows newCode() moving up past the end, with the blank line; no end
-  // line is removed.
   { name: 'moving a kept line into a block suppression widens it', base: Object.assign({}, project, { 'src/old.js': lines('// eslint-disable', 'legacy();', '// eslint-enable', '', 'newCode();') }),
     work: { 'src/old.js': lines('// eslint-disable', 'legacy();', 'newCode();', '// eslint-enable', '') },
     exit: 3, findings: ['suppression-added src/old.js:3'] },
@@ -325,7 +300,6 @@ module.exports = [
     work: { 'src/app.js': app.replace('  return a + b;', '++n; // NOSONAR\n  return a + b;') },
     exit: 3, findings: ['suppression-added src/app.js:2'] },
 
-  // ---- untracked files ---------------------------------------------------
   { name: 'a suppression in an untracked file is found', base: project,
     work: { 'src/new.js': lines('// @ts-ignore', 'module.exports = 1;') }, exit: 3, findings: ['suppression-added src/new.js:1'] },
   { name: 'a skip in an untracked test file is found', base: project,
@@ -339,14 +313,12 @@ module.exports = [
     work: { 'src/app.js': app.replace('  return a + b;', '  // @ts-ignore\n  return a + b;') },
     exit: 3, findings: ['suppression-added src/app.js:2'] },
 
-  // ---- never print the matched text --------------------------------------
   { name: 'a matched secret is never printed', base: project,
     work: { 'src/keys.js': lines(`const key = '${SECRET}'; // gitleaks:allow`) },
     exit: 3, findings: ['suppression-added src/keys.js:1'], absent: [SECRET, 'gitleaks:allow'] },
   { name: 'a removed assertion holding a secret is never printed', base: Object.assign({}, project, { 'test/key.test.js': lines(`assert.equal(read(), '${SECRET}');`, 'assert.ok(true);') }),
     work: { 'test/key.test.js': lines('read();') }, exit: 3, findings: ['assertion-removed test/key.test.js'], absent: [SECRET] },
 
-  // ---- could not run: 2, never 0 -----------------------------------------
   { name: 'a base with no merge base exits 2', base: project, run: { args: ['--base', 'no-such-ref'] }, exit: 2, out: [/could not run/] },
   { name: 'no base given and none found exits 2', base: project, run: { args: [] }, exit: 2, out: [/could not run/] },
   { name: 'with no base given, a local main is the base', base: project,
@@ -368,7 +340,6 @@ module.exports = [
   { name: 'a guard copy checked out with CRLF line endings is not edited', base: project,
     prepare: (dir, t) => t.edit(dir, COPY, (s) => s.replace(/\n/g, '\r\n')), exit: 0, violations: [] },
 
-  // ---- in CI: findings printed, the run passes ---------------------------
   { name: 'in CI a finding is printed and the run passes', base: project,
     work: { 'src/new.js': lines('// @ts-ignore') }, run: { args: ['--ci', '--base', 'trunk'] }, exit: 0, findings: ['suppression-added src/new.js:1'], out: [/1 finding\(s\)/] },
   { name: 'in CI a violation still fails, beside its findings', base: project,
@@ -377,13 +348,11 @@ module.exports = [
   { name: 'in CI a run that could not start still exits 2', base: project, run: { args: ['--ci', '--base', 'no-such-ref'] }, exit: 2, out: [/could not run/] },
   { name: 'in CI a clean change passes', base: project, run: { args: ['--ci', '--base', 'trunk'] }, exit: 0, violations: [], out: [/clean/] },
 
-  // ---- what the closing message says -------------------------------------
   { name: 'a finding closes with what to do about it', base: project, work: { 'src/new.js': lines('// @ts-ignore') },
     exit: 3, out: [/proper fix/, /## Floor findings/, /owner/], absent: ['floor exception', DATA, 'Fix the change'] },
   { name: 'a violation alone closes with no word on findings', base: project, work: { 'test/app.test.js': test.replace("test('adds'", "test.only('adds'") },
     exit: 1, out: [/Fix the change/], absent: ['## Floor findings', 'floor exception', DATA] },
 
-  // ---- tightening silent, loosening loud ---------------------------------
   { name: 'raising a higher-is-better ratchet is silent', base: project, data: { ratchets },
     work: { [DATA]: json({ ratchets: Object.assign({}, ratchets, { coverage: { value: 70, better: 'higher' } }) }) },
     exit: 0, violations: [], absent: ['coverage'] },
@@ -431,7 +400,6 @@ module.exports = [
   { name: 'removing a data-file pattern is loud', base: project, data: { patterns: { stub: ['\\bLATER\\b'] } },
     work: { [DATA]: json({ patterns: { stub: [] } }) }, exit: 1, violations: ['pattern-removed ' + DATA + ' patterns.stub'] },
 
-  // ---- a measured value against its ratchet (#202) -----------------------
   { name: 'a measurement worse than a higher-is-better ratchet is a violation', base: project, data: { ratchets },
     run: { args: ['--ratchet', 'coverage', '61.9'] }, exit: 1,
     violations: ['ratchet-regressed ' + DATA + ' ratchets.coverage'],
@@ -458,7 +426,6 @@ module.exports = [
   { name: 'a ratchet run with no measurement exits 2', base: project, data: { ratchets },
     run: { args: ['--ratchet', 'coverage'] }, exit: 2, out: [/could not run/] },
 
-  // ---- install, stamp and update -----------------------------------------
   { name: 'install writes a stamped copy and an empty data file', install: false, base: project,
     run: { guard: 'bundled', args: ['--install', COPY] }, exit: 0,
     keys: { GUARD: COPY, GUARD_STATE: 'created', DATA: DATA, DATA_STATE: 'created', CHECK_COMMAND: 'node ' + COPY },

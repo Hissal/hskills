@@ -6,7 +6,7 @@ Read on 2026-10-09 from the local clone `C:\dev\skills\mattpocock-skills-unity` 
 
 Conventions in this file:
 
-- Vocabulary is the collection's [GLOSSARY.md](../../GLOSSARY.md): **core**, **pack**, **always-on**, **model-invoked**, **user-invoked**, **address**, **candidate**, **mechanism**.
+- Vocabulary is the collection's [GLOSSARY.md as it stood then](https://github.com/Hissal/hskills/blob/fd76c25bed9fb74f99b6da0dfe74a373b6dad181/GLOSSARY.md): **core**, **pack**, **always-on**, **model-invoked**, **user-invoked**, **address**, **candidate**, **mechanism**.
 - **Every recommendation is proposed.** The owner decides in the theme sessions.
 - *Inference:* marks a claim reasoned from the sources rather than stated by them.
 - **Idle context cost** is an estimate: description characters / 4, plus about 5 tokens for the name (*inference*, a rough heuristic, not a tokenizer count). User-invoked skills cost 0 in Claude Code, per the glossary's definition of user-invoked. Whether Codex lists a `policy.allow_implicit_invocation: false` skill's description in context was not checked here: marked "Codex: unverified".

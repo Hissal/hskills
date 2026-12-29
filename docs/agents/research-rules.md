@@ -4,10 +4,10 @@ Use this when adding or updating `research/` notes and source ledgers. The [main
 
 ## Research notes
 
-- State the question or ticket, its connection to the blueprint, the read date and the report's status. Use the repository's vocabulary. Examples: [package-shipped vendor knowledge](../../research/package-shipped-knowledge.md) and [guard approval portability](../../research/guard-approval-portability.md); vocabulary: [GLOSSARY.md](../../GLOSSARY.md).
+- State the question or ticket, the decision it feeds, the read date and the report's status. Use the repository's vocabulary. Examples: [package-shipped vendor knowledge](../../research/package-shipped-knowledge.md) and [guard approval portability](../../research/guard-approval-portability.md); vocabulary: [GLOSSARY.md](../../GLOSSARY.md).
 - Present findings with evidence, implications and remaining questions. Distinguish source observations, inference, proposals and owner decisions. A source-reading finding does not establish installed runtime behavior. The [package-shipped knowledge report's evidence boundaries](../../research/package-shipped-knowledge.md#evidence-and-boundaries) defines those distinctions; the [guard portability report](../../research/guard-approval-portability.md) separates findings, design inferences and remaining verification.
 - Record what was inspected and what was executed, including important things not tested. Identify version and platform limits rather than generalizing a source snapshot to every release or installation. Both reports above do this; the package-shipped report also separates repository HEAD from published package contents.
-- Keep recommendations explicitly proposed and unresolved policy with the owner. Link the deciding record when describing adoption. The [package-shipped report](../../research/package-shipped-knowledge.md) leaves adoption to the owner; the [maintenance ledger](../../research/ledgers/maintenance-tooling.md) labels all recommendations proposed. The [glossary's Ledger and Theme definitions](../../GLOSSARY.md#building-the-collection) distinguish investigation from decisions.
+- Keep recommendations explicitly proposed and unresolved policy with the owner. Link the deciding record when describing adoption. The [package-shipped report](../../research/package-shipped-knowledge.md) leaves adoption to the owner; the [maintenance ledger](../../research/ledgers/maintenance-tooling.md) labels all recommendations proposed. Investigation ends in a ledger; the owner decides in a theme (both under [Source ledgers](#source-ledgers)).
 
 ## Citations
 
@@ -17,7 +17,7 @@ Use this when adding or updating `research/` notes and source ledgers. The [main
 
 ## Source ledgers
 
-Keep per-source candidate inventories in `research/ledgers/`. A ledger is a proposed input to theme decisions, not an adoption list. Follow the [maintenance ledger](../../research/ledgers/maintenance-tooling.md) and [pstack ledger](../../research/ledgers/pstack.md), using the [glossary's Ledger definition](../../GLOSSARY.md#building-the-collection):
+A ledger lists one source's candidates: single skills or mechanisms (hooks, scripts, checks and the like) under consideration. Keep ledgers in `research/ledgers/`. A ledger is a proposed input to theme decisions, not an adoption list; a theme is a cluster of candidates from across ledgers that compete for or share one job, decided together. Follow the [maintenance ledger](../../research/ledgers/maintenance-tooling.md) and [pstack ledger](../../research/ledgers/pstack.md):
 
 - Open with the research ticket and destination theme, read date, repository pins and licences, inspection method and execution limits. Give an overview of what the sources ship and their relevance to the owner.
 - Give candidates stable numbered entries and an index so later themes can cite them. For each candidate record what it is and its source, kind, proposed address, fit, misfit, copy/adapt/idea-only treatment, overlap, idle-context cost and a proposed recommendation. This is the repeated entry shape in both example ledgers.

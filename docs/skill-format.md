@@ -47,7 +47,8 @@ with exactly these three required fields:
 - `core`: an array of core skill paths.
 - `packs`: an object mapping pack names to arrays of skill paths. A pack is a
   named list; onboarding is a one-skill list containing the automatic guide,
-  `onboarding-guide`.
+  `onboarding-guide`. A pack can be narrower than a domain, so two people on
+  one project may take different packs.
 - `expensive`: an array of skill paths of expensive workflows (see
   [GLOSSARY.md](../GLOSSARY.md)), each set by the skill's own spec. It grants no
   membership. An expensive workflow is user-invoked unless it is `code-review`
@@ -154,6 +155,8 @@ Its text also reads right for anyone who installs it. The Standards reviewer jud
 ## Missing project facts
 
 A skill that needs a project fact with no default, and finds none in the project's configuration (the files linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`), tells the user to run `/setup-project`. A fact with a default is never missing: an absent value means the owning skill's default ([#34](https://github.com/Hissal/hskills/issues/34#issuecomment-6124395889)).
+
+Project configuration holds facts a project states about itself. A skill takes no preference switches by default; an exception is decided explicitly, as the user-scoped [delegation policy](../skills/core/delegating/references/POLICY.md) was.
 
 ## Line endings
 
@@ -346,7 +349,7 @@ measured” with the reason and continues successfully.
 The `idle-cost` warning fires above 500 tokens for the always-on source,
 1,000 for core descriptions, or 1,000 for one pack's descriptions. Equality
 passes; warnings leave the exit code zero unless another rule fails.
-Review growth when a warning appears.
+When it warns, cut something, or raise the figure on purpose.
 
 Tripwire fixtures may set `alwaysOnPath` and assert figure text with `output`
 (an array of expected stdout substrings); the runner clears an inherited
@@ -560,6 +563,11 @@ process, the pack skill holds what differs in its domain.
 
 A pack skill that needs another pack's knowledge asks through an extension point
 too.
+
+A pack layers on the skills that the maker of a framework or tool publishes for
+it, and never duplicates them. It ships no generic way to drive a live game: each
+game project writes its own play route (how to reach a state, give input and read
+state back).
 
 ## Hard requirements at runtime
 

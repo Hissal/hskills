@@ -27,7 +27,7 @@ When the project's choices change what its seed says (its own label rows, multi-
 
 ## Text inside other files
 
-The `## Agent skills` block, `docs/agents/vendor-sources.md` and a pack's fact file take their fixed wording from [the block](agent-skills-block.md), [vendor sources](vendor-sources.md) and the pack's `SETUP.md`. Where the wording differs from today's, `updates.sh --log <that shipped file>` tells older shipped text, which is behind, from the project's own, which stays.
+The `## Agent skills` block, `docs/agents/vendor-sources.md` and a pack's fact file take their fixed wording from [the block](agent-skills-block.md), [vendor sources](vendor-sources.md) and the pack's `SETUP.md`. For each one the project has, always run `updates.sh --log <that shipped file>`: it prints every change to the shipped text. Wording from before a change, or without a sentence that one added, is behind. The project's own wording stays.
 
 ## The offer
 

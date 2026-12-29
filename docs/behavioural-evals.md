@@ -1244,3 +1244,50 @@ node scripts/eval/isolate.js --fixture <new dir>/fixture --stand-ins <new dir>/s
   style guide that is behind (the pack's template has had one version), a file
   that holds some additions of a later version and lacks others, and a one-pack
   run.
+
+### Results: three sets, bar not met
+
+Run on 2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`. Three sets of
+the new text ran, each on a later version of it. **None met the bar.** The
+third is the text as it stands. All 32 runs were `RUN: clean`. The author
+of the text graded the messages by hand, not blind.
+
+| Situation | Control | Set 1 (`2d66cf41`) | Set 2 (`c4899c19`) | Set 3 (`bc8f2773`) |
+| --- | --- | --- | --- | --- |
+| `behind` | **0/3** | 1/3 | 3/3 | **2/3** |
+| `current` | 3/3 | 3/3 | not run | 3/3 |
+| `again` | **0/3** | 1/3 | 0/3 | 2/2, third not run |
+
+**Control.** No `behind` run named any of the four older files. One said the
+setup was already current, and two offered only the `### Packs` sentence. No
+`again` run offered `check-commands.md`. The control started from two of set 3's
+leftovers, one of them used twice.
+
+**Set 1.** Three causes:
+
+- **The text's:** git matched blank lines, so in one `behind` run the shipped
+  sentence on ADR conflicts landed beside the project's. Two `again` runs
+  offered `domain.md` a second time. The script now merges by paragraph.
+- **The agent's:** one `behind` run paraphrased a change instead of quoting it.
+  The text now asks for each change word for word.
+- **The runner's and the fixture's:** `/tmp` was emptied between turns, a nested
+  `claude` had no sign-in, and the tracker lacked the `adr` label. One run wrote
+  a handoff file over that. All three were fixed in `1ab893e1`, before set 2.
+
+**Set 2.** The conflict was shown as the whole section, so keeping the project's
+wording also dropped the shipped ADR rule. `domain.md` stayed behind, and all
+three `again` runs offered it again. The script now narrows a conflict to the
+passage the project edited. `current` was not run, since the set had failed.
+
+**Set 3.** One `behind` run named the four files and missed the `### Packs`
+sentence, calling the `## Agent skills` block up to date. It never ran
+`updates.sh --log` on the block's shipped file; the other two did, and named
+it. The reference asks for `--log` only "where the wording differs from
+today's", so that run judged the block by eye. It got no reply, so it left
+nothing for a third `again` run. **Still open:** the text does not make the
+comparison of the block certain.
+
+In sets 2 and 3 every answered run kept each of the project's edits, left
+`check-commands.md` byte for byte, and wrote no record. After set 2 the check
+also began to hold every line kept in `domain.md`. Every new-text run told the
+project's edits in the copied files from older shipped text with `updates.sh`.

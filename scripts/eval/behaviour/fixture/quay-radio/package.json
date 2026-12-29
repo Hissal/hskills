@@ -1,0 +1,7 @@
+{
+  "name": "quay-radio",
+  "version": "1.4.0",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test" }
+}

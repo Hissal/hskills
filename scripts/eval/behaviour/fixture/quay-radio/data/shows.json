@@ -1,0 +1,6 @@
+[
+  { "name": "Night Watch", "presenter": "Omar", "kind": "music" },
+  { "name": "The Allotment", "presenter": "Bea", "kind": "talk" },
+  { "name": "Harbour News", "presenter": "Lena", "kind": "news" },
+  { "name": "Vinyl Attic", "presenter": "Joon", "kind": "music" }
+]

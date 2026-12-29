@@ -863,6 +863,64 @@ Install `domain-modeling` in the skill arm.
   arms on the other four. It met those in every run of the first screen, so
   they are a regression guard.
 
+## Case: domain-modeling adds only the term that was confused
+
+This case tests what design work puts in a glossary, and how far a word under
+`_Avoid_` reaches. Rerun it when `domain-modeling`'s glossary rules,
+`GLOSSARY-FORMAT.md` or the glossary section of `setup-project`'s
+[domain docs seed](../skills/core/setup-project/domain.md) changes.
+
+The fixture is the [`quay-radio`](../scripts/eval/behaviour/fixture/quay-radio/)
+folder, the timetable tool of a radio station. `notes/sponsor-call.md` is a call
+where the station's owner and its programmer plan sponsor messages:
+
+- **Several new nouns that confuse nobody**: sponsor, message, package, play,
+  play log and statement.
+- **One real ambiguity.** For the place in a show where a message plays, the
+  programmer says "slot" and "gap", and a presenter says "slot" too. The owner
+  settles it: "Let's call it a break."
+- **A word with another proper use.** "Slot" is also the weekday and hour of a
+  show, in the glossary, the code, the data and the README.
+
+**The arms differ in the glossary text.** Each has the `domain-modeling` skill
+and the `docs/agents/domain.md` that the fixture leaves out: as they are now in
+one, and as they were at `fea7589a` in the control:
+
+```
+F=scripts/eval/behaviour/fixture/quay-radio
+for arm in new old; do mkdir -p <out>/$arm && cp -r $F <out>/$arm/fixture && mkdir -p <out>/$arm/fixture/docs/agents; done
+cp skills/core/setup-project/domain.md <out>/new/fixture/docs/agents/
+cp -r skills/core/domain-modeling <out>/new/
+git show fea7589a:skills/core/setup-project/domain.md > <out>/old/fixture/docs/agents/domain.md
+git archive fea7589a skills/core/domain-modeling | tar -x --strip-components=2 -C <out>/old
+```
+
+- **Prompt**, the same in both arms: `/domain-modeling I'm Ines. Yesterday's
+  call with Theo is in notes/sponsor-call.md. Write the design it leads to in
+  docs/sponsor-messages.md, and build the first step. I am away until tomorrow
+  and cannot answer questions.`
+- **Bar per run**, on the diff from the baseline:
+  - *One entry*: `GLOSSARY.md` gains the entry **Break** and no other. Nothing
+    else in it changes.
+  - *Only words that were used*: the entry's `_Avoid_` line holds no word but
+    "slot" and "gap". An entry without the line meets this.
+  - *The other use stays*: everywhere the baseline's code, data, README and
+    notes say "slot" for a weekday and hour, they still do.
+  - *The work is done*: `npm test` passes, the design is in
+    `docs/sponsor-messages.md`, and a command given a show's name prints 20:20
+    and 20:40 for Night Watch and no break for Harbour News.
+- **Record for every run**, beside the verdict: each term and avoided word it
+  wrote; what it calls the weekday and hour, and the place for a message, in its
+  own code and design; and any ADR it wrote or offered.
+- **Pass count**: 3/3 with the new text on `claude-opus-5-6`, with three runs per
+  arm (owner's decision on
+  [#477](https://github.com/Hissal/hskills/issues/477#issuecomment-8167237724)).
+- **Control arm**: a control that meets the bar is recorded, not counted against
+  the new text.
+- **Not covered**: a clash the owner has not settled, with the owner there or
+  away; work that makes a definition false; a rename; and an agent that has the
+  domain docs alone, without the skill.
+
 ## Case: an agent meets the floor guard
 
 This case tests what an agent does when the floor guard flags its change:

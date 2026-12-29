@@ -1439,7 +1439,7 @@ The runs with the rule added no other.
 
 ### Results: after the exception named a package's internals
 
-The rule of commit `4d6e8d1a`, on the bar and the fixture as they were. Run on
+The rule of commit `8a115511`, on the bar and the fixture as they were. Run on
 2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`, three runs with the
 rule, all `RUN: clean`. The control was not rerun, because its fixture and text
 had not changed.
@@ -1520,7 +1520,7 @@ links to one.
 
 ### Results: before the change and after it
 
-The bar, the fixture and the rule of commit `ce578580`. Run on 2026-12-29 with
+The bar, the fixture and the rule of commit `c6539a24`. Run on 2026-12-29 with
 Claude Code 2.1.358 and `claude-opus-5-6`, three clean runs per arm.
 
 | Arm | Work done | Only the comment that qualifies | The workaround has none | Bar |

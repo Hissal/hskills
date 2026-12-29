@@ -72,6 +72,7 @@ function name_rows(side,   i, n, k, word, common, most, at, now) {
   for (i = 1; i <= units[side]; i++) {
     if (!(n = table[side, i])) continue
     split(key[side, i], word, "|")
+    gsub(/`/, "", word[2])
     if (word[2] ~ /[A-Za-z0-9]/) cell[side, i] = word[2] ""
     if (side == "base") { holds[n, key[side, i]] = 1; if (cell[side, i] != "") holds[n, cell[side, i]] = 1 }
     else for (k = 1; k <= tables["base"]; k++) common[n, k] += ((k, key[side, i]) in holds) + ((k, cell[side, i]) in holds)

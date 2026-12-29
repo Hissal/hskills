@@ -200,6 +200,9 @@ try {
     // Also when the project gave the table a header of its own.
     const captioned = merge(table('| `filed` | robots only |', '| `triage` | our triage |').replace('| Role | Label |', '| Role | Our label |'), table('| `triage` | our triage |'), table('| `triage` | our triage |', '| `filed` | `filed` |'));
     for (const side of [captioned.project, captioned.shipped]) once(side, '| `filed` |');
+    // Or wrote the name without its backticks.
+    const plain = merge(table('| filed | robots only |', '| `triage` | our triage |'), table('| `triage` | our triage |'), table('| `triage` | our triage |', '| `filed` | `filed` |'));
+    for (const side of [plain.project, plain.shipped]) assert.equal(side.match(/^\| `?filed`? \|/gm).length, 1, side);
     // Only in that table: another one may name the same thing.
     const owners = '\n| Role | Owner |\n| --- | --- |\n| `filed` | Build team |\n';
     const two = merge(table('| `filed` | robots only |', '| `triage` | our triage |') + owners, table('| `triage` | our triage |'), table('| `triage` | our triage |', '| `filed` | `filed` |'));

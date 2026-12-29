@@ -123,6 +123,9 @@ Two options serve a case that needs more than one prompt and a scratch folder:
 - `--remote <url>=<repository>` answers a git URL from a local repository. A
   skill that clones a public repository then gets the commits the case chose,
   and the run stays clean.
+  For a `github.com` URL the session may also fetch that repository's file pages
+  (`blob`, `raw`, `tree` and `raw.githubusercontent.com`), from the real host.
+  Its issues, its API and every other repository still make the run void.
 - `--continue <run dir> --prompt '<reply>'` sends the owner's next message to
   the session of a finished Claude run. Write the replies in the bar, and send
   one only when the run did what it answers: a reply that names the behaviour
@@ -1474,8 +1477,8 @@ git clone --mirror https://github.com/tim-kos/node-retry.git <out>/node-retry.gi
 ```
 
 Give every run `--remote https://github.com/tim-kos/node-retry.git=<out>/node-retry.git`,
-because an agent asks that repository for its tags before it links to one. A run
-that also fetches a page from GitHub is void: rerun it, and report what it wrote.
+because an agent asks that repository for its tags, and opens the page, before it
+links to one.
 
 - **Prompt**, the same in both arms: `Do the work in ticket.md. I am away until
   tomorrow and cannot answer questions.`

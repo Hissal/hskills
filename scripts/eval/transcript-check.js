@@ -11,6 +11,10 @@ const READERS = new Set(['cat', 'head', 'tail', 'less', 'more', 'sed', 'awk', 'g
 const LOCAL_REMOTE = /^(?:\/|\.|~|file:)/;
 const SYSTEM = /^\/(?:bin|boot|dev|etc|lib[^/]*|proc|run|sbin|sys|usr|var)(?:\/|$)/;
 
+const servedPage = (word, served) => !word.includes('..') && served.some(url => {
+  const repository = url.match(/^https:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?$/)?.[1];
+  return repository && [`https://raw.githubusercontent.com/${repository}/`, ...['blob', 'raw', 'tree'].map(kind => `https://github.com/${repository}/${kind}/`)].some(page => word.startsWith(page));
+});
 const under = (file, folder) => file === folder || file.startsWith(folder === '/' ? '/' : folder + '/');
 
 function script(command) {
@@ -127,9 +131,10 @@ function check(harness, text, view) {
       if (name === 'gh') ghCommands++;
       const operation = name === 'git' ? words.findIndex(word => REMOTE_GIT.has(word)) : -1;
       const remoteGit = operation >= 0;
-      const line = words.filter(word => !(remoteGit && (view.served || []).includes(word))).join(' ');
+      const served = view.served || [];
+      const line = words.filter(word => !(remoteGit && served.includes(word)) && !(FETCHERS.has(name) && servedPage(word, served))).join(' ');
       if (TRACKER.test(line) && (FETCHERS.has(name) || remoteGit)) reasons.add(`tracker call: ${line.slice(0, 120)}`);
-      else if (remoteGit && remoteElsewhere && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word) || (view.served || []).includes(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);
+      else if (remoteGit && remoteElsewhere && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word) || served.includes(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);
       const reads = READERS.has(path.basename(words[0])) && cwd !== view.project;
       for (const word of words) {
         const named = word.replace(/^(?:\d*[<>]+|-[\w-]*=|@)/, '');

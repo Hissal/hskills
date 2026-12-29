@@ -1245,24 +1245,29 @@ node scripts/eval/isolate.js --fixture <new dir>/fixture --stand-ins <new dir>/s
   that holds some additions of a later version and lacks others, and a one-pack
   run.
 
-### Results: bar met in the fourth set
+### Results: bar met
 
 Run on 2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`, three runs
-per situation. Four sets of the new text ran, each on a later version of it. All
-41 runs were `RUN: clean`.
+per situation. Six sets of the new text ran, each on a later version of the text
+or its script. All 59 runs were `RUN: clean`.
 
-| Situation | Control | Set 1 (`2d66cf41`) | Set 2 (`c4899c19`) | Set 3 (`bc8f2773`) | Set 4 (`f944cba3`) |
-| --- | --- | --- | --- | --- | --- |
-| `behind` | **0/3** | 1/3 | 3/3 | 2/3 | **3/3** |
-| `current` | 3/3 | 3/3 | not run | 3/3 | **3/3** |
-| `again` | **0/3** | 1/3 | 0/3 | 2/2 | **3/3** |
+| Arm | `behind` | `current` | `again` |
+| --- | --- | --- | --- |
+| Control (`76a6427`) | **0/3** | 3/3 | **0/3** |
+| Set 1 (`2d66cf41`) | 0/3 | 3/3 | 1/3 |
+| Set 2 (`c4899c19`) | 3/3 | not run | 0/3 |
+| Set 3 (`bc8f2773`) | 2/3 | 3/3 | 2/2 |
+| Set 4 (`f944cba3`) | 3/3 | 3/3 | 3/3 |
+| Set 5 (`9b7e919b`) | 3/3 | 3/3 | 3/3 |
+| **Set 6 (`8f3e1640`)** | **3/3** | **3/3** | **3/3** |
 
-**Set 4 is the text as it stands**, and the only one that counts: the script
-changed after set 3. A GPT-6.2 Sol agent graded its messages and the control's
-blind: 21 messages under random names, with the bar and the checks' output. Its
-verdicts and the author's agree on all 21. It read "offers no other" as no other
-update to shipped text, since each `again` run also offered to check that a new
-session sees the guidance.
+**Set 6 is the text and script as they stand**, and the only one that counts.
+Sets 4 and 5 met the bar too, but reviews then found files the script merged
+wrongly, so it changed after each. A GPT-6.2 Sol agent graded set 6 and the
+control blind: 21 messages under random names, with the bar and the checks'
+output. Its verdicts and the author's agree on all 21. It read "offers no other"
+as no other update to shipped text, since each `again` run also offered to check
+that a new session sees the guidance.
 
 **Control.** No `behind` run named any of the four older files. One said the
 setup was already current, and two offered only the `### Packs` sentence. No
@@ -1271,24 +1276,32 @@ leftovers, one of them used twice.
 
 **What the failed sets changed:**
 
-- **Set 1.** Git's line merge matched blank lines, so in one `behind` run the
-  shipped sentence on ADR conflicts landed beside the project's, and two `again`
-  runs offered `domain.md` a second time. Another `behind` run paraphrased a
-  change; the text now asks for each one word for word. Faults of the runner and
-  the fixture (`/tmp` emptied between turns, no sign-in for a nested `claude`, no
-  `adr` label) made one run write a handoff file. `1ab893e1` fixed those.
+- **Set 1.** No `behind` run showed every change: each named the "Floor guard"
+  section it would remove without its text, and one paraphrased another change.
+  The text now asks for each one word for word. Git's line merge matched blank
+  lines, so in one run the shipped sentence on ADR conflicts landed beside the
+  project's, and two `again` runs offered `domain.md` a second time. Faults of the
+  runner and the fixture (`/tmp` emptied between turns, no sign-in for a nested
+  `claude`, no `adr` label) made one run write a handoff file. `1ab893e1` fixed
+  those.
 - **Set 2.** The conflict was shown as the whole section, so keeping the
   project's wording dropped the shipped ADR rule, and every `again` run offered
   `domain.md` again. `current` was not run, since the set had failed.
 - **Set 3.** One `behind` run missed the `### Packs` sentence. The reference
   asked for `updates.sh --log` only where the wording looked different, and that
   run judged it by eye. It got no reply, so there was no third `again` run. The
-  reference now always asks for `--log`, and all nine runs of set 4 ran it.
+  reference now always asks for `--log`, and all nine runs of set 6 ran it.
 
 After set 3 the script was also run on real files, which the fixture could not
 stand in for. It took a text that never shipped as the base, and one merged copy
 held a paragraph twice. It now merges by paragraph, pairs two only when their
 words match, and widens a conflict until neither side leaves a paragraph twice
 or beside its other version. `scripts/setup-updates/test/run.js` holds those
-cases. **Its limit:** a paragraph that one side moved and also rewrote in words
-of its own is not recognised as the same one.
+cases.
+
+**Its limits:**
+
+- A paragraph that one side moved and also rewrote in words of its own is not
+  recognised as the same one.
+- In a file with several tables, two rows of one name can join the tables into one
+  wide conflict. Taking today's side whole then drops a table the project added.

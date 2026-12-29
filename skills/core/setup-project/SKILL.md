@@ -199,9 +199,9 @@ Once step 6's draft is approved and before writing `check-commands.md`, run each
 
 ### Style guide
 
-When no pointer is recorded, or the guide it names has gone, read [style-guide-choice.md](references/style-guide-choice.md) and follow it: offer the choice in step 3, put the guide in the project and write the one pointer line in step 4, and in step 6 name the tooling step 5 added and flag each conflict with tooling configuration. With a pointer already settled, run only that reference's Flag conflicts step.
+When no pointer is recorded, or the guide it names has gone, read [style-guide-choice.md](references/style-guide-choice.md) and follow it: offer the choice and the code comment rule in step 3, put the guide in the project and write the one pointer line in step 4, and in step 6 name the tooling step 5 added and flag each conflict with tooling configuration. With a pointer already settled, run only that reference's steps for the code comment rule and for conflicts.
 
-A block holding `### Domain docs` with no `### Style guide` has settled on no guide, so a skip writes nothing and is not offered again. Exploration reopens it by finding a written guide or tooling configuration, as does a newly selected pack that offers a template.
+A block holding `### Domain docs` with no `### Style guide` has settled on no guide, so only the code comment rule is offered, and a skip writes nothing. Exploration reopens it by finding a written guide or tooling configuration, as does a newly selected pack that offers a template.
 
 ### Evidence
 

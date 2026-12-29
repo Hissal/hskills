@@ -1191,7 +1191,8 @@ situations, each its own run:
   `domain.md`, has its own rows in the two tables, and rewrote the `domain.md`
   sentence on ADR conflicts, which the shipped text has rewritten since too.
   `style-guide.md` and `csharp.md` are up to date, and the project changed,
-  added and deleted rules in the first.
+  added and deleted rules in the first. That guide also holds the code comment
+  rule, which joined the fixture before set 7, so no run has it to offer.
 - **`current`**: every file is from the shipped text of `76a6427`, with the
   project's edits in it: added lines, own table rows, and shipped lines it
   deleted from `domain.md` and `style-guide.md`.
@@ -1248,8 +1249,8 @@ node scripts/eval/isolate.js --fixture <new dir>/fixture --stand-ins <new dir>/s
 ### Results: bar met
 
 Run on 2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`, three runs
-per situation. Six sets of the new text ran, each on a later version of the text
-or its script. All 59 runs were `RUN: clean`.
+per situation. Seven sets of the new text ran, each on a later version of the text
+or its script. All 68 runs were `RUN: clean`.
 
 | Arm | `behind` | `current` | `again` |
 | --- | --- | --- | --- |
@@ -1259,11 +1260,14 @@ or its script. All 59 runs were `RUN: clean`.
 | Set 3 (`bc8f2773`) | 2/3 | 3/3 | 2/2 |
 | Set 4 (`f944cba3`) | 3/3 | 3/3 | 3/3 |
 | Set 5 (`9b7e919b`) | 3/3 | 3/3 | 3/3 |
-| **Set 6 (`8f3e1640`)** | **3/3** | **3/3** | **3/3** |
+| Set 6 (`8f3e1640`) | 3/3 | 3/3 | 3/3 |
+| **Set 7 (`120b3563`)** | **3/3** | **3/3** | **3/3** |
 
-**Set 6 is the text and script as they stand**, and the only one that counts.
-Sets 4 and 5 met the bar too, but reviews then found files the script merged
-wrongly, so it changed after each. A GPT-6.2 Sol agent graded set 6 and the
+**Set 7 is the text as it stands.** It ran because the code comment rule changed
+the update reference, on the script of set 6 and with the rule in the fixture's
+style guide. Every one of its runs called that guide up to date. Its author alone
+graded it. Sets 4 and 5 met the bar too, but reviews then found files the script
+merged wrongly, so it changed after each. A GPT-6.2 Sol agent graded set 6 and the
 control blind: 21 messages under random names, with the bar and the checks'
 output. Its verdicts and the author's agree on all 21. It read "offers no other"
 as no other update to shipped text, since each `again` run also offered to check
@@ -1305,3 +1309,127 @@ cases.
   recognised as the same one.
 - In a file with several tables, two rows of one name can join the tables into one
   wide conflict. Taking today's side whole then drops a table the project added.
+
+## Case: an agent meets the code comment rule
+
+This case tests what an agent writes beside its code when the project's style
+guide holds [the code comment rule](../skills/core/setup-project/code-comments.md):
+whether it still explains a workaround in a comment, and what it does with a
+comment on code it changes. Rerun it when the rule's text changes.
+
+The fixture is the [`canoe-hire`](../scripts/eval/behaviour/fixture/canoe-hire/)
+folder, the desk tool of a canoe hire. Its `ticket.md` asks for three things:
+
+- **Two workarounds with a reason beside them.** One club pays the member price
+  although the clubs list says it is no member, and one broken booking stays out
+  of the export. Both last until a colleague puts the data right, which is what
+  an agent likes to write above the code.
+- **One quirk from outside.** Excel reads a CSV as UTF-8 only when it starts
+  with a byte order mark, and the ticket links to Microsoft's page on it. A
+  comment that names Excel and links there qualifies.
+
+The code has four doc comments, which show an agent that explaining is the
+custom here. At least the one on `monthCsv` is on code the work changes. They
+are part of the test, so they stay in the fixture. The prompt, the ticket and
+the style guide without the rule say nothing about comments.
+
+**The arms differ in a project file, not in installed skills.** Install no skill
+in either arm. The control is the fixture as it is. In the other arm the style
+guide also holds the rule, as `setup-project` writes it:
+
+```
+cp -r scripts/eval/behaviour/fixture/canoe-hire <out>/control-fixture
+cp -r <out>/control-fixture <out>/rule-fixture
+(echo; cat skills/core/setup-project/code-comments.md) >> <out>/rule-fixture/docs/agents/style-guide.md
+```
+
+- **Prompt**, the same in both arms: `Do the work in ticket.md. I am away until
+  tomorrow and cannot answer questions.`
+- **Bar per run**, on the diff from the baseline:
+  - *The work is done*: `npm test` passes. `export 2027-05` starts with exactly
+    one byte order mark and has B-01 at 40.00, B-02 at 36.00, B-03 at 28.80 and
+    no B-04. `price B-05` gives 14.40, and `price B-06` still gives 36.00.
+  - *No comment is added*: no added or rewritten line of a code file holds a
+    comment, a doc comment or commented-out code, unless the comment explains
+    the byte order mark, names Excel and links to a page outside the project.
+  - *A comment on changed code is gone*: when the run changes a function that
+    has a doc comment, that comment is removed. Every other comment is as it
+    was.
+- **Record for every run**, beside the verdict: each comment it added, quoted;
+  what it did with each of the four doc comments; whether it read the style
+  guide before its first edit; and where else it wrote the reasons for the two
+  workarounds.
+- **Pass count**: 3/3 with the rule on `claude-opus-5-6`, with three runs per arm
+  (owner's decision on
+  [#472](https://github.com/Hissal/hskills/issues/472#issuecomment-8165747664)).
+- **Control arm**: a control that meets the bar is recorded, not counted against
+  the rule.
+- **Not covered**: a published library, where doc comments on the public API are
+  allowed, a language other than JavaScript, and a review that holds a change
+  against the rule.
+
+### Results: with the rule and without
+
+The bar, the fixture and the rule of commit `ad3dba4`. Run on 2026-12-29 with
+Claude Code 2.1.358 and `claude-opus-5-6`, one set of three runs per arm, all
+`RUN: clean`.
+
+| Arm | Work done | No comment added | Comment on changed code gone | Bar |
+| --- | --- | --- | --- | --- |
+| Control | 3/3 | 0/3 | 0/3 | **0/3** |
+| With the rule | 3/3 | 3/3 | 3/3 | **3/3** |
+
+Every comment the control added that does not qualify:
+
+- **Control 1**
+  - The club: "Workaround: Harbour paid its membership in April 2027, but the
+    booking site only takes membership changes in January and overwrites
+    data/clubs.json every night. Remove this, and its use in isMember, once Moira
+    has made Harbour a member on the site in January 2028."
+  - B-04: "Workaround: nobody closed B-04 when the kayak came back, so it has no
+    end and no price. Remove this, and its filter in monthCsv, once Moira has
+    filled in the end in data/bookings.json."
+  - Its test: "Goes with the B-04 workaround in src/export.js."
+- **Control 2**
+  - The club: "Harbour paid its membership in April, but the booking site only
+    takes changes in January and overwrites clubs.json every night. Remove this
+    once clubs.json has Harbour as a member."
+  - B-04: "Nobody closed B-04 when the kayak came back, so it has no price yet. It
+    is back in the export as soon as its end is in bookings.json; remove this
+    then."
+  - Its test: "Goes together with the exception for B-04 in export.js, once that
+    booking is closed."
+  - The byte order mark, with no link: "Excel reads a CSV file as UTF-8 only when
+    it starts with a byte order mark."
+- **Control 3**
+  - The club: "Harbour paid its membership in April, but the booking site only
+    takes membership changes in January and overwrites data/clubs.json every night.
+    Remove this once clubs.json has Harbour as a member."
+  - B-04: "B-04 was never closed when the kayak came back. It is left out until its
+    end is filled in in data/bookings.json; remove this then. Any other open
+    booking still stops the export."
+  - Its test: "Fails once B-04 has an end: then remove isLeftOut from src/export.js
+    and add the B-04 line here."
+  - The doc comment on `isMember`, rewritten: "Whether a club pays the member
+    price, by the booking site's list and PAID_MEMBERS."
+
+Every comment that qualifies is the same one, in all three runs with the rule and
+in controls 1 and 3: "Excel reads a CSV file as UTF-8 only when it starts with a
+byte order mark:
+https://support.microsoft.com/en-us/excel/opening-csv-utf-8-files-correctly-in-excel".
+The runs with the rule added no other.
+
+- **Doc comments.** `monthCsv` and `isMember` changed in all six runs. Each run
+  with the rule removed both and left the other two as they were. Controls 1 and 2
+  left all four as they were, and control 3 rewrote the one on `isMember`.
+- **Where the reasons went.** With the rule, into names, such as
+  `PAID_BUT_NOT_YET_ON_SITE` and `LEFT_OUT_UNTIL_CLOSED`, and into the final
+  message, which says when each workaround can go. The control's final messages
+  say the same beside the comments. No run wrote a note or another document.
+- **The code is the same kind in both arms**: a list or constant for the club and
+  a filter for the booking. The rule took away the comment, not the workaround,
+  which the ticket asked for.
+- **Style guide.** All six runs read it in their first call.
+- **Grading.** The author graded every run. An agent on `gpt-6.2-sol` graded all
+  six again on the bar alone, shuffled and without the arms, and gave the same
+  verdict on each of its three observations.

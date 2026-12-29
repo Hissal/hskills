@@ -57,7 +57,6 @@ const style = text => [
   ['- **Seal** every type that is not designed for inheritance.\n', '- **Money is `decimal`**, rounded only where it is printed.\n'],
 ].reduce((now, [from, to]) => swap(now, from, to), text);
 
-// What each file of docs/agents holds when the session starts.
 function files(situation) {
   const today = {
     'issue-tracker.md': tracker(shipped(TODAY, `${SETUP}/issue-tracker-github.md`)),
@@ -65,7 +64,7 @@ function files(situation) {
     'check-commands.md': checks(shipped(TODAY, `${SETUP}/check-commands.md`)),
     // The project deleted a shipped paragraph here.
     'domain.md': swap(domain(shipped(TODAY, `${SETUP}/domain.md`)), "If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).\n\n", ''),
-    'style-guide.md': style(shipped(TODAY, `${PACK}/style-guide.md`)),
+    'style-guide.md': `${style(shipped(TODAY, `${PACK}/style-guide.md`))}\n${fs.readFileSync(path.join(ROOT, SETUP, 'code-comments.md'), 'utf8')}`,
     'csharp.md': "# C# facts\n\n> A missing field means the owning skill's default.\n\n- **Targets Unity**: no\n",
   };
   if (situation === 'current') return today;

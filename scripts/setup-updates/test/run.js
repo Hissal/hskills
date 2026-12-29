@@ -314,8 +314,35 @@ try {
     assert.notEqual(offline.stderr, '');
     assert.equal(spawnSync(BASH, [SCRIPT, '--log', seed], {encoding: 'utf8', env: environment(url)}).status, 3);
   }
+  {
+    const shipped = file => fs.readFileSync(path.resolve(__dirname, '../../../skills', file), 'utf8');
+    const rule = shipped('core/setup-project/code-comments.md');
+    const template = shipped('packs/csharp/csharp-guide/style-guide.md');
+    assert.equal(template.split(rule).length, 2, 'the C# style guide template holds setup-project\'s code comment rule once, word for word');
+    console.log('ok: the C# template carries the code comment rule as setup-project writes it');
+
+    const libraryParagraph = shipped('core/setup-project/references/style-guide-choice.md').match(/^ {2}(This project is a library .+)$/m)[1];
+    const swap = (text, from, to) => { assert.equal(text.split(from).length, 2, from); return text.replace(from, () => to); };
+    const forLibrary = text => swap(text, '\n\nWhen you change commented code', `\n\n${libraryParagraph}\n\nWhen you change commented code`);
+    const newWordings = [text => swap(text, 'Leave other existing comments as they are.', 'Leave the others.'), text => `${text}\nA new last paragraph.\n`];
+    const [versions, commentVersions] = [template, rule].map(text => [text, newWordings[0](text), newWordings[1](newWordings[0](text))]);
+    for (const [name, texts, asWritten] of [
+      ['code-comments.md', commentVersions, text => text],
+      ['csharp.md', versions, text => swap(text, '**Versions.** No versioned claims.\n\n', '')],
+    ]) {
+      const shippedFile = `${collection}/skills/setup/${name}`;
+      for (const text of texts) { write(shippedFile, text); commit(`${name} changed`); }
+      const installed = write(`${dir}/a project/.claude/skills/setup/${name}`, texts[2]);
+      for (const project of [asWritten, text => forLibrary(asWritten(text))]) for (const taken of texts.slice(0, 2)) {
+        const compared = run(write(`${dir}/taken/${name}`, project(taken)), installed);
+        assert.match(compared.stdout, /^STATUS: behind$/m);
+        assert.equal(fs.readFileSync(local(compared.stdout.match(/^MERGED: (.+)$/m)[1]), 'utf8'), project(texts[2]));
+      }
+    }
+    console.log('ok: a new wording of the rule reaches a project that took it, a published library included');
+  }
   assert.equal(run('--help').status, 0);
   for (const args of [[], [seed], [`${dir}/none.md`, seed], [seed, write(`${dir}/loose/guide.md`, V1)], ['--log']]) assert.equal(run(...args).status, 2, args.join(' '));
-  assert.ok(fs.readdirSync(`${dir}/tmp`).every(name => fs.readdirSync(`${dir}/tmp/${name}`).every(file => /^(?:guide|rules|short|copied|domain)\.md$/.test(file))), 'only merged copies are left behind');
+  assert.ok(fs.readdirSync(`${dir}/tmp`).every(name => fs.readdirSync(`${dir}/tmp/${name}`).every(file => /^(?:guide|rules|short|copied|domain|code-comments|csharp)\.md$/.test(file))), 'only merged copies are left behind');
   console.log('ok: no history is unknown, bad arguments are refused, and only merged copies stay');
 } finally { fs.rmSync(dir, {recursive: true, force: true}); }

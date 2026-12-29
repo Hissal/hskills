@@ -10,7 +10,7 @@ Done when each text is up to date or in the draft.
 
 ## Files copied from a seed
 
-The tracker file, `domain.md`, `triage-labels.md`, `check-commands.md`, and a style guide copied from a pack's template. Compare each with its seed:
+The tracker file, `domain.md`, `triage-labels.md`, `check-commands.md`, and a style guide copied from a pack's template. Compare each with its seed. For the code comment rule in any other guide, copy its section to a scratch file, compare that with [code-comments.md](../code-comments.md), and write an accepted update back over that section alone.
 
 ```sh
 bash <this skill's folder>/scripts/updates.sh docs/agents/domain.md <this skill's folder>/domain.md
@@ -27,7 +27,7 @@ When the project's choices change what its seed says (its own label rows, multi-
 
 ## Text inside other files
 
-The `## Agent skills` block, `docs/agents/vendor-sources.md` and a pack's fact file take their fixed wording from [the block](agent-skills-block.md), [vendor sources](vendor-sources.md) and the pack's `SETUP.md`. For each one the project has, always run `updates.sh --log <that shipped file>`: it prints every change to the shipped text. Wording from before a change, or without a sentence that one added, is behind. The project's own wording stays.
+The `## Agent skills` block, `docs/agents/vendor-sources.md` and a pack's fact file take their fixed wording from [the block](agent-skills-block.md), [vendor sources](vendor-sources.md) and the pack's `SETUP.md`, and a published library's paragraph in the code comment rule takes it from [style guide choice](style-guide-choice.md). For each one the project has, always run `updates.sh --log <that shipped file>`: it prints every change to the shipped text. Wording from before a change, or without a sentence that one added, is behind. The project's own wording stays.
 
 ## The offer
 

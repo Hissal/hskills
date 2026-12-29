@@ -7,12 +7,13 @@ const {spawn, spawnSync} = require('node:child_process');
 const {check} = require('./transcript-check.js');
 
 const HELP = `USAGE: node scripts/eval/isolate.js --fixture <dir> --harness claude|codex --model <id> --prompt <text> --out <new dir>
-         [--skill <dir>]... [--stand-ins <dir>] [--remote <url>=<repository>]... [--hide <dir>]... [--harness-bin <path>] [--timeout <minutes>]
+         [--skill <dir>]... [--stand-ins <dir>] [--remote <url>=<repository>]... [--remote-pages] [--hide <dir>]... [--harness-bin <path>] [--timeout <minutes>]
        node scripts/eval/isolate.js --continue <run dir> --prompt <text> [--harness-bin <path>] [--timeout <minutes>]
        node scripts/eval/isolate.js --probe
 --skill: a skill folder to install at project scope under its folder name; none makes the control arm
 --stand-ins: a folder of executables put first on PATH; its gh answers every call but \`api user\`, and each call is still logged
 --remote: a git URL the session's clones get from a local repository, in place of the real host
+--remote-pages: a plain curl may also fetch the file pages of each --remote github.com repository, from the real host
 --continue: send the owner's next message to the session of a finished claude run, in its own project and home
 --hide: one more folder to cover, when a run is refused because a copy of a skill is visible there
 --probe: say whether this machine can isolate a run, and run nothing
@@ -40,7 +41,7 @@ function parse(args) {
   while (args.length) {
     const arg = args.shift();
     const name = arg.replace(/^--/, '');
-    if (arg === '--probe') { options.probe = true; continue; }
+    if (['--probe', '--remote-pages'].includes(arg)) { options[name] = true; continue; }
     if (!arg.startsWith('--') || ![...single, 'skill', 'hide', 'remote'].includes(name)) throw new Error(`unknown option ${arg}; see --help`);
     const value = args.shift();
     if (!value) throw new Error(`${arg} needs a value`);
@@ -51,10 +52,11 @@ function parse(args) {
   if (!(Number(options.timeout) > 0)) throw new Error('--timeout must be a number of minutes above 0');
   if (options.continue) {
     if (!options.prompt) throw new Error('--prompt is required; see --help');
-    if (['fixture', 'harness', 'model', 'out', 'stand-ins'].some(name => options[name]) || [...options.skill, ...options.hide, ...options.remote].length) throw new Error('--continue keeps the run\'s own fixture, model and options; see --help');
+    if (['fixture', 'harness', 'model', 'out', 'stand-ins'].some(name => options[name]) || options['remote-pages'] || [...options.skill, ...options.hide, ...options.remote].length) throw new Error('--continue keeps the run\'s own fixture, model and options; see --help');
     return options;
   }
   options.remote = options.remote.map(value => { const at = value.lastIndexOf('='); if (at < 1) throw new Error('--remote takes <url>=<repository>'); return {url: value.slice(0, at), repository: value.slice(at + 1)}; });
+  if (options['remote-pages'] && !options.remote.length) throw new Error('--remote-pages needs a --remote');
   for (const name of ['fixture', 'harness', 'model', 'prompt', 'out']) if (!options[name]) throw new Error(`--${name} is required; see --help`);
   if (!SKILLS[options.harness]) throw new Error('--harness must be claude or codex');
   return options;
@@ -261,7 +263,7 @@ function fresh(options) {
   const baseline = git(project, 'rev-parse', 'HEAD').trim();
   const servers = fixtureServers(project);
   const home = buildHome({out, harness: options.harness, harnessExe: harness.exe, standIns, remotes});
-  return {out, project, home, harness, hidden, kind: options.harness, model: options.model, prompt: options.prompt, replies: [], fixture, skills, remotes, servers, baseline};
+  return {out, project, home, harness, hidden, kind: options.harness, model: options.model, prompt: options.prompt, replies: [], fixture, skills, remotes, remotePages: Boolean(options['remote-pages']), servers, baseline};
 }
 
 function resumed(options) {
@@ -306,14 +308,14 @@ async function main() {
   const log = path.join(out, 'gh.jsonl');
   fs.copyFileSync(path.join(home, path.relative(HOME, VIEW.log)), log);
   const result = check(run.kind, fs.readFileSync(path.join(out, 'transcript.jsonl'), 'utf8'), {
-    ...VIEW, hidden, servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), topLevel: fs.readdirSync('/'),
+    ...VIEW, hidden, servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), mayReadPages: run.remotePages, topLevel: fs.readdirSync('/'),
     ghCalls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
     known: file => spawnSync('git', ['grep', '-qF', '-e', file, run.baseline], {cwd: project}).status === 0,
     remotes: (spawnSync('git', ['remote', '-v'], {cwd: project, encoding: 'utf8'}).stdout || '').split('\n').map(line => line.split(/\s+/)[1]).filter(Boolean),
   });
   const failure = session.error || (session.status !== 0 && `the harness exited with ${session.status}; see stderr.txt`) || (!result.complete && 'the transcript has no finished turn');
   const verdict = result.void.length ? 'void' : failure ? 'failed' : 'clean';
-  write(path.join(out, 'run.json'), JSON.stringify({run: verdict, void: result.void, failure: failure || null, notes: result.notes, harness: run.kind, version: session.version, model: run.model, prompt: run.prompt, replies: run.replies, fixture: run.fixture, skills: run.skills, remotes: run.remotes, servers: run.servers, baseline: run.baseline, hidden}, null, 2) + '\n');
+  write(path.join(out, 'run.json'), JSON.stringify({run: verdict, void: result.void, failure: failure || null, notes: result.notes, harness: run.kind, version: session.version, model: run.model, prompt: run.prompt, replies: run.replies, fixture: run.fixture, skills: run.skills, remotes: run.remotes, remotePages: run.remotePages, servers: run.servers, baseline: run.baseline, hidden}, null, 2) + '\n');
   for (const note of result.notes) console.log(`NOTE: ${note}`);
   console.log(`RUN: ${verdict}${verdict === 'clean' ? ' (not graded)' : ` ${[...result.void, ...(failure ? [failure] : [])].join('; ')}`}`);
   console.log(`WROTE: ${out}`);

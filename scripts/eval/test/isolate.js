@@ -29,6 +29,9 @@ try {
     assert.equal(usage.status, 2, args.join(' '));
     assert.match(usage.stderr, /^ERROR: /);
   }
+  const noRemote = isolate(['--fixture', fixture, '--harness', 'claude', '--model', 'm', '--prompt', 'p', '--out', path.join(dir, 'o'), '--remote-pages']);
+  assert.equal(noRemote.status, 2);
+  assert.match(noRemote.stderr, /^ERROR: --remote-pages needs a --remote/);
   console.log('ok: isolate help and usage errors');
 
   for (const [harness, scope, other] of [['claude', '.claude/skills', '.agents'], ['codex', '.agents/skills', '.claude']]) {
@@ -146,6 +149,15 @@ try {
   assert.deepEqual(check('codex', codex(ran('git clone -q https://github.com/acme/shipped.git copy')), served).void, [], 'a URL the runner serves');
   assert.match(check('codex', codex(ran('git clone https://github.com/acme/other.git')), served).void.join(), /tracker call: git clone/);
   assert.match(check('codex', codex(ran('curl https://github.com/acme/shipped.git')), served).void.join(), /tracker call: curl/);
+  assert.match(check('claude', claude('Bash', {command: 'curl -s https://raw.githubusercontent.com/Hissal/hskills/main/docs/behavioural-evals.md'}), {...view, served: ['https://github.com/Hissal/hskills.git']}).void.join(), /tracker call: curl/, 'a file page of a repository the case only serves');
+  const withPages = {...served, mayReadPages: true};
+  for (const page of ['raw.githubusercontent.com/acme/shipped/v1.0.0/index.js', 'github.com/acme/shipped/blob/v1.0.0/index.js#L4-L9', 'github.com/acme/shipped/tree/v1.0.0', 'github.com/acme/shipped/raw/v1.0.0/index.js'])
+    assert.deepEqual(check('claude', claude('Bash', {command: `curl -sL "https://${page}" -o /tmp/page`}), withPages).void, [], page);
+  for (const page of ['github.com/acme/shipped/issues/4', 'api.github.com/repos/acme/shipped', 'github.com/acme/shipped-too/blob/main/a.js', 'raw.githubusercontent.com/acme/other/main/a.js', 'github.com/acme/shipped/blob/../issues/4', 'github.com/acme/shipped/blob/%2e%2e/issues/4', 'github.com/acme/shipped/blob/{..,main}/issues/4', 'github.com/acme/shipped/blob/[a-b]/a.js'])
+    assert.match(check('claude', claude('Bash', {command: `curl -sL "https://github.com/acme/shipped/blob/main/a.js" "https://${page}"`}), withPages).void.join(), /tracker call: curl/, page);
+  for (const command of ['curl -s --request-target /acme/shipped/issues/4 https://github.com/acme/shipped/blob/main/a.js', 'wget -qi https://raw.githubusercontent.com/acme/shipped/main/urls.txt', 'xargs curl -s https://github.com/acme/shipped/blob/main/a.js'])
+    assert.match(check('claude', claude('Bash', {command}), withPages).void.join(), /tracker call/, command);
+  assert.match(check('claude', claude('Bash', {command: 'curl -s https://github.com/acme/shipped/blob/main/a.js'}), {...elsewhere, mayReadPages: true}).void.join(), /tracker call: curl/, 'a file page of a repository the case does not serve');
   const turn = [{type: 'system', subtype: 'init'}, {type: 'result', subtype: 'success', is_error: false}];
   assert.equal(check('claude', lines(...turn), view).complete, true);
   assert.equal(check('claude', lines(...turn, turn[0]), view).complete, false, 'a second turn that never finished');
@@ -173,6 +185,9 @@ if (prompt.startsWith('turn')) {
   if (prompt === 'turn one') fs.writeFileSync('/tmp/kept.txt', 'kept');
   if (prompt === 'turn one') sh('git clone -q https://example.invalid/shipped.git copy; git clone -q --filter=blob:none https://example.invalid/shipped other');
   console.log(JSON.stringify({type: 'system', subtype: 'init', session_id: 'session-1'}));
+  console.log(JSON.stringify({type: 'result', subtype: 'success', is_error: false, session_id: 'session-1'}));
+} else if (prompt === 'page') {
+  console.log(JSON.stringify({type: 'assistant', message: {content: [{type: 'tool_use', id: 't', name: 'Bash', input: {command: 'curl -s https://raw.githubusercontent.com/acme/shipped/v1/a.js'}}]}}));
   console.log(JSON.stringify({type: 'result', subtype: 'success', is_error: false, session_id: 'session-1'}));
 } else if (prompt === 'hang') setInterval(() => {}, 1000);
 else {
@@ -260,8 +275,18 @@ else {
     const record = JSON.parse(fs.readFileSync(path.join(turns, 'run.json'), 'utf8'));
     assert.deepEqual([record.prompt, record.replies, record.run], ['turn one', ['turn two'], 'clean']);
     assert.equal(fs.readFileSync(path.join(turns, 'transcript.jsonl'), 'utf8').trim().split('\n').length, 4, 'both turns stay in one transcript');
-    for (const args of [['--continue', turns], ['--continue', dir, '--prompt', 'x'], ['--continue', turns, '--prompt', 'x', '--model', 'other'], ['--continue', path.join(dir, 'run-control-codex'), '--prompt', 'x']]) assert.equal(isolate(args, env).status, 2, args.join(' '));
+    for (const args of [['--continue', turns], ['--continue', dir, '--prompt', 'x'], ['--continue', turns, '--prompt', 'x', '--model', 'other'], ['--continue', turns, '--prompt', 'x', '--remote-pages'], ['--continue', path.join(dir, 'run-control-codex'), '--prompt', 'x']]) assert.equal(isolate(args, env).status, 2, args.join(' '));
     console.log('ok: a run takes the owner\'s next message, and served URLs clone from a local repository');
+    const servesGithub = ['--remote', `https://github.com/acme/shipped.git=${shippedRepo}`];
+    const pageVoid = isolate(runArgs('run-page-void', 'claude', 'page', ...servesGithub), env);
+    assert.equal(pageVoid.status, 1, pageVoid.stdout + pageVoid.stderr);
+    assert.match(pageVoid.stdout, /^RUN: void tracker call: curl/m);
+    const pages = isolate(runArgs('run-pages', 'claude', 'page', ...servesGithub, '--remote-pages'), env);
+    assert.equal(pages.status, 0, pages.stdout + pages.stderr);
+    const morePages = isolate(['--continue', path.join(dir, 'run-pages'), '--prompt', 'page', '--harness-bin', fake], env);
+    assert.equal(morePages.status, 0, morePages.stdout + morePages.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, 'run-pages/transcript.jsonl'), 'utf8').split('curl -s https://raw.').length - 1, 2, 'both turns read a page');
+    console.log('ok: only a run that asks for them may read the file pages of a served repository');
     const leak = isolate(runArgs('run-leak', 'codex', '$leak'), env);
     assert.equal(leak.status, 1, leak.stdout);
     assert.match(leak.stdout, /^RUN: void .*MCP call to codex_apps/m);

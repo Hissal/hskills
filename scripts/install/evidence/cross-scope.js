@@ -1,12 +1,9 @@
 'use strict';
-// Manual evidence fixture only: never invokes a model or uses the real home.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-// --junction (Windows only): inject EPERM for directory symlinks so the real
-// installer takes its junction fallback. This is not an actual OS refusal.
 const junction = process.argv.includes('--junction');
 if (junction && process.platform !== 'win32') throw new Error('--junction requires Windows');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-scope-127-'));
@@ -61,7 +58,6 @@ for (const scenario of ['duplicate', 'project-to-user', 'user-to-project']) {
   run('--pack', 'fixture');
   run('--skill', projectName, '--project', project);
   if (scenario === 'duplicate') {
-    // Same identity/name, deliberately different content to expose selection.
     const personal = path.join(source, 'personal');
     skill(personal, 'scope-caller', 'USER-CALLER', [id('scope-rules')]);
     for (const folder of ['.claude', '.agents']) fs.symlinkSync(path.join(personal, 'skills/packs/fixture/scope-caller'), path.join(home, folder, 'skills/scope-caller'), junction ? 'junction' : 'dir');

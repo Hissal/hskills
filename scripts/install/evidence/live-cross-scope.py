@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Manual Linux authenticated evidence. Requires unprivileged mount namespaces.
-
-Uses existing auth in place. Only skill directories are overlaid in a private
-mount namespace; no credentials or user settings are copied or changed.
-"""
 import json
 import os
 from pathlib import Path

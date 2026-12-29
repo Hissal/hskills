@@ -29,7 +29,6 @@ fs.symlinkSync = function(target, dest, type) {
       for (const entry of links) {
         assert.equal(entry.type, deny ? 'junction' : 'symlink');
         assert.ok(fs.lstatSync(entry.path).isSymbolicLink());
-        // Node reports both as symbolic links; inspect Windows' reparse type.
         const inspected = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
           '(Get-Item -LiteralPath $env:SCOPE_LINK).LinkType'], {
           encoding: 'utf8', env: { ...process.env, SCOPE_LINK: entry.path }
@@ -154,7 +153,6 @@ fs.symlinkSync = function(target, dest, type) {
     const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
     assert.equal(git('init').status, 0);
     fs.symlinkSync(nested, alias, process.platform === 'win32' ? 'junction' : 'dir');
-    // A removed working-tree file is still owned by the index.
     const tracked = path.join(nested, '.claude/skills/alpha');
     fs.mkdirSync(path.dirname(tracked), { recursive: true });
     fs.writeFileSync(tracked, 'tracked content');
@@ -267,7 +265,6 @@ fs.symlinkSync = function(target, dest, type) {
     assert.equal(JSON.parse(fs.readFileSync(f.record)).steering.length, 2);
   }]),
   ['copies when file symlinks are denied and doctor detects drift without repairing it', f => {
-    // Deny the OS operation only; all installation and verification uses real files.
     const preload = path.join(f.repo, 'deny-file-links.cjs');
     fs.writeFileSync(preload, `const fs = require('fs');
 const original = fs.symlinkSync;
@@ -320,7 +317,6 @@ fs.symlinkSync = function(target, dest, type) {
     const inodes = old.map(e => fs.lstatSync(e.path).ino);
     fs.mkdirSync(path.dirname(f.record), { recursive: true });
     fs.writeFileSync(f.record, JSON.stringify({ version: 1, links: [], ownerSteering: true, steering: old }));
-    // An inherited XDG root must not redirect a selected --home.
     const external = path.join(f.repo, 'external-config');
     f.env = { ...process.env, XDG_CONFIG_HOME: external };
     f.run(1);
@@ -446,9 +442,7 @@ fs.symlinkSync = function(target, dest, type) {
     assert.match(f.last.stdout, /Read\(/);
   }],
 ];
-// Cases run by name, so a repeated name would run one case twice and skip the other.
 assert.equal(new Set(cases.map(([n]) => n)).size, cases.length, 'case names must be unique');
-// One install case in this process, against its own temporary home and source.
 function runCase(name) {
   const [, test] = cases.find(([n]) => n === name);
   const temp = tempDir('hskills-install-');
@@ -475,13 +469,6 @@ function runCase(name) {
 const at = process.argv.indexOf('--case');
 if (at !== -1) process.exitCode = runCase(process.argv[at + 1]);
 else {
-  // Every sub-harness, lifecycle case and install case is an independent process;
-  // they share one pool, longest first. A limit only stops a hung unit, and it
-  // is on one stage, not the unit's whole run, so load that slows every stage
-  // does not reach it: STAGE_LIMIT for plugin and for each lifecycle case, 60s
-  // for trust; install cases have none.
-  // Made before any unit starts, so every unit's folders land in this run's
-  // folder and go with it even when a timeout kills one mid-run.
   testRunDir();
   const { runAll, report, jobCount, STAGE_LIMIT } = require('./pool');
   const lifecycle = require('./lifecycle');

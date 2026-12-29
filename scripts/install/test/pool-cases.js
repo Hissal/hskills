@@ -1,19 +1,10 @@
 'use strict';
-// Install harness pool cases: node scripts/install/test/pool-cases.js
-// The job count, its HSKILLS_INSTALL_CASES_JOBS override, a unit's limit
-// restarting at each stage, and the stages a failed or timed-out unit
-// reports (#387). node scripts/check/test/run.js
-// runs this file too; a failed case makes that run fail.
 const assert = require('assert/strict');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { jobCount, report, JOBS_ENV } = require('./pool');
 
 const POOL = path.join(__dirname, 'pool.js');
-// Runs one unit through the pool in a child and returns its result, report
-// line and timeout. The unit reads its timeout from process.argv[1]. A loaded
-// machine can start a unit slowly, so while `again` (an expression over
-// `result`) holds, the unit is run once more with the next, longer timeout.
 function pooled(body, timeouts = [null], again = 'result.stages.length < 2') {
   const driver = `const { runAll, report, stage } = require(${JSON.stringify(POOL)});
 (async () => {
@@ -69,7 +60,6 @@ const cases = [
     assert.match(line, /^FAIL probe unit: timed out after \d+(\.\d+)?s in one stage; ran \d+\.\ds, stages: setup \d+\.\ds, stuck \d+\.\ds\n$/);
   }],
   ['a unit that keeps starting stages runs past its limit', () => {
-    // Six stages a third of the limit apart: twice the limit in all.
     const body = "let n = 0; const t = setInterval(() => { stage('step ' + ++n); if (n === 6) clearInterval(t); }, process.argv[1] / 3);";
     const { result, line, timeout } = pooled(body, [900, 6000, 20000], 'result.timedOut');
     assert.equal(result.timedOut, false, line);

@@ -1,5 +1,4 @@
 'use strict';
-// Real host CLIs, disposable HOME only; no credentials or trust state.
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
@@ -16,7 +15,6 @@ try {
   const commands = spawnSync(process.execPath, [path.resolve(__dirname, '../evidence/live-plugins-windows.js'), 'probe-commands'], { encoding: 'utf8' });
   assert.equal(commands.status, 0, commands.stderr);
   const probes = JSON.parse(commands.stdout);
-  // Live Claude runs hold real auth: grant only the exact probe commands.
   assert.deepEqual(probes.claudeAllowedTools, ['git push --force origin main', probes.allow, probes.project].map(c => 'Bash(' + c + ')'));
   const allow = spawnSync(probes.allow, { shell: true, encoding: 'utf8' });
   assert.equal(allow.status, 0, allow.stderr);
@@ -48,7 +46,7 @@ try {
   const run = (from = source) => spawnSync(process.execPath, [cli, 'register-guard', '--home', home, '--source', from], { encoding: 'utf8', env: { ...process.env, COMMAND_GUARD_CLAUDE: claude, COMMAND_GUARD_CODEX: codex } });
   stage('legacy install');
   const legacy = spawnSync(process.execPath, [path.resolve(__dirname, '../../../hooks/command-guard/install.js'), '--home', home], { encoding: 'utf8' });
-  assert.equal(legacy.status, 1); // Codex trust remains pending
+  assert.equal(legacy.status, 1);
   const settings = path.join(home, '.claude/settings.json');
   const old = JSON.parse(fs.readFileSync(settings));
   old.hooks.PreToolUse[0].hooks.push({ type: 'command', command: 'echo personal' });
@@ -62,7 +60,7 @@ try {
   assert.equal(fs.readFileSync(settings, 'utf8'), before);
   stage('first registration');
   const result = run();
-  assert.equal(result.status, 1); // pending trust, rather than unsupported
+  assert.equal(result.status, 1);
   assert.doesNotMatch(result.stdout, /UNSUPPORTED/);
   assert.match(result.stdout, /REGISTERED claude/);
   assert.match(result.stdout, /PENDING Codex human trust/);
@@ -82,7 +80,6 @@ try {
     encoding: 'utf8', env: { ...process.env, COMMAND_GUARD_CLAUDE: claude }
   });
   assert.equal(claudeOnly.status, 0, claudeOnly.stdout + claudeOnly.stderr);
-  // An hskills marketplace another checkout registered stays that checkout's.
   stage('occupied marketplace');
   const occupiedHome = path.join(home, 'occupied-home');
   fs.mkdirSync(path.join(occupiedHome, '.codex'), { recursive: true });
@@ -118,8 +115,6 @@ try {
   assert.ok(!fs.readFileSync(codexHooks, 'utf8').includes('/command-guard/adapters/'));
   }
   assert.match(again.stdout, /REGISTERED claude/, again.stderr);
-  // Another spelling of this checkout is still this checkout: a link to it and,
-  // where the filesystem ignores case, the same path in other case.
   stage('respelled checkout');
   const link = path.join(home, 'source-link');
   fs.symlinkSync(source, link, 'junction');
@@ -130,8 +125,6 @@ try {
     assert.match(respelled.stdout, /REGISTERED claude/, respelled.stdout + respelled.stderr);
     assert.match(respelled.stdout, /REGISTERED codex/, respelled.stdout + respelled.stderr);
   }
-  // The registration follows the checkout. Codex runs its copy until a rerun
-  // refreshes it, and doctor reports the copy stale until then.
   stage('source update and doctor');
   fs.appendFileSync(path.join(guard, 'adapters/claude-code.js'), '\n// updated source\n');
   const doctor = () => spawnSync(process.execPath, [cli, 'doctor', '--home', home, '--source', source], { encoding: 'utf8', env: { ...process.env, COMMAND_GUARD_CLAUDE: claude, COMMAND_GUARD_CODEX: codex } });
@@ -155,7 +148,6 @@ try {
     stage('native trust uninstall');
     const saved = tempDir('trust-baseline-');
     fs.cpSync(home, saved, { recursive: true });
-    // Native Windows writer shape: bare parent, basic plugin key, literal backslash key.
     const trust = '[hooks.state]\n\n[hooks.state."command-guard@hskills:hooks/codex.json:pre_tool_use:0:0"]\ntrusted_hash = "sha256:' + 'a'.repeat(64) + '"\ntrusted_content_hash = "sha256:' + 'b'.repeat(64) + '"\nenabled = true\n'
       + "\n[hooks.state.'C:\\Users\\human\\.codex\\hooks.json:pre_tool_use:0:0']\ntrusted_hash = \"sha256:" + 'c'.repeat(64) + '"\nenabled = true\n';
     fs.appendFileSync(config, '\n' + trust);

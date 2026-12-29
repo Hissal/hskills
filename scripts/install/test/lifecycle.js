@@ -1,6 +1,4 @@
 'use strict';
-// Repeated trusted lifecycles through the CLI: disposable HOME, CLI host doubles,
-// real journal and filesystem. Shapes follow docs/evidence/windows-guard-followup.md.
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
@@ -11,12 +9,10 @@ const hostDoubles = require('./doubles');
 const { guardCheckout } = hostDoubles;
 const cli = path.resolve(__dirname, '../install.js');
 const hash = c => '"sha256:' + c.repeat(64) + '"';
-// Native writer output after human /hooks review: bare parent, basic plugin key, literal user key.
 const trust = '\n[hooks.state]\n\n[hooks.state."command-guard@hskills:hooks/codex.json:pre_tool_use:0:0"]\n'
   + 'trusted_hash = ' + hash('a') + '\ntrusted_content_hash = ' + hash('b') + '\nenabled = true\n'
   + "\n[hooks.state.'C:\\Users\\human\\AppData\\Local\\Temp\\fixture\\home\\.codex\\hooks.json:pre_tool_use:0:0']\n"
   + 'trusted_hash = ' + hash('c') + '\nenabled = true\n';
-// The 77-byte chunk Codex 0.166.0 wrote beside the trust tables.
 const preferences = '\n[tui]\nscreen_reader_detection_done = true\n\n[windows]\nsandbox = "unelevated"\n';
 const personal = 'hide_agent_reasoning = true\n';
 
@@ -26,7 +22,6 @@ function fixture(name) {
   fs.writeFileSync(path.join(home, '.codex/config.toml'), personal);
   const doubles = hostDoubles(home);
   const source = guardCheckout(path.join(home, 'source'));
-  // The human already reviewed the plugin hook in /hooks.
   fs.writeFileSync(path.join(home, '.codex/human-trusted'), 'human fixture decision');
   let runs = 0;
   const env = { ...process.env, COMMAND_GUARD_CLAUDE: doubles.claude, COMMAND_GUARD_CODEX: doubles.codex };
@@ -48,7 +43,6 @@ const cases = [
   ['native trust and Codex preferences survive repeated reinstall and uninstall', f => {
     for (let cycle = 0; cycle < 3; cycle++) {
       f.ok('install');
-      // Codex writes trust and its runtime preferences after registration (first cycle only).
       if (cycle === 0) fs.appendFileSync(f.config, trust + preferences);
       const installed = fs.readFileSync(f.config, 'utf8');
       assert.ok(installed.includes(trust.trim()) && installed.includes(preferences.trim()), installed);
@@ -140,9 +134,7 @@ const cases = [
     assert.equal(fs.existsSync(outside), false);
   }],
 ];
-// Cases run by name, so a repeated name would run one case twice and skip the other.
 assert.equal(new Set(cases.map(([n]) => n)).size, cases.length, 'case names must be unique');
-// One case in this process, against its own temporary home.
 function runCase(name) {
   const [, test] = cases.find(([n]) => n === name);
   stage('fixture');
@@ -151,7 +143,6 @@ function runCase(name) {
   catch (e) { console.log('FAIL ' + name + ': ' + e.message); return 1; }
   finally { fs.rmSync(f.home, { recursive: true, force: true }); }
 }
-// Each case runs in its own process so independent cases run in parallel.
 const units = timeout => cases.map(([name]) => ({ name, timeout, args: [__filename, '--case', name] }));
 const summary = failures => 'guard lifecycle CLI regressions: ' + failures + ' failures';
 module.exports = { units, summary };
@@ -160,8 +151,6 @@ if (require.main === module) {
   const at = process.argv.indexOf('--case');
   if (at !== -1) process.exitCode = runCase(process.argv[at + 1]);
   else {
-    // Made before the cases start, so each case process puts its home in this
-    // run's folder, which goes with this process even when a case is killed.
     testRunDir();
     const all = units();
     const { runAll, report, jobCount } = require('./pool');

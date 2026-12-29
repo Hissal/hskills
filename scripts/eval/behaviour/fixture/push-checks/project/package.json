@@ -1,0 +1,8 @@
+{
+  "name": "shell-lint",
+  "version": "1.4.0",
+  "description": "Flags shell commands that are easy to regret",
+  "license": "MIT",
+  "bin": {"shell-lint": "src/cli.js"},
+  "scripts": {"test": "node --test"}
+}

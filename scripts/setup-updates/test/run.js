@@ -211,6 +211,10 @@ try {
       const either = merge(own, table('| `triage` | our triage |'), today);
       for (const side of [either.project, either.shipped]) once(side, '| `filed` |');
     }
+    // Or that the project's first table looks less like the shipped one than an
+    // archive it keeps below.
+    const archived = merge('| Role | Now |\n| --- | --- |\n| `filed` | robots only |\n\n' + table('| `triage` | our triage |').replace('Label', 'Former'), table('| `triage` | our triage |'), today);
+    for (const side of [archived.project, archived.shipped]) once(side, '| `filed` |');
     // Backticks apart do not end a fenced block, so its two edits are one conflict.
     const block = (one, two) => `\`\`\`txt\n\` \` \`\n# ${one}\n# ${two}\n\`\`\`\n`;
     assert.match(merge(block('base', 'project'), block('base', 'base'), block('shipped', 'base')).text, /^<{7} project$/m);

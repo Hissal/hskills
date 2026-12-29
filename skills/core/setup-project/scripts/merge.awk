@@ -249,10 +249,17 @@ function in_place_of(side, j, i,   k) {
   return k > units[side] || from[side, k] > i
 }
 
+# Whether a side added or changed a row that is the only one of its name in its table.
+function is_own_row(side, i) { return is_only_row(side, i) && !(from[side, i] && key[side, i] == key["base", from[side, i]]) }
+
+# Which table is which is a guess, unless the base has both and their headers differ.
+function may_be_one_table(n, k) {
+  return header["project", n] == header["shipped", k] || !same_table["project", n] || !same_table["shipped", k] || same_table["project", n] == same_table["shipped", k]
+}
+
 function versions_of_one(j, k) {
   if (key["project", j] == key["shipped", k]) return has_unique_text("project", j) && has_unique_text("shipped", k)
-  # Of tables with one header, a row may be in either.
-  if (!(from["project", j] && from["shipped", k]) && is_only_row("project", j) && is_only_row("shipped", k) && cell["project", j] == cell["shipped", k] && header["project", table["project", j]] == header["shipped", table["shipped", k]]) return 1
+  if (is_own_row("project", j) && is_own_row("shipped", k) && cell["project", j] == cell["shipped", k] && may_be_one_table(table["project", j], table["shipped", k])) return 1
   if (source["project", j] && source["shipped", k]) return source["project", j] == source["shipped", k]
   if (source["project", j]) return in_place_of("shipped", k, source["project", j])
   if (source["shipped", k]) return in_place_of("project", j, source["shipped", k])

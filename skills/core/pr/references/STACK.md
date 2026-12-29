@@ -2,7 +2,7 @@
 
 How a stack of PRs is stored, changed, pushed, re-checked, linked and merged. Any change to one PR of a stack follows it, with or without a workflow running, so the whole stack stays consistent.
 
-**The owner merges the whole stack in one go**, once every PR is ready. No agent merges any PR of a stack, in any order, and nothing merges bottom-up as PRs settle; [Merging](#merging) covers the handover.
+**A stack merges on the same authority as a single PR.** The owner's instruction to merge, given for the whole stack or PR by PR, is enough for the PRs it covers: being stacked adds no approval to ask for. Building, changing or tending a stack gives no authority to merge it. [Merging](#merging) covers how far up to merge, and how.
 
 - [Stored form](#stored-form)
 - [Changing a lower PR](#changing-a-lower-pr)
@@ -20,7 +20,7 @@ A PR is part of a stack when the host has linked it into a native stack (on GitH
 
 **Whose stack it is** decides what you may do, PR by PR, by the same rule as a single PR. A PR's ref is rewritten (carried, force-pushed) only when its head lives in `<remote>`'s repository and is neither the trunk nor the default branch, the PR is the owner's own (on GitHub, `gh pr view <n> --json headRepositoryOwner,headRepository,author`), and authority covers force-pushing. A stack can mix authors: from the lowest PR that fails this rule upward, the stack is someone else's, and the carry, restack and force-push stop below it, so the top ref is the highest PR you may rewrite. Without force-push authority, treat the owner's whole stack like someone else's, and ask for it when a fix needs a restack. On someone else's stack, push new commits only, and only to a PR you may change: never rebase, amend, squash or force-push. A new commit on one of their lower PRs leaves the PRs above it without it; report each of those as needing its author's restack.
 
-**The commands.** On the owner's stack, every fetch, carry, check and push goes through [`pr-stack.py`](../scripts/pr-stack.py), never through hand-run git, and on GitHub too: `gh stack` overwrites pushes that land after your fetch, so it is used only for [linking](#linking). It needs Python 3 (`python3`, or `python` on Windows) and git. Run it by its absolute path with `--help` first; never read it. Its `sync` takes the stack's refs bottom to top, up to the top ref, and `--new` on a new stack's first push.
+**The commands.** On the owner's stack, every fetch, carry, check and push goes through [`pr-stack.py`](../scripts/pr-stack.py), never through hand-run git, and on GitHub too: `gh stack` overwrites pushes that land after your fetch, so it is used only for [linking](#linking) and [merging](#merging). It needs Python 3 (`python3`, or `python` on Windows) and git. Run it by its absolute path with `--help` first; never read it. Its `sync` takes the stack's refs bottom to top, up to the top ref, and `--new` on a new stack's first push.
 
 Run `sync` before changing anything: the carry and the push leases use what it records, so a push landing after it fails instead of being overwritten. Its `safe: no` names what to settle first:
 
@@ -69,4 +69,18 @@ Every PR merges into the trunk when the stack merges. When the trunk is the defa
 
 ## Merging
 
-Before handing the stack over to the owner, set every PR's links by [Linking](#linking) and report each `Refs` and each human check still open.
+First set every PR's links by [Linking](#linking) and report each `Refs` and each human check still open. Without authority to merge, hand the stack over to the owner there.
+
+**How far up.** Merging a PR of a stack lands every PR below it too. So merge up to the highest PR where it and every PR below it are both:
+
+- **covered** by the owner's instruction. Ask for the lowest PR that is not, by number, naming the covered PRs above that wait on it;
+- **ready** on the live head: open, not a draft, checks passing, no human review requesting changes, nothing else the host says blocks it. Approval is not readiness.
+
+When the instruction was for the stack as a whole, merge nothing until every PR is ready, so it lands together.
+
+**How.** Use the merge method the repository uses, and read every head again right before merging: one that moved since you checked it is checked again first.
+
+- **Linked in the host's stack**: merge up to that PR with the host's stack merge, which lands them all or none (its command is in the tool's own help). Link an unlinked stack first where the host has one.
+- **No host stack, or its tool is not installed**: merge bottom-up, one PR at a time. Before each next PR, confirm its base is now the trunk, retargeting it when it is not, and bring the open PRs onto the trunk by [The default branch moved](#the-default-branch-moved): after a squash or rebase merge they still carry the merged PR's old commits, which can conflict there. Merge it once it is ready again on its new head. When you lack force-push authority for that, ask for it; on someone else's stack, report that the rest need their author's restack. Either way, name the PRs left to merge.
+
+Then confirm on the host that each PR merged into the trunk, and report any left open above them.

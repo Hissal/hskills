@@ -65,7 +65,7 @@ When the user states how something works, check whether the code agrees. If you 
 
 A term earns an entry when it was confused: two words were used for one thing, one word was used for two, or the owner corrected how you read it.
 
-The owner chooses every word: the term, a rename, what to avoid. Show the clash and ask. Once the owner has settled it, write it down right there, in the format of [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md). In an unattended run, a clash that is still open goes in your report and the glossary stays as it is.
+The owner chooses every word: the term, a rename, what to avoid. When they have settled a clash, write it down right there, in the format of [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md). When it is open, show it and ask; in an unattended run, report it and leave the glossary as it is.
 
 When work the owner asked for makes a definition false, correct the definition and say so in your report. The term and its avoided words stay.
 

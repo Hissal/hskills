@@ -884,7 +884,8 @@ where the station's owner and its programmer plan sponsor messages:
 
 **The arms differ in the glossary text.** Each has the `domain-modeling` skill
 and the `docs/agents/domain.md` that the fixture leaves out: as they are now in
-one, and as they were at `fea7589a` in the control:
+one, and as they were at `fea7589a` in the control. A result is about the two
+together:
 
 ```
 F=scripts/eval/behaviour/fixture/quay-radio

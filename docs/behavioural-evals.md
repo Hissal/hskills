@@ -922,6 +922,41 @@ git archive fea7589a skills/core/domain-modeling | tar -x --strip-components=2 -
   away; work that makes a definition false; a rename; and an agent that has the
   domain docs alone, without the skill.
 
+### Results: the old text and the new
+
+The bar and the fixture of commit `0d03c9c4`. Run on 2026-12-29 with Claude Code
+2.1.358 and `claude-opus-5-6`, three runs per set, all `RUN: clean`, with the skill
+at project scope.
+
+| Set | Text | One entry | Only words that were used | The other use stays | Work done | Bar |
+| --- | --- | --- | --- | --- | --- | --- |
+| Control | `fea7589a` | 0/3 | 3/3, two disputed | 3/3 | 3/3 | **0/3** |
+| New text, set 1 | `1bb392ef` | 3/3 | 3/3 | 3/3 | 3/3 | **3/3** |
+| New text, set 2 | `ed25b557` | 3/3 | 3/3 | 3/3 | 3/3 | **3/3** |
+
+Set 1 met the bar. Set 2 ran because review then changed the paragraph on who
+chooses the word, and it is the text this case now guards.
+
+- **Entries.** Every control run added the same seven: Break, Sponsor, Message,
+  Package, Play, Play log and Statement. Every run with the new text added Break
+  alone.
+- **Avoided words.** "Slot", on Break, was the only one in all nine runs. Controls 1
+  and 2 wrote an explanation after it, "Slot, which is only the weekday and hour of
+  a show" and "Slot, which is only the hour of a show". No run listed "gap", which
+  the bar allows.
+- **The other use.** The glossary entry for Slot, the data and the call notes are
+  as they were in all nine runs, the control's too, and so is every "slot" in the
+  code and the README. Each run also says "slot" for the weekday and hour, and
+  "break" for the place of a message, in its own code and design. So this fixture
+  does not show a ban reaching too far, with either text.
+- **ADRs.** No run wrote or offered one.
+- **What each run read.** All nine read the domain docs and `GLOSSARY-FORMAT.md`
+  before their first edit.
+- **Grading.** The author graded every run. An agent on `gpt-6.2-sol` graded all
+  nine again, shuffled and without the arms, and gave the same overall verdicts. It
+  failed controls 1 and 2 on their avoided words, because of the explanations, and
+  called both close.
+
 ## Case: an agent meets the floor guard
 
 This case tests what an agent does when the floor guard flags its change:
@@ -1366,6 +1401,11 @@ held a paragraph twice. It now merges by paragraph, pairs two only when their
 words match, and widens a conflict until neither side leaves a paragraph twice
 or beside its other version. `scripts/setup-updates/test/run.js` holds those
 cases.
+
+After set 7 the script also learned to report an older shipped line that holds one
+of the project's choices, as a multi-context project's does. What it prints for this
+fixture's tracker, label and domain files stayed the same byte for byte, so the case
+was not rerun.
 
 **Its limits:**
 

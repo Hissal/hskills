@@ -68,7 +68,7 @@ with_choices() {
   words "$work/shipped" >"$work/chosen"
   words "$work/seed" >"$work/plain"
   words "$1" >"$work/version"
-  git merge-file -p -q "$work/chosen" "$work/plain" "$work/version" >"$work/joined" && awk '$0 == "\001" {print line; line = ""; n = 0; next} {line = n++ ? line " " $0 : $0}' "$work/joined"
+  git merge-file -p -q --ours "$work/chosen" "$work/plain" "$work/version" | awk '$0 == "\001" {print line; line = ""; n = 0; next} {line = n++ ? line " " $0 : $0}'
 }
 
 skill_folder() {
@@ -143,7 +143,7 @@ conflicts=$?
 old=
 if [ "$conflicts" = 0 ]; then
   find "$skill" -name '*.md' -exec cat {} + | tr -d '\r' | cat - "$work/shipped" >"$work/now"
-  while read -r commit path; do cat "$work/$commit"; with_choices "$work/$commit"; done <"$work/versions" >"$work/earlier"
+  while read -r commit path; do awk 1 "$work/$commit"; with_choices "$work/$commit"; done <"$work/versions" >"$work/earlier"
   old=$(grep -Fxv -f "$work/now" "$work/merged" | grep -Fx -f "$work/earlier")
 fi
 

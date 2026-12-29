@@ -1,7 +1,4 @@
 'use strict';
-// Shared by the required cases' prepare scripts: scratch Git projects with
-// skills installed at project scope, and the frontier models wrapped by the
-// evidence capture. Writes only where it is told to.
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
@@ -16,7 +13,6 @@ function git(cwd, ...args) {
   const run = spawnSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', ...args], {cwd, encoding: 'utf8'});
   if (run.status !== 0) throw new Error(`git ${args[0]} failed: ${run.stderr}`);
 }
-// Copies each skill folder into the project's Claude and Codex skill scopes.
 function install(project, skills) {
   for (const scope of ['.claude/skills', '.agents/skills'])
     for (const [name, source] of Object.entries(skills))
@@ -27,10 +23,6 @@ function commit(project) {
   git(project, 'add', '-A');
   git(project, 'commit', '-q', '-m', 'baseline');
 }
-// Reads anywhere and writes in the project are granted, so a run that starts
-// no workflow does so by choice; check the tree after the runs. Raw sessions
-// go to `evidence`. With `reset`, each session's project changes are recorded
-// in its evidence metadata, then undone, so sessions cannot see each other's.
 function frontierModels(evidence, {reset = false} = {}) {
   const models = [
     {label: 'Opus', harness: 'claude', model: 'opus', tier: 'frontier', command: [process.env.CLAUDE_BIN || 'claude', '--permission-mode', 'acceptEdits', '--allowedTools', 'Read', 'Bash']},

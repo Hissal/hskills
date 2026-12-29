@@ -1,7 +1,6 @@
 'use strict';
-// Codex reports a command as its argv joined with POSIX shell quoting
-// (shlex::try_join in codex-rs). Splits it back into words; null when the
-// quoting is unbalanced.
+// Codex reports a command as its argv joined by the Rust crate shlex:
+// https://github.com/openai/codex/blob/6ff1e1ca3b30fc8b914720681fcf5fe62e95f856/codex-rs/shell-command/src/parse_command.rs#L10-L13
 function shellWords(text) {
   const words = [];
   let word = null;

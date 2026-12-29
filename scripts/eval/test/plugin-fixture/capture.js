@@ -1,18 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Fixture-only evidence capture. Raw streams stay in a private scratch directory.
-// Usage: capture.js [--reset] <evidence dir> <host> <command> [args...]
-// The command's output passes through as it arrives, so the trigger eval can
-// stop the session once its firing is known.
-// --reset: after the session, record the project's `git status --porcelain`
-// lines as `changes` in the metadata, then restore the committed baseline,
-// so sessions in one scratch project cannot see each other's writes. It runs
-// only when the working directory is a Git work tree's top level.
-// Stopping: when TRIGGER_EVAL_STOP names a file, the capture creates
-// `<file>.wrapper` to say it stops itself, and once the file appears it kills
-// the command's process tree, then still records and resets before exiting.
-// SIGINT, SIGTERM and SIGHUP do the same. A stopped session's metadata has
-// `stopped`.
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawn, spawnSync} = require('node:child_process');
@@ -35,16 +22,12 @@ let error;
 let stopped = '';
 let killing = false;
 let finished = false;
-// The command leads its own process group on POSIX, so killing the group
-// reaches everything it started; Windows kills the tree with taskkill.
 const child = spawn(command, args, {stdio: ['pipe', 'pipe', 'pipe'], detached: !windows, windowsHide: true, env});
-// `<file>.wrapper` holds this pid, then the command's process group, so the
-// evaluator can still kill that group if this capture is killed first.
 if (stopFile) fs.writeFileSync(stopFile + '.wrapper', `${process.pid} ${child.pid ?? ''}`.trim());
 function signalTree(signal) {
   if (child.pid === undefined) return;
   if (windows) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {stdio: 'ignore', windowsHide: true});
-  else try { process.kill(-child.pid, signal); } catch { /* already gone */ }
+  else try { process.kill(-child.pid, signal); } catch {}
 }
 function kill() {
   if (killing || finished) return;
@@ -64,7 +47,6 @@ for (const key of ['stdout', 'stderr']) child[key].on('data', chunk => {
   streams[key].push(chunk);
   process[key].write(chunk);
 });
-// Once the command has exited, kill what is left of its group.
 child.on('exit', () => { if (killing && !windows) signalTree('SIGKILL'); });
 child.on('error', spawnError => { error ??= spawnError.message; if (child.pid === undefined) finish(null); });
 child.on('close', status => finish(status));

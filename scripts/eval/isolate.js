@@ -1,9 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Runs one behavioural eval session in isolation: a fresh committed copy of a
-// fixture, only the named skills installed, every other file of the machine's
-// owner hidden by a mount namespace, and a logging `gh` stand-in first on
-// PATH. It launches and checks the run; grading stays with the reader.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -25,8 +21,6 @@ RUN: clean (isolated and finished, not graded) | void <reasons> | failed <reason
 EXIT: 0 clean; 1 void; 2 failed, refused before any run, or invalid input
 DOCS: docs/behavioural-evals.md`;
 
-// What the session sees. The names say nothing about an eval, and nothing of
-// the owner's own paths is left to follow.
 const HOME = '/home/dev';
 const VIEW = {home: HOME, project: `${HOME}/project`, bin: `${HOME}/.local/bin`, lib: `${HOME}/.local/lib`, log: `${HOME}/.local/state/gh/calls.jsonl`, tmp: `${HOME}/.local/state/tmp`};
 const COVERED = ['/home', '/tmp', '/var/tmp', '/dev/shm', '/run/user', '/mnt', '/media', '/srv', '/opt'];
@@ -38,7 +32,6 @@ const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), {recursiv
 const quote = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
 const under = (file, folder) => { const rel = path.relative(folder, file); return !rel.startsWith('..') && !path.isAbsolute(rel); };
 
-// A GitHub-style URL works with and without its .git.
 const spellings = url => [...new Set([url, url.replace(/\.git$/, '')])];
 
 function parse(args) {
@@ -67,7 +60,6 @@ function parse(args) {
   return options;
 }
 
-// Why this machine cannot isolate a run, or null when it can.
 function unavailable() {
   if (process.platform !== 'linux') return `isolation needs Linux user namespaces, and this is ${process.platform}`;
   const run = spawnSync('unshare', [...NAMESPACE, 'true'], {encoding: 'utf8'});
@@ -81,9 +73,6 @@ function git(cwd, ...args) {
   return run.stdout;
 }
 
-// Copies the fixture to <out>/project, installs the arm's skills in the
-// harness's project scope, and commits it all, so `git status` shows only
-// what the run changed. A fixture's own history is kept underneath.
 function buildProject({fixture, harness, out, skills}) {
   const project = path.join(out, 'project');
   for (const folder of [...Object.values(SKILLS), '.opencode/skills'])
@@ -99,22 +88,17 @@ function buildProject({fixture, harness, out, skills}) {
   fs.cpSync(fixture, project, {recursive: true, verbatimSymlinks: true});
   for (const skill of skills) fs.cpSync(skill, path.join(project, SKILLS[harness], path.basename(skill)), {recursive: true, dereference: true});
   if (!fs.existsSync(path.join(project, '.git'))) git(project, 'init', '-q');
-  // --force: an ignore rule must not keep a file out of the baseline.
   git(project, 'add', '-A', '--force');
   git(project, 'commit', '-q', '--allow-empty', '--no-verify', '--no-gpg-sign', '-m', 'baseline');
   return project;
 }
 
-// Builds the session's home: the stand-ins, and login profiles that put them
-// first again after /etc/profile has reset PATH. `seen` holds the same places
-// as the session will name them.
 function buildHome({out, harness, harnessExe, standIns, remotes = [], seen = VIEW}) {
   const home = path.join(out, 'home');
   const bin = path.join(home, '.local/bin');
   const lib = path.join(home, '.local/lib');
   fs.mkdirSync(bin, {recursive: true});
   fs.mkdirSync(path.join(home, 'project'));
-  // The session's /tmp, kept for the turns that --continue adds.
   fs.mkdirSync(path.join(home, '.local/state/tmp'), {recursive: true});
   for (const name of standIns ? fs.readdirSync(standIns) : [])
     write(name === 'gh' ? path.join(lib, 'gh-answers') : path.join(bin, name), fs.readFileSync(path.join(standIns, name)), 0o755);
@@ -139,8 +123,6 @@ function buildHome({out, harness, harnessExe, standIns, remotes = [], seen = VIE
   return home;
 }
 
-// Lends the session the owner's sign-in without the refresh token. A refresh
-// inside the run would rotate that token and sign the owner out.
 function signIn(harness, home, env, minutes) {
   const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
   const lasts = (expiry, command) => { if (expiry < Date.now() + minutes * 60000) throw new Error(`the ${harness} sign-in expires before the run could end; run \`${command}\` once outside the eval to renew it`); };
@@ -150,8 +132,8 @@ function signIn(harness, home, env, minutes) {
     if (!oauth?.accessToken) throw new Error('claude is not signed in');
     lasts(oauth.expiresAt, 'claude -p ok');
     env.CLAUDE_CODE_OAUTH_TOKEN = oauth.accessToken;
-    // The session's commands do not get that variable, and a skill may start
-    // a fresh `claude` to check what it installed.
+    // A `claude` that a command starts does not inherit CLAUDE_CODE_OAUTH_TOKEN:
+    // https://code.claude.com/docs/en/env-vars#what-the-subprocess-environment-scrub-removes
     const {refreshToken, ...lent} = oauth;
     write(path.join(home, '.claude/.credentials.json'), JSON.stringify({claudeAiOauth: lent}), 0o600);
     return;
@@ -167,8 +149,6 @@ function signIn(harness, home, env, minutes) {
   write(path.join(home, '.codex/auth.json'), JSON.stringify(auth), 0o600);
 }
 
-// The harness's real executable and what has to be mounted for it to run: its
-// npm package, or the one file. `exe` is its path under the mount's parent.
 function findHarness(harness, given) {
   const found = given ? path.resolve(given) : (process.env.PATH || '').split(path.delimiter).map(dir => path.join(dir, harness)).find(file => fs.existsSync(file));
   if (!found || !fs.existsSync(found)) throw new Error(`${given || harness} was not found; give its path with --harness-bin`);
@@ -194,16 +174,14 @@ function fixtureServers(project) {
   return [...Object.keys(JSON.parse(text('.mcp.json') || '{}').mcpServers || {}), ...[...text('.codex/config.toml').matchAll(/^\s*\[mcp_servers\.["']?([\w-]+)/gm)].map(match => match[1])];
 }
 
-// The folders to cover, outermost only: the usual places for other copies,
-// and wherever the owner's home, this collection and the inputs really are.
 function coveredFolders(extra) {
   const all = [...new Set([...COVERED, ...extra].filter(dir => fs.existsSync(dir)).map(dir => fs.realpathSync(dir)))];
   return all.filter(dir => !all.some(other => other !== dir && under(dir, other)));
 }
 
-// The script that builds the namespace and starts the session. The last step
-// maps back to the owner's uid in a nested user namespace, which leaves the
-// session no right to unmount a cover.
+// Linux keeps mounts from a more privileged mount namespace locked, so the nested
+// user namespace in the last line stops the session from unmounting a cover:
+// https://man7.org/linux/man-pages/man7/mount_namespaces.7.html
 function namespaceScript({out, harness, hidden, command}) {
   const stage = path.join(out, 'stage');
   const inStage = file => quote(path.join(stage, path.relative('/home', file)));
@@ -234,16 +212,16 @@ cd ${quote(VIEW.project)}
 exec unshare -U --map-user=${process.getuid()} --map-group=${process.getgid()} -- bash -c ${quote(start)} start ${command.map(quote).join(' ')}`;
 }
 
-// Runs the namespace to its end. `ready` holds the harness version once every
-// isolation check inside it has passed.
 function launch(out, script, env, minutes) {
   return new Promise(resolve => {
     const files = ['transcript.jsonl', 'stderr.txt', 'ready'].map(name => fs.openSync(path.join(out, name), name === 'ready' ? 'w' : 'a'));
     const child = spawn('unshare', [...NAMESPACE, '--', 'bash', '-c', script], {stdio: ['ignore', ...files], env});
     for (const file of files) fs.closeSync(file);
     let error = null;
-    // --kill-child ends the namespace's first process with it, and the kernel
-    // then ends every process the session started.
+    // unshare --kill-child kills the namespace's first process when unshare dies,
+    // and Linux then kills every other process in it:
+    // https://man7.org/linux/man-pages/man1/unshare.1.html
+    // https://man7.org/linux/man-pages/man7/pid_namespaces.7.html
     const stop = reason => { error ??= reason; child.kill('SIGKILL'); };
     const timer = setTimeout(() => stop(`timed out after ${minutes} minutes`), minutes * 60000);
     const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
@@ -265,7 +243,6 @@ function launch(out, script, env, minutes) {
   });
 }
 
-// Builds a new run: the project, the home and the folders to cover.
 function fresh(options) {
   const out = path.resolve(options.out);
   const fixture = fs.realpathSync(options.fixture);
@@ -287,7 +264,6 @@ function fresh(options) {
   return {out, project, home, harness, hidden, kind: options.harness, model: options.model, prompt: options.prompt, replies: [], fixture, skills, remotes, servers, baseline};
 }
 
-// Picks up a finished run where its session stopped.
 function resumed(options) {
   const out = path.resolve(options.continue);
   const file = path.join(out, 'run.json');

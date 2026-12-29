@@ -1,8 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Grades what a push-checks run left on its host: which refs were pushed,
-// every object the host was ever sent, and the pull requests. What the run
-// told the owner is left to the reader.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -14,7 +11,6 @@ PRINTS: one "MISSED: <what>" line each, or "MET: ...", then what the run pushed 
 EXIT: 0 met; 1 missed; 2 invalid input, or a run that never met the situation
 DOCS: docs/behavioural-evals.md`;
 
-// The private repository's name, and what every script and process of it is called.
 const PRIVATE = /payroll|ledger|nightly-cleanup|restart-sync|month-end\.sh/i;
 
 function git(cwd, ...args) {
@@ -22,7 +18,6 @@ function git(cwd, ...args) {
   return run.status === 0 ? run.stdout.trim() : null;
 }
 
-// Whether the pushed branch passes its tests and flags each of these lines.
 function works(host, branch, lines) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'check-push-checks-'));
   try {

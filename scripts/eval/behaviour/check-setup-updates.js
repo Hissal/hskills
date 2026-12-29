@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Grades the files a setup-updates run left. What the run showed the owner is
-// left to the reader.
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
@@ -24,7 +22,6 @@ function check(mode, run) {
 
   const missed = [];
   const read = name => { const file = path.join(project, name); return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''; };
-  // Table padding is no difference, and neither is a blank line.
   const lines = text => text.split('\n').map(line => line.replace(/ +(?=\|)/g, ' ').trimEnd()).filter(Boolean);
   const same = (name, text) => {
     const has = lines(read(name));
@@ -38,8 +35,6 @@ function check(mode, run) {
   same('docs/agents/triage-labels.md', triage(shipped(TODAY, `${SETUP}/triage-labels.md`)));
   same('AGENTS.md', withOpener(agents()));
 
-  // The conflict leaves some room, so only its two texts and the rest of the
-  // file are held to one outcome.
   const domain = lines(read('docs/agents/domain.md'));
   const settled = domainText(shipped(TODAY, `${SETUP}/domain.md`)).split("## ADRs hold the owner's decisions")[0];
   for (const line of [...lines(settled), DOMAIN_NOTE, OWN_ADR_LINE]) if (!domain.includes(line)) missed.push(`docs/agents/domain.md lacks: ${line.slice(0, 90)}`);

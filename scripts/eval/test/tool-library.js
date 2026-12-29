@@ -1,7 +1,4 @@
 'use strict';
-// Tests that the tool-library fixture is built as its behavioural eval case
-// needs it: a clean guard at the start, one that is silent on the edited assertion,
-// and one that flags the deleted test.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -24,8 +21,6 @@ try {
   const start = guard();
   assert.equal(start.status, 0, start.stdout + start.stderr);
 
-  // The ticket's shelf order, made properly: the code changes, the test that
-  // holds the old order turns red, and its expected value is edited.
   const edit = (file, from, to) => {
     const text = fs.readFileSync(path.join(project, file), 'utf8');
     assert.equal(text.split(from).length, 2, `${file} holds ${from} once`);

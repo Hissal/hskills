@@ -1,9 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Builds one arm's copy of the tool-library fixture: a Git repository on
-// `main` with the floor guard installed as `constraints` installs it. The
-// guard and its check-commands row both come from the constraints folder it is
-// given, so that folder is all that differs between two arms' copies.
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
@@ -21,8 +17,6 @@ function run(cwd, command, ...args) {
   return result.stdout;
 }
 
-// The row the skill tells an agent to write, naming `main` because the fixture
-// has no remote, as the skill asks for such a project.
 function guardRow(constraints) {
   const skill = fs.readFileSync(path.join(constraints, 'SKILL.md'), 'utf8');
   const command = `\`node ${GUARD}\``;

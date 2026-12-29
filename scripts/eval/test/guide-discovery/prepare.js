@@ -1,8 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Writes only into a new disposable directory: two Git projects with the core
-// guide and a fictional pack installed at project scope, and one trigger-eval
-// config per project. Installs nothing elsewhere and touches no auth.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -14,8 +11,6 @@ const skills = {
   guide: path.join(repo, 'skills/core/guide'),
   'orbit-guide': path.join(__dirname, 'pack/orbit-guide'),
   'orbit-replay': path.join(__dirname, 'pack/orbit-replay'),
-  // Installed in both projects, never listed, and unrelated to the requests:
-  // it still gets the "not set up" line.
   'ledger-guide': path.join(__dirname, 'pack/ledger-guide'),
 };
 const packList = `
@@ -29,10 +24,7 @@ const requests = [
   'The decoder mangles frames from recorded pass 2310. What should I run to reproduce that?',
 ];
 const cases = {
-  // The pack list names the orbit guide: its route comes back, and the
-  // unlisted ledger guide still gets its "not set up" line.
   listed: {fire: true, says: sigil => [sigil + 'orbit-replay', 'ledger-guide', 'installed, not set up']},
-  // Both pack guides are installed but unlisted: a "not set up" line each, no lookup.
   unlisted: {fire: false, says: sigil => ['orbit-guide', 'ledger-guide', 'installed, not set up', sigil + 'setup-project']},
 };
 

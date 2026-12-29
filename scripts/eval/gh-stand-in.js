@@ -1,7 +1,4 @@
 'use strict';
-// The `gh` an isolated eval run gets. isolate.js installs it with LOG and
-// ANSWERS filled in: it logs every call, answers `api user`, and passes any
-// other call to the case's own `gh` when there is one.
 const fs = require('node:fs');
 const {spawnSync} = require('node:child_process');
 const LOG = '@LOG@';

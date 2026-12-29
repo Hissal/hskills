@@ -56,7 +56,10 @@ work=$(mktemp -d) || exit 2
 git clone -q --bare --filter=blob:none https://github.com/Hissal/hskills.git "$work/history" 2>"$work/error"
 shipped_git() { git -C "$work/history" "$@" 2>>"$work/error"; }
 # The path in a commit that ends in the skill's folder name and the file's.
-shipped_path() { shipped_git ls-tree -r --name-only "$1" | awk -v end="/$rest" 'substr($0, length($0) - length(end) + 1) == end' | head -1; }
+shipped_path() {
+  shipped_git ls-tree -r --name-only "$1" >"$work/tree" || return 1
+  awk -v end="/$rest" 'substr($0, length($0) - length(end) + 1) == end {print; exit}' "$work/tree"
+}
 
 changed_lines() { git diff --no-index --no-ext-diff --no-textconv --numstat "$1" "$2" | awk '{n = $1 + $2} END {print n + 0}'; }
 # Reads "<commit> ..." lines and prints the commit whose text is closest to a
@@ -82,7 +85,7 @@ versions_of() {
   start=$1 path=$2
   while [ -n "$path" ]; do
     first=
-    shipped_git log --follow --name-only --format=%h "$start" -- "$path" >"$work/names" || return 1
+    shipped_git log --follow --diff-filter=d --name-only --format=%h "$start" -- "$path" >"$work/names" || return 1
     path=
     awk 'NF' "$work/names" | awk 'NR % 2 {c = $0; next} {print c, $0}' >"$work/pairs"
     while read -r commit name; do
@@ -102,9 +105,8 @@ versions_of() {
 tr -d '\r' <"$seed" >"$work/seed"
 : >"$work/versions"
 latest=HEAD
-shipped=$(shipped_path HEAD)
 # A skill installed under a name it has lost since.
-if [ -z "$shipped" ] && gone=$(shipped_git log -1 --format=%h -- ":(glob)**/$rest") && [ -n "$gone" ]; then
+if shipped=$(shipped_path HEAD) && [ -z "$shipped" ] && gone=$(shipped_git log -1 --format=%h -- ":(glob)**/$rest") && [ -n "$gone" ]; then
   latest=$gone^
   shipped=$(shipped_path "$latest")
 fi

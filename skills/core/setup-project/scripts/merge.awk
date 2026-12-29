@@ -50,6 +50,9 @@ function count_words(side,   i, j, n, plain, word) {
     if (kind[side, i] == "row") {
       gsub(/\\\|/, "\001", plain); gsub(/[ \t]*\|[ \t]*/, "|", plain)
       if (plain !~ /[^|:-]/) gsub(/-+/, "-", plain)
+      split(plain, word, "|")
+      name[side, i] = word[2]
+      names[side, word[2]]++
     }
     key[side, i] = plain ""
     copies[side, plain]++
@@ -74,6 +77,8 @@ function alike(a, i, b, j,   n, k, word, seen, same, small, score) {
   score = 2 * same / (size[a, i] + size[b, j])
   # One cut down to a few sentences of the other.
   small = size[a, i] < size[b, j] ? size[a, i] : size[b, j]
+  # A table has one row for what its first cell names.
+  if (name[a, i] ~ /[A-Za-z0-9]/ && name[a, i] == name[b, j] && names[a, name[a, i]] == 1 && names[b, name[b, j]] == 1) return known[a, i, b, j] = score > 0.75 ? score : 0.75
   if (score < 0.5 && small >= 6 && same >= 0.8 * small) score = 0.5
   if (small >= 10) shared[a, i, b, j] = same / small
   # Two words in common say little when there are only two.

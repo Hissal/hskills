@@ -193,6 +193,10 @@ try {
     // Other column widths are no change. Other cells are, and so are numbers.
     assert.equal(merge('| one two |  a  |\n| --- | ----- |\n', '| one |\n| --- | --- |\n', '| one two | a |\n| --- | - |\n').text, '| one two |  a  |\n| --- | ----- |\n');
     for (const [before, after] of [['| `a b` |', '| `a  b` |'], ['| `echo ---` |', '| `echo ----` |'], ['123', '00123']]) assert.equal(merge(`${before}\n`, `${before}\n`, `${after}\n`).text, `${after}\n`);
+    // A table has one row for a name, wherever the two sides added theirs.
+    const table = (...rows) => ['| Role | Label |', '| --- | --- |', ...rows].map(row => `${row}\n`).join('');
+    const rows = merge(table('| `filed` | robots only |', '| `triage` | our triage |'), table('| `triage` | our triage |'), table('| `triage` | our triage |', '| `filed` | `filed` |'));
+    for (const side of [rows.project, rows.shipped]) once(side, '| `filed` |');
     // Backticks apart do not end a fenced block, so its two edits are one conflict.
     const block = (one, two) => `\`\`\`txt\n\` \` \`\n# ${one}\n# ${two}\n\`\`\`\n`;
     assert.match(merge(block('base', 'project'), block('base', 'base'), block('shipped', 'base')).text, /^<{7} project$/m);
@@ -237,10 +241,23 @@ try {
     };
     assert.deepEqual(found('new-name', words[2]), words);
     assert.deepEqual(found('old-name', words[1]), words.slice(0, 2));
+    // So does a seed that was away for a while.
+    git('rm', '-q', 'skills/new-name/seed.md'); commit('away');
+    write(`${collection}/skills/new-name/seed.md`, 'Back again, and new once more.\n'); commit('back');
+    assert.deepEqual(found('new-name', 'Back again, and new once more.').slice(-1), ['back']);
     // A version that cannot be read is an unknown history, never a shorter one.
-    const blob = spawnSync('git', ['rev-parse', 'HEAD~2:skills/old-name/seed.md'], {cwd: collection, encoding: 'utf8'}).stdout.trim();
+    const blob = spawnSync('git', ['rev-parse', 'HEAD~4:skills/old-name/seed.md'], {cwd: collection, encoding: 'utf8'}).stdout.trim();
     fs.rmSync(`${collection}/.git/objects/${blob.slice(0, 2)}/${blob.slice(2)}`, {force: true});
     for (const args of [['--log', `${dir}/new-name/seed.md`], [`${dir}/new-name/seed.md`, `${dir}/new-name/seed.md`]]) assert.equal(run(...args).status, 3);
+  }
+  {
+    // Nor is a tree that cannot be read taken for a skill that lost its name.
+    const [real, wrapper] = [spawnSync(BASH, ['-c', 'command -v git'], {encoding: 'utf8'}).stdout.trim(), write(`${dir}/bin/git`, '')];
+    write(wrapper, `#!/bin/sh\ncase "$*" in *"ls-tree -r --name-only HEAD"*) echo unreadable >&2; exit 128;; esac\nexec "${real}" "$@"\n`);
+    fs.chmodSync(wrapper, 0o755);
+    const failed = spawnSync(BASH, ['-c', 'PATH="$(cd "$1" && pwd):$PATH"; shift; exec bash "$@"', '-', path.posix.dirname(wrapper), SCRIPT, '--log', seed], {encoding: 'utf8', env});
+    assert.equal(failed.status, 3, failed.stdout);
+    assert.match(failed.stderr, /unreadable/);
   }
   console.log('ok: a renamed skill keeps its versions, and one that cannot be read is not passed over');
 

@@ -6,7 +6,7 @@
       "path": "skills/engineering/improve-codebase-architecture",
       "sha": "49dd158d1076134a641b33efb035946536778336",
       "license": "MIT",
-      "changes": "renamed architecture-review keeping the old ID; scope from reviewing; duplication lens; dark report; stops for the owner's pick and offers only a chosen continuation; subordinate mode; Unity line replaced by a pack-guide extension point; split explorers keep the review's scope and return leads; duplicated ownership, counting each copy toward a real seam; test rigs and scenes read whole; a combine step turns leads into candidates and merges, checks, rates and cuts them; behaviour-change and risk lines, an Also found list, a coverage section and a chat summary; the declared module graph checked on every run; glossary edits and ADR offers only in the grilling loop, and an ADR conflict surfaced when its void condition has come true"
+      "changes": "renamed architecture-review keeping the old ID; scope from reviewing; duplication lens; dark report; stops for the owner's pick and offers only a chosen continuation; subordinate mode; Unity line replaced by a pack-guide extension point; split explorers keep the review's scope and return leads; duplicated ownership, counting each copy toward a real seam; test rigs and scenes read whole; a combine step turns leads into candidates and merges, checks, rates and cuts them; behaviour-change and risk lines, an Also found list, a coverage section and a chat summary; the declared module graph checked on every run; glossary edits, left to domain-modeling, and ADR offers only in the grilling loop, and an ADR conflict surfaced when its void condition has come true"
     },
     {
       "skill": "skills/core/blast-radius",
@@ -62,7 +62,7 @@
       "path": "skills/engineering/domain-modeling",
       "sha": "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d",
       "license": "MIT",
-      "changes": "collection metadata and gates; one sentence that a code name is not a domain term unless the user uses it that way; trigger-only description; ADRs hold only the owner's decisions, are written only once the owner accepts the offer and are never edited beyond a broken link; ADR format cut to a five-line template with a void condition and the gate kept in SKILL.md alone"
+      "changes": "collection metadata and gates; a glossary entry only for a term that was confused, in words the owner chose, with avoided words that were used for that concept and are avoided for it alone, and a definition corrected when the owner's work makes it false; trigger-only description; ADRs hold only the owner's decisions, are written only once the owner accepts the offer and are never edited beyond a broken link; ADR format cut to a five-line template with a void condition and the gate kept in SKILL.md alone"
     },
     {
       "skill": "skills/core/grill-with-docs",
@@ -70,7 +70,7 @@
       "path": "skills/engineering/grill-with-docs",
       "sha": "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d",
       "license": "MIT",
-      "changes": "collection metadata and gates; grilling and domain-modeling as hard requirements with the stop template; /to-spec suggestion and parent-agent return; ADRs offered together at the end"
+      "changes": "collection metadata and gates; grilling and domain-modeling as hard requirements with the stop template; /to-spec suggestion and parent-agent return; glossary edits left to domain-modeling; ADRs offered together at the end"
     },
     {
       "skill": "skills/core/grilling",
@@ -158,7 +158,7 @@
       "path": "skills/engineering/setup-matt-pocock-skills",
       "sha": "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d",
       "license": "MIT",
-      "changes": "renamed setup-project; collection metadata and gates; instruction-file layout with a separately approved move; triage question for a real tracker only, with a label table only when a label differs; re-runs keep settled choices; sections separated from the process; seeds name the collection and its skills; check commands with cost tiers, style guide choice and pointer, evidence facts, guard extensions and risk rules added; missing-field header on every config file; request-surface section written only when the user asks for it, and fork paragraph only in a fork; domain docs seed holds one layout; pack list and pack SETUP.md runs; open questions routed to research, a handoff or a suggestion; recommendations across collection, vendor and dependency guidance added; selected vendor sources recorded, checked on a re-run and removed on deselection; six-step sequence from orient to verified guidance, with scaffolding between delivery and derived commands; tracker list commands name a limit and treat a full result as possibly cut off; agent-autofiled label in the triage-labels mapping; domain docs seed keeps existing ADRs unedited, makes a new one an offer and has a mismatch reported to the owner; a re-run offers newer shipped text to the files an earlier run wrote; code comment rule offered for the style guide"
+      "changes": "renamed setup-project; collection metadata and gates; instruction-file layout with a separately approved move; triage question for a real tracker only, with a label table only when a label differs; re-runs keep settled choices; sections separated from the process; seeds name the collection and its skills; check commands with cost tiers, style guide choice and pointer, evidence facts, guard extensions and risk rules added; missing-field header on every config file; request-surface section written only when the user asks for it, and fork paragraph only in a fork; domain docs seed holds one layout; pack list and pack SETUP.md runs; open questions routed to research, a handoff or a suggestion; recommendations across collection, vendor and dependency guidance added; selected vendor sources recorded, checked on a re-run and removed on deselection; six-step sequence from orient to verified guidance, with scaffolding between delivery and derived commands; tracker list commands name a limit and treat a full result as possibly cut off; agent-autofiled label in the triage-labels mapping; domain docs seed says an avoided word is avoided only for its entry's concept, keeps existing ADRs unedited, makes a new one an offer and has a mismatch reported to the owner; a re-run offers newer shipped text to the files an earlier run wrote; code comment rule offered for the style guide"
     },
     {
       "skill": "skills/core/tdd",
@@ -198,7 +198,7 @@
       "path": "skills/engineering/triage",
       "sha": "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d",
       "license": "MIT",
-      "changes": "collection metadata and gates; AI disclaimer replaced by commenting with a context suffix; project configuration for tracker and labels; pack-guide extension point; maintainer issues triaged alike; process calls; /to-questionnaire and /handoff suggestions and parent-agent return; contents lists in both references; writing-for-agents process call for agent briefs; trial-settled choices kept with the agent; maintainer decisions asked in grilling rounds from step 2; settled issues enter at ready-for-agent or ready-for-human, needs-triage only when something is left to evaluate; agent-autofiled label and body note cleared when an outcome is applied; a body note linking the posted brief; grilling updates the glossary inline and no longer ADRs; briefs hand over the problem, dated findings and the owner's decisions, with no key interfaces, out-of-scope list or proposed fix, and the body note no longer calls the brief the contract; inferences, constraints behind a reporter's guess and a named fix that misses the cause are put to the maintainer before the brief"
+      "changes": "collection metadata and gates; AI disclaimer replaced by commenting with a context suffix; project configuration for tracker and labels; pack-guide extension point; maintainer issues triaged alike; process calls; /to-questionnaire and /handoff suggestions and parent-agent return; contents lists in both references; writing-for-agents process call for agent briefs; trial-settled choices kept with the agent; maintainer decisions asked in grilling rounds from step 2; settled issues enter at ready-for-agent or ready-for-human, needs-triage only when something is left to evaluate; agent-autofiled label and body note cleared when an outcome is applied; a body note linking the posted brief; glossary edits during grilling left to domain-modeling, and no ADRs; briefs hand over the problem, dated findings and the owner's decisions, with no key interfaces, out-of-scope list or proposed fix, and the body note no longer calls the brief the contract; inferences, constraints behind a reporter's guess and a named fix that misses the cause are put to the maintainer before the brief"
     },
     {
       "skill": "skills/core/unslop",

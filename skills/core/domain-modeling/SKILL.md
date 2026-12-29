@@ -9,7 +9,7 @@ metadata:
 
 # Domain Modeling
 
-Actively build and sharpen the project's domain model as you design. This is the *active* discipline: challenging terms, inventing edge-case scenarios, and writing terms down the moment they crystallise. (Merely *reading* `GLOSSARY.md` for vocabulary is not this skill: that's a one-line habit any skill can do. This skill is for when you're changing the model, not just consuming it.)
+Actively build and sharpen the project's domain model as you design. This is the *active* discipline: challenging terms, inventing edge-case scenarios, and writing down what the owner settles. (Merely *reading* `GLOSSARY.md` for vocabulary is not this skill: that's a one-line habit any skill can do. This skill is for when you're changing the model, not just consuming it.)
 
 ## File structure
 
@@ -41,7 +41,7 @@ If a `GLOSSARY-MAP.md` exists at the root, the repo has multiple contexts. The m
 │       └── docs/adr/
 ```
 
-Create files lazily: only when you have something to write. If no `GLOSSARY.md` exists, create one when the first term is resolved. If no `docs/adr/` exists, create it when the owner accepts the first ADR.
+Create files lazily: only when you have something to write. If no `GLOSSARY.md` exists, create one with its first entry. If no `docs/adr/` exists, create it when the owner accepts the first ADR.
 
 ## During the session
 
@@ -51,7 +51,7 @@ When the user uses a term that conflicts with the existing language in `GLOSSARY
 
 ### Sharpen fuzzy language
 
-When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things."
+When a word is vague or overloaded, ask which meaning the user has in mind. "You're saying 'account': do you mean the Customer or the User? Those are different things."
 
 ### Discuss concrete scenarios
 
@@ -61,13 +61,15 @@ When domain relationships are being discussed, stress-test them with specific sc
 
 When the user states how something works, check whether the code agrees. If you find a contradiction, surface it: "Your code cancels entire Orders, but you just said partial cancellation is possible. Which is right?"
 
-### Update GLOSSARY.md inline
+### Settle confused terms in GLOSSARY.md
 
-When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
+A term earns an entry when it was confused: two words were used for one thing, one word was used for two, or the owner corrected how you read it.
 
-`GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
+The owner chooses every word: the term, a rename, what to avoid. Show the clash and ask. Once the owner has settled it, write it down right there, in the format of [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md). In an unattended run, a clash that is still open goes in your report and the glossary stays as it is.
 
-A name from the code, such as a class, table or module, is not a domain term unless the user uses it that way; keep it out of `GLOSSARY.md` until they do.
+When work the owner asked for makes a definition false, correct the definition and say so in your report. The term and its avoided words stay.
+
+An entry says what the term means and holds no implementation details.
 
 ### Offer ADRs sparingly
 

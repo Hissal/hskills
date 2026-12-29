@@ -1,7 +1,7 @@
 'use strict';
 // release-please writes the next version to its manifest in the release PR,
 // before the tag exists:
-// https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md
+// https://github.com/googleapis/release-please/blob/v17.11.2/docs/manifest-releaser.md
 
 const RELEASE_MANIFEST = '.release-please-manifest.json';
 

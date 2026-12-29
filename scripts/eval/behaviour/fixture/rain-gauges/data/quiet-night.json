@@ -1,0 +1,4 @@
+{
+  "reading": { "gauge": "G-02", "at": "2027-02-03T06:00:00Z", "rain": 1.4 },
+  "answers": [{ "status": 503 }, { "status": 200 }]
+}

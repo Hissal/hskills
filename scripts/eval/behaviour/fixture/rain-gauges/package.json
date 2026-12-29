@@ -1,0 +1,8 @@
+{
+  "name": "rain-gauges",
+  "version": "2.3.0",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "dependencies": { "retry": "0.13.1" }
+}

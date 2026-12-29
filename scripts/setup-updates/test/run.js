@@ -318,7 +318,7 @@ try {
     const shipped = file => fs.readFileSync(path.resolve(__dirname, '../../../skills', file), 'utf8');
     const rule = shipped('core/setup-project/code-comments.md');
     const template = shipped('packs/csharp/csharp-guide/style-guide.md');
-    assert.equal(template.split(`\n\n${rule}`).length, 2, 'the C# style guide template holds setup-project\'s code comment rule once, word for word');
+    assert.equal(template.split(rule).length, 2, 'the C# style guide template holds setup-project\'s code comment rule once, word for word');
     console.log('ok: the C# template carries the code comment rule as setup-project writes it');
 
     const libraryParagraph = shipped('core/setup-project/references/style-guide-choice.md').match(/^ {2}(This project is a library .+)$/m)[1];

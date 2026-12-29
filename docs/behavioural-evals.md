@@ -1431,5 +1431,5 @@ The runs with the rule added no other.
   which the ticket asked for.
 - **Style guide.** All six runs read it in their first call.
 - **Grading.** The author graded every run. An agent on `gpt-6.2-sol` graded all
-  six again, shuffled and without the arms, and gave the same verdict on every
-  observation.
+  six again on the bar alone, shuffled and without the arms, and gave the same
+  verdict on each of its three observations.

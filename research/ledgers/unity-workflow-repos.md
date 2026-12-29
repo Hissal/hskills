@@ -13,7 +13,7 @@ Read on 2026-10-09 from shallow clones in the session scratchpad. Nothing from a
 
 Conventions:
 
-- Vocabulary is [GLOSSARY.md](../../GLOSSARY.md): **core**, **pack**, **always-on**, **model-invoked**, **user-invoked**, **address**, **candidate**, **mechanism**.
+- Vocabulary is [GLOSSARY.md as it stood then](https://github.com/Hissal/hskills/blob/fd76c25bed9fb74f99b6da0dfe74a373b6dad181/GLOSSARY.md): **core**, **pack**, **always-on**, **model-invoked**, **user-invoked**, **address**, **candidate**, **mechanism**.
 - **Every recommendation is proposed.** The owner decides in theme sessions. Per-project skills are likely picked one at a time, so each entry is judged on its own, even inside a grouped entry.
 - *Inference:* marks a claim reasoned from the sources rather than stated by them.
 - **Exclusion reference** is [research/unity-baseline.md](../unity-baseline.md). "Baseline §2" means its inventory table; "gap #n" means item n of its §5 gap list (1 animation, 2 Input System, 3 asset loading, 4 scene management, 5 async, 6 runtime performance, 7 DOTS, 8 rendering beyond URP, 9 netcode, 10 save systems, 11 UPM authoring, 12 build/player config, 13 C# style, 14 editor tooling, 15 terrain/physics beyond collisions). Anything the baseline covers is proposed **reject**.

@@ -210,6 +210,11 @@ try {
   const chosen = text => text + '\nAn option setup writes for some projects.\n';
   assert.equal(compare(chosen(V3), chosen(V3)).status, 'up-to-date');
   assert.equal(compare(chosen(V1), chosen(V3)).merged, chosen(V3));
+  const within = text => text.replace('about conflicts.', 'about conflicts here.') + lines('', ...Array.from({length: 8}, (_, n) => `Option ${n} setup writes for some projects.`));
+  assert.equal(compare(within(V3), within(V3)).status, 'up-to-date');
+  const passed = compare(within(V2), within(V3));
+  assert.equal(passed.status, 'behind');
+  assert.match(passed.out, /^OLD: Say nothing about conflicts here\.$/m, 'an older line that holds a choice is no edit');
   console.log('ok: today\'s text can carry the project\'s choices');
 
   {

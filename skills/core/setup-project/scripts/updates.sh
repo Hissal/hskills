@@ -62,6 +62,15 @@ shipped_path() {
 changed_lines() { git diff --no-index --no-ext-diff --no-textconv --numstat "$1" "$2" | awk '{n = $1 + $2} END {print n + 0}'; }
 closest() { while read -r commit path; do echo "$(changed_lines "$1" "$work/$commit") $commit"; done | sort -s -n -k1,1 | head -1 | cut -d' ' -f2; }
 
+words() { awk '{gsub(/ /, "\n"); print; print "\001"}' "$1"; }
+with_choices() {
+  cmp -s "$work/shipped" "$work/seed" && return
+  words "$work/shipped" >"$work/chosen"
+  words "$work/seed" >"$work/plain"
+  words "$1" >"$work/version"
+  git merge-file -p -q "$work/chosen" "$work/plain" "$work/version" >"$work/joined" && awk '$0 == "\001" {print line; line = ""; n = 0; next} {line = n++ ? line " " $0 : $0}' "$work/joined"
+}
+
 skill_folder() {
   folder=$(dirname "$2")
   while [ "$folder" != . ]; do
@@ -134,7 +143,7 @@ conflicts=$?
 old=
 if [ "$conflicts" = 0 ]; then
   find "$skill" -name '*.md' -exec cat {} + | tr -d '\r' | cat - "$work/shipped" >"$work/now"
-  while read -r commit path; do cat "$work/$commit"; done <"$work/versions" >"$work/earlier"
+  while read -r commit path; do cat "$work/$commit"; with_choices "$work/$commit"; done <"$work/versions" >"$work/earlier"
   old=$(grep -Fxv -f "$work/now" "$work/merged" | grep -Fx -f "$work/earlier")
 fi
 

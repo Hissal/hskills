@@ -48,8 +48,9 @@ _Avoid_: assumption, decision
 
 ## Building the collection
 
-**Skill requirement**:
-Another skill that must be available for a skill to work. A suggestion or optional route is not a requirement.
+**Hard requirement**:
+Another skill that must be available for a skill to work. A suggestion or optional route is not one.
+_Avoid_: hard dependency, hard edge
 
 **Source**:
 An external repository the collection may borrow skills, ideas or mechanisms from.

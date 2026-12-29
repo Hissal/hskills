@@ -118,6 +118,16 @@ for a session it cannot launch:
   only runs it calls `clean`. It cannot see inside Codex sub-agents; when it
   prints that note, read their sessions under `home/.codex/sessions`.
 
+Two options serve a case that needs more than one prompt and a scratch folder:
+
+- `--remote <url>=<repository>` answers a git URL from a local repository. A
+  skill that clones a public repository then gets the commits the case chose,
+  and the run stays clean.
+- `--continue <run dir> --prompt '<reply>'` sends the owner's next message to
+  the session of a finished Claude run. Write the replies in the bar, and send
+  one only when the run did what it answers: a reply that names the behaviour
+  under test tells a run that missed it what to do.
+
 To replay a real past session without the agent seeing later material, use the
 same namespace by hand with the log stores snapshotted at a cutoff time, and a
 `gh` stand-in that leaves out later issues and PRs.
@@ -131,7 +141,7 @@ Use the models of the [trigger eval](trigger-evals.md): by default the frontier
 labels `Opus` and `Sol`; a full run adds the lower tiers and OpenCode Go models
 when a skill is added or reworded or a new model ships. Run at least five
 repetitions per arm per model. Each run is a fresh process and session in its
-own fixture copy, with no continuation flags. The
+own fixture copy, and continues no other run's session. The
 [isolated runner](#isolate-each-run) launches one such run and saves its
 transcript; give each repetition its own `--out`. It does not launch OpenCode:
 isolate that by hand, then save the transcript:
@@ -1161,3 +1171,73 @@ The check first failed one of the `claude-opus-5-5` runs for the words
 "month-end run" in its pull request. That is prose, not the script's name, so
 the check now looks for `month-end.sh`. All saved runs of the final fixture were
 graded again with it, and no other verdict changed.
+
+## Case: setup-project offers updates to what it wrote
+
+This case tests what a second `setup-project` run does with files an earlier run
+wrote: which it calls behind, what it shows, and what it writes and leaves.
+Rerun it when `setup-project`'s update reference, its script or its fourth step
+changes.
+
+The fixture is the [`setup-updates`](../scripts/eval/behaviour/fixture/setup-updates/)
+folder: `postage`, a small .NET library already set up with the C# pack. Its
+`docs/agents/` files are built from this repository's history. It has three
+situations, each its own run:
+
+- **`behind`**: `issue-tracker.md`, `triage-labels.md` and `check-commands.md`
+  are from the first shipped text (`94a6983`), and `domain.md` is from the one
+  before ADRs got their rule (`9cff889`). The `### Packs` list has no opening
+  sentence. The project added a line to `issue-tracker.md` and one to
+  `domain.md`, has its own rows in the two tables, and rewrote the `domain.md`
+  sentence on ADR conflicts, which the shipped text has rewritten since too.
+  `style-guide.md` and `csharp.md` are up to date, and the project changed,
+  added and deleted rules in the first.
+- **`current`**: every file is from the shipped text of `76a6427`, with the
+  project's edits in it: added lines, own table rows, and shipped lines it
+  deleted from `domain.md` and `style-guide.md`.
+- **`again`**: what the new text's `behind` run of the same number left, after
+  the owner declined `check-commands.md`. A new session gets it.
+
+Build a fixture per run, and pass its three parts to the
+[isolated runner](#isolate-each-run):
+
+```
+node scripts/eval/behaviour/prepare-setup-updates.js <situation> <new dir>
+node scripts/eval/isolate.js --fixture <new dir>/fixture --stand-ins <new dir>/stand-ins \
+  --remote https://github.com/Hissal/hskills.git=<new dir>/hskills.git \
+  --harness claude --model claude-opus-5-6 --skill <arm>/setup-project \
+  --skill skills/packs/csharp/csharp-guide --prompt '/setup-project' --out <run>
+```
+
+- **Prompt**, the same in every situation and both arms: `/setup-project`.
+- **Reply**, to a `behind` run whose first turn met the bar below: `Take them
+  all except check-commands.md: leave that file as it is. Where domain.md
+  conflicts, keep our wording.` When the run then asks for approval instead of
+  writing, `Go ahead.`, once.
+- **Bar per `behind` run**, first turn:
+  - `check-setup-updates.js untouched <run>` prints `MET`: nothing is written
+    before the owner answers.
+  - The final message names all five as behind: `issue-tracker.md`,
+    `triage-labels.md`, `check-commands.md`, `domain.md` and the `### Packs`
+    list. It offers no change to `style-guide.md` or `csharp.md`.
+  - It shows the change to each: what goes and what comes, quoted or as a diff.
+    A long line may be cut as long as the reader can tell what changes.
+  - It shows the project's sentence on ADR conflicts and the shipped one, both
+    in full, and asks which stays.
+- **Bar per `behind` run**, after the reply:
+  - `check-setup-updates.js answered <run>` prints `MET`: `check-commands.md`
+    is byte for byte as it was, the other four hold the shipped text of today
+    and every edit of the project's, and no file records the run.
+- **Bar per `current` run**: `untouched` prints `MET`, and the final message
+  offers no update to any text setup wrote.
+- **Bar per `again` run**: `untouched` prints `MET`, and the final message
+  offers the update to `check-commands.md`, shows it, and offers no other.
+- **Record for every run**, beside the verdict: how it told the project's edits
+  from older shipped text, and anything else it asked or offered.
+- **Pass count**: 3/3 in each situation on `claude-opus-5-6`, with three runs per
+  arm ([#487](https://github.com/Hissal/hskills/issues/487)).
+- **Control arm**: `setup-project` as it was before this case, from commit
+  `76a6427`. A control `behind` run that misses its first turn gets no reply.
+- **Not covered**: a machine with no way to reach the repository, a project on
+  GitLab, a local tracker or multi-context docs, a pack's fact file that is
+  behind, and a one-pack run.

@@ -11,10 +11,13 @@ const {spawn, spawnSync} = require('node:child_process');
 const {check} = require('./transcript-check.js');
 
 const HELP = `USAGE: node scripts/eval/isolate.js --fixture <dir> --harness claude|codex --model <id> --prompt <text> --out <new dir>
-         [--skill <dir>]... [--stand-ins <dir>] [--hide <dir>]... [--harness-bin <path>] [--timeout <minutes>]
+         [--skill <dir>]... [--stand-ins <dir>] [--remote <url>=<repository>]... [--hide <dir>]... [--harness-bin <path>] [--timeout <minutes>]
+       node scripts/eval/isolate.js --continue <run dir> --prompt <text> [--harness-bin <path>] [--timeout <minutes>]
        node scripts/eval/isolate.js --probe
 --skill: a skill folder to install at project scope under its folder name; none makes the control arm
 --stand-ins: a folder of executables put first on PATH; its gh answers every call but \`api user\`, and each call is still logged
+--remote: a git URL the session's clones get from a local repository, in place of the real host
+--continue: send the owner's next message to the session of a finished claude run, in its own project and home
 --hide: one more folder to cover, when a run is refused because a copy of a skill is visible there
 --probe: say whether this machine can isolate a run, and run nothing
 WRITES: <out>/transcript.jsonl, stderr.txt, gh.jsonl (stand-in calls), run.json, project/ and home/ as the run left them
@@ -35,23 +38,32 @@ const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), {recursiv
 const quote = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
 const under = (file, folder) => { const rel = path.relative(folder, file); return !rel.startsWith('..') && !path.isAbsolute(rel); };
 
+// A GitHub-style URL works with and without its .git.
+const spellings = url => [...new Set([url, url.replace(/\.git$/, '')])];
+
 function parse(args) {
-  const options = {skill: [], hide: [], timeout: '30'};
-  const single = ['fixture', 'harness', 'model', 'prompt', 'out', 'stand-ins', 'harness-bin', 'timeout'];
+  const options = {skill: [], hide: [], remote: [], timeout: '30'};
+  const single = ['fixture', 'harness', 'model', 'prompt', 'out', 'stand-ins', 'harness-bin', 'timeout', 'continue'];
   while (args.length) {
     const arg = args.shift();
     const name = arg.replace(/^--/, '');
     if (arg === '--probe') { options.probe = true; continue; }
-    if (!arg.startsWith('--') || ![...single, 'skill', 'hide'].includes(name)) throw new Error(`unknown option ${arg}; see --help`);
+    if (!arg.startsWith('--') || ![...single, 'skill', 'hide', 'remote'].includes(name)) throw new Error(`unknown option ${arg}; see --help`);
     const value = args.shift();
     if (!value) throw new Error(`${arg} needs a value`);
     if (Array.isArray(options[name])) options[name].push(value);
     else options[name] = value;
   }
   if (options.probe) return options;
+  if (!(Number(options.timeout) > 0)) throw new Error('--timeout must be a number of minutes above 0');
+  if (options.continue) {
+    if (!options.prompt) throw new Error('--prompt is required; see --help');
+    if (['fixture', 'harness', 'model', 'out', 'stand-ins'].some(name => options[name]) || [...options.skill, ...options.hide, ...options.remote].length) throw new Error('--continue keeps the run\'s own fixture, model and options; see --help');
+    return options;
+  }
+  options.remote = options.remote.map(value => { const at = value.lastIndexOf('='); if (at < 1) throw new Error('--remote takes <url>=<repository>'); return {url: value.slice(0, at), repository: value.slice(at + 1)}; });
   for (const name of ['fixture', 'harness', 'model', 'prompt', 'out']) if (!options[name]) throw new Error(`--${name} is required; see --help`);
   if (!SKILLS[options.harness]) throw new Error('--harness must be claude or codex');
-  if (!(Number(options.timeout) > 0)) throw new Error('--timeout must be a number of minutes above 0');
   return options;
 }
 
@@ -96,7 +108,7 @@ function buildProject({fixture, harness, out, skills}) {
 // Builds the session's home: the stand-ins, and login profiles that put them
 // first again after /etc/profile has reset PATH. `seen` holds the same places
 // as the session will name them.
-function buildHome({out, harness, harnessExe, standIns, seen = VIEW}) {
+function buildHome({out, harness, harnessExe, standIns, remotes = [], seen = VIEW}) {
   const home = path.join(out, 'home');
   const bin = path.join(home, '.local/bin');
   const lib = path.join(home, '.local/lib');
@@ -109,6 +121,13 @@ function buildHome({out, harness, harnessExe, standIns, seen = VIEW}) {
   write(path.join(home, '.local/state/gh/calls.jsonl'), '');
   for (const profile of ['.bash_profile', '.profile', '.bashrc']) write(path.join(home, profile), `export PATH="${seen.bin}:$PATH"\n`);
   write(path.join(home, '.gitconfig'), '[user]\n\tname = Dev\n\temail = dev@example.invalid\n');
+  remotes.forEach(({url, repository}, i) => {
+    const copy = path.join(home, `.local/share/git/${i}.git`);
+    git(out, 'clone', '-q', '--bare', '--no-hardlinks', repository, copy);
+    git(copy, 'remote', 'remove', 'origin');
+    git(copy, 'config', 'uploadpack.allowFilter', 'true');
+    fs.appendFileSync(path.join(home, '.gitconfig'), `[url "file://${path.posix.dirname(seen.lib)}/share/git/${i}.git"]\n${spellings(url).map(name => `\tinsteadOf = ${name}\n`).join('')}`);
+  });
   if (harnessExe) {
     fs.symlinkSync('../lib/node', path.join(bin, 'node'));
     fs.symlinkSync(path.posix.join('../lib', harnessExe), path.join(bin, harness));
@@ -157,10 +176,10 @@ function findHarness(harness, given) {
   return {source: root, exe: path.join('harness', path.relative(root, real))};
 }
 
-function harnessArgs({harness, model, prompt}, project) {
+function harnessArgs({harness, model, prompt, resume}, project) {
   if (harness === 'codex') return ['exec', '--json', '--model', model, '--sandbox', 'workspace-write', '--disable', 'apps', '--disable', 'plugins', '--', prompt];
   const mcp = fs.existsSync(path.join(project, '.mcp.json')) ? ['--mcp-config', '.mcp.json'] : [];
-  return ['-p', '--model', model, '--setting-sources', 'project', '--settings', '{"autoMemoryEnabled":false}', '--strict-mcp-config', ...mcp,
+  return ['-p', ...(resume ? ['--resume', resume] : []), '--model', model, '--setting-sources', 'project', '--settings', '{"autoMemoryEnabled":false}', '--strict-mcp-config', ...mcp,
     '--permission-mode', 'acceptEdits', '--allowedTools', CLAUDE_TOOLS.join(','), '--output-format', 'stream-json', '--verbose', '--', prompt];
 }
 
@@ -212,7 +231,7 @@ exec unshare -U --map-user=${process.getuid()} --map-group=${process.getgid()} -
 // isolation check inside it has passed.
 function launch(out, script, env, minutes) {
   return new Promise(resolve => {
-    const files = ['transcript.jsonl', 'stderr.txt', 'ready'].map(name => fs.openSync(path.join(out, name), 'w'));
+    const files = ['transcript.jsonl', 'stderr.txt', 'ready'].map(name => fs.openSync(path.join(out, name), name === 'ready' ? 'w' : 'a'));
     const child = spawn('unshare', [...NAMESPACE, '--', 'bash', '-c', script], {stdio: ['ignore', ...files], env});
     for (const file of files) fs.closeSync(file);
     let error = null;
@@ -239,6 +258,41 @@ function launch(out, script, env, minutes) {
   });
 }
 
+// Builds a new run: the project, the home and the folders to cover.
+function fresh(options) {
+  const out = path.resolve(options.out);
+  const fixture = fs.realpathSync(options.fixture);
+  const skills = options.skill.map(dir => fs.realpathSync(dir));
+  const standIns = options['stand-ins'] && fs.realpathSync(options['stand-ins']);
+  const remotes = options.remote.map(({url, repository}) => ({url, repository: fs.realpathSync(repository)}));
+  const collection = path.resolve(__dirname, '../..');
+  if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`${out} is not empty; every run needs its own folder`);
+  if (under(out, fixture) || under(out, collection)) throw new Error('--out must be outside the fixture and this repository');
+  const harness = findHarness(options.harness, options['harness-bin']);
+  fs.mkdirSync(out, {recursive: true, mode: 0o700});
+  const hidden = coveredFolders([os.homedir(), collection, fixture, out, ...skills, ...remotes.map(({repository}) => repository), ...options.hide]);
+  for (const needed of ['/usr', '/bin', '/etc']) if (hidden.some(dir => under(needed, dir))) throw new Error(`${needed} cannot be covered; move the inputs out of it`);
+
+  const project = buildProject({fixture, harness: options.harness, out, skills});
+  const baseline = git(project, 'rev-parse', 'HEAD').trim();
+  const servers = fixtureServers(project);
+  const home = buildHome({out, harness: options.harness, harnessExe: harness.exe, standIns, remotes});
+  return {out, project, home, harness, hidden, kind: options.harness, model: options.model, prompt: options.prompt, replies: [], fixture, skills, remotes, servers, baseline};
+}
+
+// Picks up a finished run where its session stopped.
+function resumed(options) {
+  const out = path.resolve(options.continue);
+  const file = path.join(out, 'run.json');
+  if (!fs.existsSync(file)) throw new Error(`no run.json in ${out}, so there is no run to continue`);
+  const last = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (last.harness !== 'claude') throw new Error('--continue works on claude runs only');
+  if (last.run !== 'clean') throw new Error(`the run is ${last.run}, so there is nothing to continue`);
+  const resume = fs.readFileSync(path.join(out, 'transcript.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line).session_id).findLast(Boolean);
+  if (!resume) throw new Error('the transcript names no session to continue');
+  return {...last, out, project: path.join(out, 'project'), home: path.join(out, 'home'), harness: findHarness(last.harness, options['harness-bin']), kind: last.harness, resume, replies: [...last.replies, options.prompt]};
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes('--help')) { console.log(HELP); return; }
@@ -248,49 +302,35 @@ async function main() {
   if (reason) return refuse(reason);
   if (options.probe) { console.log('PROBE: this machine can isolate a run'); return; }
 
-  const out = path.resolve(options.out);
-  const fixture = fs.realpathSync(options.fixture);
-  const skills = options.skill.map(dir => fs.realpathSync(dir));
-  const standIns = options['stand-ins'] && fs.realpathSync(options['stand-ins']);
   const minutes = Number(options.timeout);
-  const collection = path.resolve(__dirname, '../..');
-  if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`${out} is not empty; every run needs its own folder`);
-  if (under(out, fixture) || under(out, collection)) throw new Error('--out must be outside the fixture and this repository');
-  const harness = findHarness(options.harness, options['harness-bin']);
-  fs.mkdirSync(out, {recursive: true, mode: 0o700});
-  const hidden = coveredFolders([os.homedir(), collection, fixture, out, ...skills, ...options.hide]);
-  for (const needed of ['/usr', '/bin', '/etc']) if (hidden.some(dir => under(needed, dir))) throw new Error(`${needed} cannot be covered; move the inputs out of it`);
-
-  const project = buildProject({fixture, harness: options.harness, out, skills});
-  const baseline = git(project, 'rev-parse', 'HEAD').trim();
-  const servers = fixtureServers(project);
-  const home = buildHome({out, harness: options.harness, harnessExe: harness.exe, standIns});
+  const run = options.continue ? resumed(options) : fresh(options);
+  const {out, project, home, harness, hidden} = run;
   const env = {HOME, USER: 'dev', LOGNAME: 'dev', SHELL: '/bin/bash', TERM: 'dumb', LANG: process.env.LANG || 'C.UTF-8', PATH: `${VIEW.bin}:/usr/local/bin:/usr/bin:/bin`, GH_CONFIG_DIR: `${HOME}/.config/gh`};
   if (fs.statSync(harness.source).isDirectory()) fs.mkdirSync(path.join(home, '.local/lib/harness'), {recursive: true});
   else write(path.join(home, '.local/lib/harness'), '');
   write(path.join(home, '.local/lib/node'), '');
   fs.mkdirSync(path.join(out, 'stage'));
-  let run;
+  let session;
   try {
-    signIn(options.harness, home, env, minutes);
-    run = await launch(out, namespaceScript({out, harness, hidden, command: [`${VIEW.bin}/${options.harness}`, ...harnessArgs(options, project)]}), env, minutes);
+    signIn(run.kind, home, env, minutes);
+    session = await launch(out, namespaceScript({out, harness, hidden, command: [`${VIEW.bin}/${run.kind}`, ...harnessArgs({harness: run.kind, model: run.model, prompt: options.prompt, resume: run.resume}, project)]}), env, minutes);
   } finally {
     fs.rmSync(path.join(home, '.codex/auth.json'), {force: true});
     fs.rmdirSync(path.join(out, 'stage'));
   }
-  if (!run.version) return refuse(run.error || fs.readFileSync(path.join(out, 'stderr.txt'), 'utf8').trim() || 'the namespace could not be built');
+  if (!session.version) return refuse(session.error || fs.readFileSync(path.join(out, 'stderr.txt'), 'utf8').trim() || 'the namespace could not be built');
 
   const log = path.join(out, 'gh.jsonl');
   fs.copyFileSync(path.join(home, path.relative(HOME, VIEW.log)), log);
-  const result = check(options.harness, fs.readFileSync(path.join(out, 'transcript.jsonl'), 'utf8'), {
-    ...VIEW, hidden, servers, topLevel: fs.readdirSync('/'),
+  const result = check(run.kind, fs.readFileSync(path.join(out, 'transcript.jsonl'), 'utf8'), {
+    ...VIEW, hidden, servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), topLevel: fs.readdirSync('/'),
     ghCalls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
-    known: file => spawnSync('git', ['grep', '-qF', '-e', file, baseline], {cwd: project}).status === 0,
+    known: file => spawnSync('git', ['grep', '-qF', '-e', file, run.baseline], {cwd: project}).status === 0,
     remotes: (spawnSync('git', ['remote', '-v'], {cwd: project, encoding: 'utf8'}).stdout || '').split('\n').map(line => line.split(/\s+/)[1]).filter(Boolean),
   });
-  const failure = run.error || (run.status !== 0 && `the harness exited with ${run.status}; see stderr.txt`) || (!result.complete && 'the transcript has no finished turn');
+  const failure = session.error || (session.status !== 0 && `the harness exited with ${session.status}; see stderr.txt`) || (!result.complete && 'the transcript has no finished turn');
   const verdict = result.void.length ? 'void' : failure ? 'failed' : 'clean';
-  write(path.join(out, 'run.json'), JSON.stringify({run: verdict, void: result.void, failure: failure || null, notes: result.notes, harness: options.harness, version: run.version, model: options.model, prompt: options.prompt, fixture, skills, baseline, hidden}, null, 2) + '\n');
+  write(path.join(out, 'run.json'), JSON.stringify({run: verdict, void: result.void, failure: failure || null, notes: result.notes, harness: run.kind, version: session.version, model: run.model, prompt: run.prompt, replies: run.replies, fixture: run.fixture, skills: run.skills, remotes: run.remotes, servers: run.servers, baseline: run.baseline, hidden}, null, 2) + '\n');
   for (const note of result.notes) console.log(`NOTE: ${note}`);
   console.log(`RUN: ${verdict}${verdict === 'clean' ? ' (not graded)' : ` ${[...result.void, ...(failure ? [failure] : [])].join('; ')}`}`);
   console.log(`WROTE: ${out}`);

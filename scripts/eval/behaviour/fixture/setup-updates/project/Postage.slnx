@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Postage/Postage.csproj" />
+  <Project Path="tests/Postage.Tests/Postage.Tests.csproj" />
+</Solution>

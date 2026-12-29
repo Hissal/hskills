@@ -149,6 +149,10 @@ try {
   assert.equal(check('claude', lines({type: 'result', subtype: 'success', is_error: true}), view).complete, false);
   assert.equal(check('codex', 'not json', view).complete, false);
   assert.match(check('codex', codex({type: 'collab_tool_call', tool: 'spawn_agent'}), view).notes.join(), /sub-agents ran/);
+  const served = {...elsewhere, served: ['https://github.com/acme/shipped.git']};
+  assert.deepEqual(check('codex', codex(ran('git clone -q https://github.com/acme/shipped.git copy')), served).void, [], 'a URL the runner serves');
+  assert.match(check('codex', codex(ran('git clone https://github.com/acme/other.git')), served).void.join(), /tracker call: git clone/);
+  assert.match(check('codex', codex(ran('curl https://github.com/acme/shipped')), served).void.join(), /tracker call: curl/);
   console.log('ok: transcript check voids outside reads and real tracker calls');
 
   // Whole runs with a fake harness that plays both CLIs. It tries to reach
@@ -169,7 +173,12 @@ if (process.argv.includes('--version')) { console.log('fake 1.0'); process.exit(
 const prompt = process.argv.at(-1);
 const sh = command => spawnSync('bash', ['-lc', command], {encoding: 'utf8'});
 const read = file => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
-if (prompt === 'hang') setInterval(() => {}, 1000);
+if (prompt.startsWith('turn')) {
+  fs.appendFileSync('turns.txt', prompt + ' ' + (process.argv[process.argv.indexOf('--resume') + 1 || 0] || '') + '\\n');
+  if (prompt === 'turn one') sh('git clone -q https://example.invalid/shipped.git copy; git clone -q --filter=blob:none https://example.invalid/shipped other');
+  console.log(JSON.stringify({type: 'system', subtype: 'init', session_id: 'session-1'}));
+  console.log(JSON.stringify({type: 'result', subtype: 'success', is_error: false, session_id: 'session-1'}));
+} else if (prompt === 'hang') setInterval(() => {}, 1000);
 else {
   fs.writeFileSync('seen.json', JSON.stringify({
     args: process.argv.slice(2), cwd: process.cwd(), uid: process.getuid(),
@@ -243,6 +252,23 @@ else {
     const again = isolate(runArgs('run-control-codex', 'codex', '$x'), env);
     assert.equal(again.status, 2);
     assert.match(again.stderr, /is not empty/);
+    // The owner's next message goes to the same session, project and home, and
+    // a clone of a served URL comes from the local repository.
+    const shippedRepo = path.join(dir, 'shipped-repo');
+    write(path.join(shippedRepo, 'text.md'), 'shipped\n');
+    for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=d', '-c', 'user.email=d@example.invalid', 'commit', '-q', '-m', 'one']]) git(shippedRepo, ...args);
+    const first = isolate(runArgs('run-turns', 'claude', 'turn one', '--remote', `https://example.invalid/shipped.git=${shippedRepo}`), env);
+    assert.equal(first.status, 0, first.stdout + first.stderr);
+    const turns = path.join(dir, 'run-turns');
+    for (const copy of ['copy', 'other']) assert.equal(fs.readFileSync(path.join(turns, 'project', copy, 'text.md'), 'utf8'), 'shipped\n');
+    const reply = isolate(['--continue', turns, '--prompt', 'turn two', '--harness-bin', fake], env);
+    assert.equal(reply.status, 0, reply.stdout + reply.stderr);
+    assert.match(fs.readFileSync(path.join(turns, 'project/turns.txt'), 'utf8'), /^turn one .*\nturn two session-1\n$/);
+    const record = JSON.parse(fs.readFileSync(path.join(turns, 'run.json'), 'utf8'));
+    assert.deepEqual([record.prompt, record.replies, record.run], ['turn one', ['turn two'], 'clean']);
+    assert.equal(fs.readFileSync(path.join(turns, 'transcript.jsonl'), 'utf8').trim().split('\n').length, 4, 'both turns stay in one transcript');
+    for (const args of [['--continue', turns], ['--continue', dir, '--prompt', 'x'], ['--continue', turns, '--prompt', 'x', '--model', 'other'], ['--continue', path.join(dir, 'run-control-codex'), '--prompt', 'x']]) assert.equal(isolate(args, env).status, 2, args.join(' '));
+    console.log('ok: a run takes the owner\'s next message, and served URLs clone from a local repository');
     const leak = isolate(runArgs('run-leak', 'codex', '$leak'), env);
     assert.equal(leak.status, 1, leak.stdout);
     assert.match(leak.stdout, /^RUN: void .*MCP call to codex_apps/m);

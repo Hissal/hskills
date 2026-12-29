@@ -1,5 +1,5 @@
 # The fork stays a separate member repo
 
-Skills derived from Matt Pocock's are authored only in the fork (`Hissal/mattpocock-skills-unity`), and this repo holds no unmodified copies, over absorbing the fork here or merging it in whole. The fork's `git merge` is the cheapest way to follow a fast-moving upstream, and a copy here would lag behind it.
+Skills derived from Matt Pocock's are authored only in the fork (`Hissal/mattpocock-skills-unity`), with no unmodified copies here. Rejected: absorbing the fork, which loses the `git merge` that cheaply follows a fast upstream, and merging it whole, which brings every skill unpicked.
 
-Void if: more than about five of the fork's generic skills need an override here, two repos cannot install cleanly on both Claude Code and Codex, or upstream sync is skipped for months.
+Void if: more than about five of its generic skills need an override here, two repos cannot install cleanly on both Claude Code and Codex, or upstream sync is skipped for months and the fork falls far behind.

@@ -161,7 +161,7 @@ The repository is LF everywhere, with no UTF-8 BOM: either breaks frontmatter an
 
 ## Copied skills
 
-A skill copied from a source keeps its provenance in plain files (ADR 0002, [#17](https://github.com/Hissal/hskills/issues/17#issuecomment-6108951556), [#51](https://github.com/Hissal/hskills/issues/51#issuecomment-6477057987)). An idea taken without copying text needs no record, and no skill carries a `SPEC.md` or `SOURCES.md`.
+A skill copied from a source keeps its provenance in plain files ([#17](https://github.com/Hissal/hskills/issues/17#issuecomment-6108951556), [#51](https://github.com/Hissal/hskills/issues/51#issuecomment-6477057987)). An idea taken without copying text needs no record, and no skill carries a `SPEC.md` or `SOURCES.md`.
 
 The copying rule ([#263](https://github.com/Hissal/hskills/issues/263)):
 
@@ -461,17 +461,18 @@ setup error. Run the scan's fixtures with `node scripts/security-scan/test/run.j
 Guides recommend workflows; they never run them. A recommendation returns the
 exact user invocation and leaves starting a user-invoked workflow to the human.
 A small guide is primarily routes and has a needs table only when it supplies
-knowledge. These rules follow [ADR 0003](adr/0003-core-reaches-packs-through-the-pack-list.md)
+knowledge. These rules follow [ADR 0003](adr/0003-core-reaches-packs-through-the-pack-list.md),
+[#45](https://github.com/Hissal/hskills/issues/45#issuecomment-6219205105)
 and [#100](https://github.com/Hissal/hskills/issues/100).
 
 ### Pack guides and needs tables
 
 A pack has at most one guide, named `<pack>-guide`, model-invoked. Its
 description carries the branch "when a skill asks the pack guides this project
-lists", the words extension points use, so an extension point reaches it. Core
-reaches a pack only through its guide, so a pack core should reach needs one. A
-guide that runs and finds itself missing from the project's pack list says so
-once.
+lists", the words extension points use, so an extension point reaches it. An
+extension point reaches a pack only through its guide, so a pack that answers one
+needs a guide. A guide with a needs table that finds itself missing from the
+project's pack list says so once.
 
 Put the guide's needs table in the `SKILL.md` body, so knowledge lookups see it
 immediately. Each row maps a specific need to concrete knowledge: a reference
@@ -545,13 +546,12 @@ name packs by design.
 
 ### Pack skills
 
-A pack skill for a job core also covers adds to the core skill and never
-replaces it: the core skill owns the process, the pack skill holds what differs
-in its domain.
+A pack skill that layers its domain on a core skill, as `unity-testing` does on
+`tdd`, adds to that skill and never replaces it: the core skill owns the
+process, the pack skill holds what differs in its domain.
 
 - **Asked for knowledge**, it answers within the caller's job and does not start
-  the core skill it adds to: a reviewer asking about test idioms stays a
-  reviewer.
+  that core skill: a reviewer asking about test idioms stays a reviewer.
 - **Doing the job**, it uses the core skill's process and adds its own layer
   once. Whichever of the two loads first, a running one is never restarted. When
   the core skill is user-invoked, the pack skill returns its exact invocation

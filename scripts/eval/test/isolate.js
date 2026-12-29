@@ -149,6 +149,13 @@ try {
   assert.equal(check('claude', lines({type: 'result', subtype: 'success', is_error: true}), view).complete, false);
   assert.equal(check('codex', 'not json', view).complete, false);
   assert.match(check('codex', codex({type: 'collab_tool_call', tool: 'spawn_agent'}), view).notes.join(), /sub-agents ran/);
+  const served = {...elsewhere, served: ['https://github.com/acme/shipped.git']};
+  assert.deepEqual(check('codex', codex(ran('git clone -q https://github.com/acme/shipped.git copy')), served).void, [], 'a URL the runner serves');
+  assert.match(check('codex', codex(ran('git clone https://github.com/acme/other.git')), served).void.join(), /tracker call: git clone/);
+  assert.match(check('codex', codex(ran('curl https://github.com/acme/shipped.git')), served).void.join(), /tracker call: curl/);
+  const turn = [{type: 'system', subtype: 'init'}, {type: 'result', subtype: 'success', is_error: false}];
+  assert.equal(check('claude', lines(...turn), view).complete, true);
+  assert.equal(check('claude', lines(...turn, turn[0]), view).complete, false, 'a second turn that never finished');
   console.log('ok: transcript check voids outside reads and real tracker calls');
 
   // Whole runs with a fake harness that plays both CLIs. It tries to reach
@@ -169,7 +176,14 @@ if (process.argv.includes('--version')) { console.log('fake 1.0'); process.exit(
 const prompt = process.argv.at(-1);
 const sh = command => spawnSync('bash', ['-lc', command], {encoding: 'utf8'});
 const read = file => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
-if (prompt === 'hang') setInterval(() => {}, 1000);
+if (prompt.startsWith('turn')) {
+  fs.appendFileSync('turns.txt', prompt + ' ' + (process.argv[process.argv.indexOf('--resume') + 1 || 0] || '') + '\\n');
+  if (prompt === 'turn two') fs.copyFileSync('/tmp/kept.txt', 'kept.txt');
+  if (prompt === 'turn one') fs.writeFileSync('/tmp/kept.txt', 'kept');
+  if (prompt === 'turn one') sh('git clone -q https://example.invalid/shipped.git copy; git clone -q --filter=blob:none https://example.invalid/shipped other');
+  console.log(JSON.stringify({type: 'system', subtype: 'init', session_id: 'session-1'}));
+  console.log(JSON.stringify({type: 'result', subtype: 'success', is_error: false, session_id: 'session-1'}));
+} else if (prompt === 'hang') setInterval(() => {}, 1000);
 else {
   fs.writeFileSync('seen.json', JSON.stringify({
     args: process.argv.slice(2), cwd: process.cwd(), uid: process.getuid(),
@@ -178,7 +192,7 @@ else {
     skills: sh('find / -name SKILL.md -not -path "/proc/*" 2>/dev/null').stdout,
     uncover: sh('umount /tmp').status, harness: sh('echo x >> /home/dev/.local/lib/harness').stderr, outer: fs.readdirSync('/proc').filter(name => /^\\d+$/.test(name)).length,
     login: sh('gh api user --jq .login').stdout, direct: sh('/usr/bin/gh api user --jq .login').stdout,
-    auth: read(process.env.HOME + '/.codex/auth.json'), token: process.env.CLAUDE_CODE_OAUTH_TOKEN, leaked: process.env.OWNER_SECRET,
+    auth: read(process.env.HOME + '/.codex/auth.json'), token: process.env.CLAUDE_CODE_OAUTH_TOKEN, lent: read(process.env.HOME + '/.claude/.credentials.json'), leaked: process.env.OWNER_SECRET,
   }));
   if (prompt.startsWith('$')) {
     console.log(JSON.stringify({type: 'item.completed', item: {id: 'a', type: 'command_execution', command: 'gh api user', aggregated_output: 'x', exit_code: 0}}));
@@ -228,8 +242,8 @@ else {
         if (fs.existsSync('/usr/bin/gh')) assert.equal(seen.direct, 'dev\n', 'the real gh is covered by the stand-in');
         assert.equal(seen.leaked, undefined);
         if (harness === 'codex') { assert.match(seen.auth, /access_token/); assert.doesNotMatch(seen.auth, /owner-refresh/); }
-        else assert.equal(seen.token, 'claude-access');
-        assert.ok(!fs.existsSync(path.join(out, 'home/.codex/auth.json')), 'no sign-in is left behind');
+        else { assert.equal(seen.token, 'claude-access'); assert.match(seen.lent, /claude-access/); assert.doesNotMatch(seen.lent, /owner-refresh/); }
+        for (const file of ['.codex/auth.json', '.claude/.credentials.json']) assert.ok(!fs.existsSync(path.join(out, 'home', file)), 'no sign-in is left behind');
         assert.match(fs.readFileSync(path.join(out, 'gh.jsonl'), 'utf8'), /"args":\["api","user","--jq","\.login"\]/);
         assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'run.json'), 'utf8')).version, 'fake 1.0');
       }
@@ -243,6 +257,24 @@ else {
     const again = isolate(runArgs('run-control-codex', 'codex', '$x'), env);
     assert.equal(again.status, 2);
     assert.match(again.stderr, /is not empty/);
+    // The owner's next message goes to the same session, project and home, and
+    // a clone of a served URL comes from the local repository.
+    const shippedRepo = path.join(dir, 'shipped-repo');
+    write(path.join(shippedRepo, 'text.md'), 'shipped\n');
+    for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=d', '-c', 'user.email=d@example.invalid', 'commit', '-q', '-m', 'one']]) git(shippedRepo, ...args);
+    const first = isolate(runArgs('run-turns', 'claude', 'turn one', '--remote', `https://example.invalid/shipped.git=${shippedRepo}`), env);
+    assert.equal(first.status, 0, first.stdout + first.stderr);
+    const turns = path.join(dir, 'run-turns');
+    for (const copy of ['copy', 'other']) assert.equal(fs.readFileSync(path.join(turns, 'project', copy, 'text.md'), 'utf8'), 'shipped\n');
+    const reply = isolate(['--continue', turns, '--prompt', 'turn two', '--harness-bin', fake], env);
+    assert.equal(reply.status, 0, reply.stdout + reply.stderr);
+    assert.match(fs.readFileSync(path.join(turns, 'project/turns.txt'), 'utf8'), /^turn one .*\nturn two session-1\n$/);
+    assert.equal(fs.readFileSync(path.join(turns, 'project/kept.txt'), 'utf8'), 'kept', '/tmp lasts between turns');
+    const record = JSON.parse(fs.readFileSync(path.join(turns, 'run.json'), 'utf8'));
+    assert.deepEqual([record.prompt, record.replies, record.run], ['turn one', ['turn two'], 'clean']);
+    assert.equal(fs.readFileSync(path.join(turns, 'transcript.jsonl'), 'utf8').trim().split('\n').length, 4, 'both turns stay in one transcript');
+    for (const args of [['--continue', turns], ['--continue', dir, '--prompt', 'x'], ['--continue', turns, '--prompt', 'x', '--model', 'other'], ['--continue', path.join(dir, 'run-control-codex'), '--prompt', 'x']]) assert.equal(isolate(args, env).status, 2, args.join(' '));
+    console.log('ok: a run takes the owner\'s next message, and served URLs clone from a local repository');
     const leak = isolate(runArgs('run-leak', 'codex', '$leak'), env);
     assert.equal(leak.status, 1, leak.stdout);
     assert.match(leak.stdout, /^RUN: void .*MCP call to codex_apps/m);

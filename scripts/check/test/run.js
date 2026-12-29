@@ -195,6 +195,17 @@ if (flags.only !== null) {
     }
   }
 
+  // setup-project's bundled updates.sh has Node behaviour tests.
+  const UPDATES_TESTS = path.join(REPO, 'scripts', 'setup-updates', 'test', 'run.js');
+  const updates = spawnSync(process.execPath, [UPDATES_TESTS], { encoding: 'utf8' });
+  if (updates.status === 0) {
+    passed++;
+  } else {
+    failed++;
+    console.log('FAIL updates.sh tests (node ' + path.relative(REPO, UPDATES_TESTS) + ')');
+    console.log('     ' + (updates.stderr || updates.stdout).trim().split('\n').slice(-20).join('\n     '));
+  }
+
   // pr's bundled pr-stack runs on every platform, Windows included, so its tests
   // do too. Windows runners may name Python 3 `python` rather than `python3`.
   // So do prune-landed's prune-plan tests.

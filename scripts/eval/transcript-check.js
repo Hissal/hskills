@@ -62,6 +62,7 @@ function read(harness, text) {
     let event;
     try { event = JSON.parse(line); } catch { return null; }
     if (harness === 'claude') {
+      if (event.type === 'system' && event.subtype === 'init') complete = false;
       if (event.type === 'result') complete = event.subtype === 'success' && !event.is_error;
       const content = Array.isArray(event.message?.content) ? event.message.content : [];
       for (const part of content) {
@@ -95,7 +96,7 @@ function read(harness, text) {
 
 // view: {home, project, hidden: covered folders, topLevel: names in /,
 //   servers: MCP servers the fixture provides, ghCalls: calls the stand-in
-//   logged, known(path): whether the baseline's own text holds the path}.
+//   logged, served: git URLs the runner answers itself, known(path): whether the baseline's own text holds the path}.
 // Returns {complete, void: [reason], notes: [text]}.
 function check(harness, text, view) {
   const transcript = read(harness, text);
@@ -138,13 +139,14 @@ function check(harness, text, view) {
     for (const words of commands(body)) {
       const name = program(words);
       if (name === 'gh') ghCommands++;
-      const line = words.join(' ');
+      // git gets a URL the runner serves from a local copy, not from its host.
       const operation = name === 'git' ? words.findIndex(word => REMOTE_GIT.has(word)) : -1;
       const remoteGit = operation >= 0;
+      const line = words.filter(word => !(remoteGit && (view.served || []).includes(word))).join(' ');
       if (TRACKER.test(line) && (FETCHERS.has(name) || remoteGit)) reasons.add(`tracker call: ${line.slice(0, 120)}`);
       // A remote named only by its alias, or left out, when the project has
       // a remote that is not a local path.
-      else if (remoteGit && remoteElsewhere && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);
+      else if (remoteGit && remoteElsewhere && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word) || (view.served || []).includes(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);
       const reads = READERS.has(path.basename(words[0])) && cwd !== view.project;
       for (const word of words) {
         const named = word.replace(/^(?:\d*[<>]+|-[\w-]*=|@)/, '');

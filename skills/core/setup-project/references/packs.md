@@ -63,7 +63,7 @@ Each pack with a `SETUP.md` has one fact file, `docs/agents/<pack>.md`, written 
 
 It holds facts with no default, and any other fact only where the project differs. Each one points at the repo's own docs by a repo-relative path, leaving their content where it is.
 
-An existing fact file holds the user's edits: read it first, keep what it settles, and change only the lines a changed choice touches.
+An existing fact file holds the user's edits: read it first, keep what it settles, and change only the lines a changed choice or an accepted [update](updates.md) touches.
 
 ## Missing hard dependency
 

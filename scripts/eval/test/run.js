@@ -505,3 +505,4 @@ require('./scope.js');
 require('./isolate.js');
 require('./tool-library.js');
 require('./check-instalments.js');
+require('./push-checks.js');

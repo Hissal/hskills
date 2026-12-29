@@ -53,12 +53,12 @@ Before opening the PR or reporting the branch, finish every open item an agent c
 
 ## 6. Open the pull request
 
-Commit by the repo's convention, push, and open a PR whose body you write by calling the Skill tool with `pr`.
+Commit by the repo's convention. Before you push, call the Skill tool with `pr`: it sets what to read before a push and how to write the body. Then push and open the PR.
 
 - **Issue link.** `pr` links the ticket `Closes` or `Refs` by the state of its work, on every write.
 - **Ready** only when `verifying` verified every acceptance criterion.
 - **Draft** otherwise, and what stays open goes on `pr`'s Not done line, each with what it needs from the user.
-- **Existing PR.** When the branch already has a PR, push to it and update its body; never open a second one.
+- **Existing PR.** When the branch already has an open PR, push to it and update its body; never open a second one.
 - **No PR.** With no remote, a project that does not close work through PRs, or the user saying no PR, skip the PR and report the branch.
 
 ## 7. Report

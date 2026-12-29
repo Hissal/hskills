@@ -20,7 +20,7 @@ When the project's choices change what its seed says (its own label rows, multi-
 |---|---|
 | `up-to-date` | Leave the file as it is, with no offer. |
 | `behind` | Offer the merged copy, with each `OLD` line brought up to today's text. |
-| `conflict` | Offer the merged copy. In each conflict, the project's edits are what differs from the text it was written from: keep those, and bring everything around them to today's text. Where today's text changed the same passage as an edit, show both passages in full and ask which stays. |
+| `conflict` | Offer the merged copy. For each conflict show the project's passage and the shipped one, both in full, and ask which stays between the markers. The rest of the merged copy is the same either way. |
 | `unknown` | Say that no history was reachable, so an edit cannot be told from older text. Show each difference and ask about it. |
 
 ## Text inside other files

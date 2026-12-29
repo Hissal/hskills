@@ -40,18 +40,19 @@ try {
   ship('skills/setup', V4, 'fourth');
 
   // What a project has installed: the third version, behind the newest.
-  const seed = write(`${dir}/project/.claude/skills/setup/guide.md`, V3);
-  write(`${dir}/project/.claude/skills/setup/SKILL.md`, '# Setup\n');
-  write(`${dir}/project/.claude/skills/setup/options.md`, 'An option setup writes for some projects.\n');
+  const seed = write(`${dir}/a project/.claude/skills/setup/guide.md`, V3);
+  write(`${dir}/a project/.claude/skills/setup/SKILL.md`, '# Setup\n');
+  write(`${dir}/a project/.claude/skills/setup/options.md`, 'An option setup writes for some projects.\n');
   const env = environment(pathToFileURL(collection).href);
   const run = (...args) => spawnSync(BASH, [SCRIPT, ...args], {encoding: 'utf8', env});
+  const local = file => process.platform === 'win32' ? spawnSync(BASH, ['-c', 'cygpath -w "$1"', '-', file], {encoding: 'utf8'}).stdout.trim() : file;
   const compare = (text, today) => {
-    const file = write(`${dir}/project/docs/guide.md`, text);
+    const file = write(`${dir}/a project/docs/guide.md`, text);
     const result = run(file, seed, ...(today === undefined ? [] : [write(`${dir}/today.md`, today)]));
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(fs.readFileSync(file, 'utf8'), text, 'the project file is only read');
     const merged = result.stdout.match(/^MERGED: (.+)$/m)?.[1];
-    return {out: result.stdout, status: result.stdout.match(/^STATUS: (.+)$/m)[1], merged: merged && fs.readFileSync(process.platform === 'win32' ? spawnSync(BASH, ['-c', 'cygpath -w "$1"', '-', merged], {encoding: 'utf8'}).stdout.trim() : merged, 'utf8')};
+    return {out: result.stdout, status: result.stdout.match(/^STATUS: (.+)$/m)[1], merged: merged && fs.readFileSync(local(merged), 'utf8')};
   };
 
   for (const old of [V1, V2]) {
@@ -73,7 +74,7 @@ try {
   assert.equal(compare(edits(V1).replace(/\n/g, '\r\n')).merged, edits(V3).replace(/\n/g, '\r\n'));
   const conflict = compare(edits(V2).replace('Say nothing about conflicts.', 'Tell Ines about conflicts.'));
   assert.equal(conflict.status, 'conflict');
-  assert.match(conflict.merged, /<<<<<<< project\n[^|]*Tell Ines about conflicts\.\n\n\|{7} written from\n[^=]*Say nothing about conflicts\.\n\n=======\n[^>]*Tell the owner about conflicts\.\n\n>>>>>>> shipped\n/);
+  assert.match(conflict.merged, /<<<<<<< project\n[^=]*Tell Ines about conflicts\.\n\n=======\n[^>]*Tell the owner about conflicts\.\n\n>>>>>>> shipped\n/);
   assert.match(conflict.merged, /^Read the notes and the map first\.$/m);
   assert.match(conflict.merged, /^- our own two$/m);
   console.log('ok: the project\'s edits stay, and a conflict holds both texts');
@@ -84,13 +85,16 @@ try {
   const newer = lines('# Rules', '', 'First.', '', '## The owner decides', '', 'A decision is the owner\'s.', '', 'Report a clash.', '', '> new example');
   write(`${collection}/skills/setup/rules.md`, older); git('add', '-A'); git('commit', '-q', '-m', 'rules');
   write(`${collection}/skills/setup/rules.md`, newer); git('add', '-A'); git('commit', '-q', '-m', 'new rules');
-  const rules = write(`${dir}/project/docs/rules.md`, older.replace('Raise a clash.', 'File a clash.'));
-  const paired = run(rules, write(`${dir}/project/.claude/skills/setup/rules.md`, newer)).stdout;
+  const rules = write(`${dir}/a project/docs/rules.md`, older.replace('Raise a clash.', 'File a clash.'));
+  const paired = run(rules, write(`${dir}/a project/.claude/skills/setup/rules.md`, newer)).stdout;
   assert.match(paired, /^STATUS: conflict$/m);
-  const [, ours, , theirs] = paired.match(/<<<<<<< project\n([^]*?)\|{7} written from\n([^]*?)=======\n([^]*?)\+>>>>>>> shipped/);
-  assert.match(ours, /File a clash/);
-  assert.match(theirs, /A decision is the owner's[^]*Report a clash/);
-  console.log('ok: a conflict holds every paragraph that replaced the edited one');
+  const merged = fs.readFileSync(local(paired.match(/^MERGED: (.+)$/m)[1]), 'utf8');
+  assert.equal(merged, lines('# Rules', '', 'First.', '', '## The owner decides', '',
+    '<<<<<<< project', 'File a clash.', '', '=======', 'A decision is the owner\'s.', '', 'Report a clash.', '', '>>>>>>> shipped', '> new example'));
+  // With its own passage kept, the project is up to date and hears no more of it.
+  write(rules, merged.replace(/<{7} project\n([^]*?)={7}\n[^]*>{7} shipped\n/, '$1'));
+  assert.equal(run(rules, `${dir}/a project/.claude/skills/setup/rules.md`).stdout, 'STATUS: up-to-date\n');
+  console.log('ok: a conflict holds the edit and every paragraph that replaced it, and nothing around them');
 
   // The owner took one change of the third version and left the other.
   const partly = compare(V3.replace('Read the notes and the map first.', 'Read the notes first.'));
@@ -112,7 +116,7 @@ try {
 
   {
     const url = `${pathToFileURL(dir).href}/nowhere`;
-    const file = write(`${dir}/project/docs/guide.md`, V2);
+    const file = write(`${dir}/a project/docs/guide.md`, V2);
     const offline = spawnSync(BASH, [SCRIPT, file, seed], {encoding: 'utf8', env: environment(url)});
     assert.equal(offline.status, 3);
     assert.match(offline.stdout, /^STATUS: unknown\n/);

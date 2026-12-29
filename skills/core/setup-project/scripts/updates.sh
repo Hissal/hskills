@@ -18,10 +18,9 @@ https://github.com/Hissal/hskills into a temporary folder.
 Prints:
   STATUS: up-to-date  nothing to offer
           behind      the new text merges cleanly
-          conflict    the new text and an edit change the same paragraphs; the
-                      merged copy holds the project's, after <<<<<<< project,
-                      those it was written from, after ||||||| written from, and
-                      today's, after =======, up to >>>>>>> shipped
+          conflict    the new text and an edit change the same passage; the
+                      merged copy holds both, between <<<<<<< project and
+                      >>>>>>> shipped, with today's text around them
           unknown     no history to compare with; the diff is against today's text
   FROM:   the shipped version the file is closest to
   MERGED: the merged copy, in a temporary folder that is yours to delete
@@ -37,9 +36,15 @@ fail() { echo "updates.sh: $1; see --help" >&2; exit 2; }
 
 [ "$1" = --help ] && { usage; exit 0; }
 log=
-if [ "$1" = --log ]; then log=yes; shift; [ $# = 1 ] || fail '--log takes one file'; seed=$1
-else [ $# = 2 ] || [ $# = 3 ] || fail 'expected a project file and a seed'; file=$1; seed=$2; today=${3:-$2}; fi
-for given in "$seed" ${log:-"$file" "$today"}; do [ "$given" = yes ] || [ -f "$given" ] || fail "no file $given"; done
+if [ "$1" = --log ]; then
+  [ $# = 2 ] || fail '--log takes one file'
+  log=yes seed=$2
+  set -- "$2"
+else
+  [ $# = 2 ] || [ $# = 3 ] || fail 'expected a project file and a seed'
+  file=$1 seed=$2 today=${3:-$2}
+fi
+for given in "$@"; do [ -f "$given" ] || fail "no file $given"; done
 
 skill=$(cd "$(dirname "$seed")" && pwd)
 while [ ! -f "$skill/SKILL.md" ]; do [ "$skill" = / ] && fail "$seed is in no skill's folder"; skill=$(dirname "$skill"); done
@@ -48,17 +53,17 @@ rest=$(basename "$skill")/${rest#"$skill"/}
 
 work=$(mktemp -d) || exit 2
 git clone -q --bare --filter=blob:none https://github.com/Hissal/hskills.git "$work/history" 2>"$work/error"
-history() { git -C "$work/history" "$@" 2>>"$work/error"; }
-shipped=$(history ls-tree -r --name-only HEAD | awk -v end="/$rest" 'substr($0, length($0) - length(end) + 1) == end' | head -1)
+shipped_git() { git -C "$work/history" "$@" 2>>"$work/error"; }
+shipped=$(shipped_git ls-tree -r --name-only HEAD | awk -v end="/$rest" 'substr($0, length($0) - length(end) + 1) == end' | head -1)
 
 # The shipped versions as "<commit> <path>", oldest first, up to the installed
 # one: a later version is not what ships here.
 tr -d '\r' <"$seed" >"$work/seed"
 : >"$work/versions"
 if [ -n "$shipped" ]; then
-  history log --follow --name-only --format=%h -- "$shipped" | awk 'NF' | awk 'NR % 2 {c = $0; next} {line[++n] = c " " $0} END {while (n) print line[n--]}' >"$work/all"
+  shipped_git log --follow --name-only --format=%h -- "$shipped" | awk 'NF' | awk 'NR % 2 {c = $0; next} {line[++n] = c " " $0} END {while (n) print line[n--]}' >"$work/all"
   while read -r commit path; do
-    history show "$commit:$path" >"$work/$commit" || continue
+    shipped_git show "$commit:$path" >"$work/$commit" || continue
     echo "$commit $path" >>"$work/versions"
     cmp -s "$work/$commit" "$work/seed" && break
   done <"$work/all"
@@ -66,7 +71,7 @@ fi
 
 if [ -n "$log" ]; then
   [ -s "$work/versions" ] || { echo 'STATUS: unknown'; cat "$work/error" >&2; rm -rf "$work"; exit 3; }
-  while read -r commit path; do history show -U1 --date=short --format='%n== %h %ad %s' "$commit" -- "$path" | grep -v -e '^index ' -e '^diff '; done <"$work/versions"
+  while read -r commit path; do shipped_git show -U1 --date=short --format='%n== %h %ad %s' "$commit" -- "$path" | grep -v -e '^index ' -e '^diff '; done <"$work/versions"
   rm -rf "$work"
   exit 0
 fi
@@ -89,10 +94,27 @@ git merge-file -p "$work/project" "$work/$base" "$work/shipped" >"$work/merged"
 conflicts=$?
 # In a conflict, blank lines stay with the paragraph above them. Matched on their
 # own, they pair an edited paragraph with the wrong one of two that replaced it.
+# Each conflict then narrows to what the project edited: the paragraphs it left as
+# they were, at either end, give way to as many of today's.
 fold() { { cat "$1"; echo; } | awk 'NR > 1 && $0 == "" {held = held "\001"; next} NR > 1 {print held} {held = $0} END {print held}'; }
 if [ "$conflicts" != 0 ]; then
   for text in project "$base" shipped; do fold "$work/$text" >"$work/$text.folded"; done
-  git merge-file -p --diff3 -L project -L 'written from' -L shipped "$work/project.folded" "$work/$base.folded" "$work/shipped.folded" | tr '\001' '\n' | sed '${/^$/d;}' >"$work/merged"
+  git merge-file -p --diff3 -L project -L 'written from' -L shipped "$work/project.folded" "$work/$base.folded" "$work/shipped.folded" | awk '
+    /^<<<<<<< project$/ {side = "p"; p = b = s = 0; next}
+    /^\|\|\|\|\|\|\| written from$/ && side == "p" {side = "b"; next}
+    /^=======$/ && side == "b" {side = "s"; next}
+    /^>>>>>>> shipped$/ && side == "s" {
+      top = 0; while (top < p && top < b && top < s && P[top] == B[top]) top++
+      end = 0; while (end < p - top && end < b - top && end < s - top && P[p - 1 - end] == B[b - 1 - end]) end++
+      for (i = 0; i < top; i++) print S[i]
+      print "<<<<<<< project"; for (i = top; i < p - end; i++) print P[i]
+      print "======="; for (i = top; i < s - end; i++) print S[i]
+      print ">>>>>>> shipped"; for (i = s - end; i < s; i++) print S[i]
+      side = ""; next}
+    side == "p" {P[p++] = $0; next}
+    side == "b" {B[b++] = $0; next}
+    side == "s" {S[s++] = $0; next}
+    {print}' | tr '\001' '\n' | sed '${/^$/d;}' >"$work/merged"
 fi
 
 old=
@@ -105,7 +127,7 @@ fi
 if [ "$conflicts" != 0 ]; then echo 'STATUS: conflict'
 elif [ -n "$old" ] || ! cmp -s "$work/project" "$work/merged"; then echo 'STATUS: behind'
 else echo 'STATUS: up-to-date'; rm -rf "$work"; exit 0; fi
-if [ "$base" = shipped ]; then echo "FROM: today's text"; else echo "FROM: $(history log -1 --date=short --format='%h of %ad' "$base")"; fi
+if [ "$base" = shipped ]; then echo "FROM: today's text"; else echo "FROM: $(shipped_git log -1 --date=short --format='%h of %ad' "$base")"; fi
 
 diff -u "$work/project" "$work/merged" | tail -n +3 >"$work/changes"
 out=$(mktemp -d)

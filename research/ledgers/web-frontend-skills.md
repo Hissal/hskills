@@ -127,7 +127,7 @@ Facts, not preferences, per the configuration rule: the design system's location
 
 ### Pack budget
 
-With only `web-guide` model-invoked, the pack's own idle cost is one trigger: about 40-70 tokens (estimate from comparable guide descriptions). Everything above is user-invoked or disclosed. That leaves the 1,000-token tripwire almost untouched. Vendor picks sit outside the tripwire, which "measures the collection only" ([GLOSSARY](../../GLOSSARY.md)), but they still cost idle context in that project: `react-best-practices` ~132 tokens.
+With only `web-guide` model-invoked, the pack's own idle cost is one trigger: about 40-70 tokens (estimate from comparable guide descriptions). Everything above is user-invoked or disclosed. That leaves the 1,000-token tripwire almost untouched. Vendor picks sit outside the tripwire, which "measures the collection only" ([GLOSSARY as it stood then](https://github.com/Hissal/hskills/blob/ad0520b38e451b2e4ea1cdd4e491830aad28ca26/GLOSSARY.md)), but they still cost idle context in that project: `react-best-practices` ~132 tokens.
 
 ---
 

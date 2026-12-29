@@ -27,7 +27,7 @@ An entry skill that answers "where do I go for this?". It points to the knowledg
 _Avoid_: router, hub
 
 **Core guide**:
-The user-invoked guide to core's workflows, which the user asks what to do next. An agent that needs knowledge for its current job asks a pack's guide instead.
+The user-invoked guide to core's workflows: what a user asks for the next step. It is not where an agent looks up knowledge for its current job.
 
 ## Delegating and handing over work
 
@@ -40,7 +40,7 @@ A self-contained handoff of a piece of work for a future session or teammate, in
 
 **Return**:
 What a dispatched agent hands back when it ends: one checkable state (done, blocked, or needs more scope), the evidence behind it, and each default it took without asking, in the shape its dispatch brief asked for.
-_Avoid_: report, result
+_Avoid_: report, result, output
 
 **Ruling**:
 A reversible default an agent took without asking, with its reason, listed so its owner can overturn it.
@@ -56,8 +56,7 @@ An external repository the collection may borrow skills, ideas or mechanisms fro
 _Avoid_: upstream
 
 **The fork**:
-`Hissal/mattpocock-skills-unity`, the Unity edition of Matt Pocock's skills, now archived. The Unity pack drew on its text; core skills are copied from `mattpocock/skills`, never from it.
-_Avoid_: member
+`Hissal/mattpocock-skills-unity`, the Unity edition of Matt Pocock's skills, now archived. The Unity pack drew on its text; core skills derived from Matt Pocock's come from `mattpocock/skills`, not from it.
 
 **Vendor skill**:
 A skill the maker of a framework, service or tool publishes for its own product.

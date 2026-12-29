@@ -156,7 +156,7 @@ Its text also reads right for anyone who installs it. The Standards reviewer jud
 
 A skill that needs a project fact with no default, and finds none in the project's configuration (the files linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`), tells the user to run `/setup-project`. A fact with a default is never missing: an absent value means the owning skill's default ([#34](https://github.com/Hissal/hskills/issues/34#issuecomment-6124395889)).
 
-Project configuration holds facts a project states about itself. A skill takes no preference switches by default; an exception is decided explicitly, as the user-scoped [delegation policy](../skills/core/delegating/references/POLICY.md) was.
+A skill takes no preference switches by default; an exception is decided explicitly, as the user-scoped [delegation policy](../skills/core/delegating/references/POLICY.md) was.
 
 ## Line endings
 
@@ -564,10 +564,10 @@ process, the pack skill holds what differs in its domain.
 A pack skill that needs another pack's knowledge asks through an extension point
 too.
 
-A pack layers on the skills that the maker of a framework or tool publishes for
-it, and never duplicates them. It ships no generic way to drive a live game: each
-game project writes its own play route (how to reach a state, give input and read
-state back).
+A pack layers on vendor skills, which the maker of a framework, service or tool
+publishes for its own product, and never duplicates them. It ships no generic way
+to drive a live game: each game project writes its own play route (how to reach a
+state, give input and read state back).
 
 ## Hard requirements at runtime
 

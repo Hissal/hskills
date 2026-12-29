@@ -50,11 +50,12 @@ function count_words(side,   i, j, n, plain, word) {
     if (kind[side, i] == "row") {
       gsub(/\\\|/, "\001", plain); gsub(/[ \t]*\|[ \t]*/, "|", plain)
       if (plain !~ /[^|:-]/) gsub(/-+/, "-", plain)
-      # Its first cell names it, among the rows under the same header.
-      if (kind[side, i - 1] != "row" || blank[side, i - 1] != "") header = plain
-      split(plain, word, "|")
-      if (word[2] ~ /[A-Za-z0-9]/) name[side, i] = header "\n" word[2]
-      names[side, name[side, i]]++
+      if (kind[side, i - 1] != "row" || blank[side, i - 1] != "") {
+        n = ++tables[side]
+        header[side, n] = plain "\n" (++headers[side, plain])
+        has_header[side, header[side, n]] = 1
+      }
+      table[side, i] = tables[side]
     }
     key[side, i] = plain ""
     copies[side, plain]++
@@ -64,6 +65,25 @@ function count_words(side,   i, j, n, plain, word) {
     size[side, i] = n
     list[side, i] = plain
     for (j = 1; j <= n; j++) count[side, i, word[j]]++
+  }
+}
+
+# A row is named by its first cell and its table. A table goes by its header, and
+# one with a header of a side's own by the base's header that the side lacks.
+function name_rows(side,   i, n, k, word) {
+  for (n = 1; n <= tables[side]; n++) {
+    if (has_header["base", header[side, n]]) continue
+    for (k = 1; k <= tables["base"]; k++) if (!has_header[side, header["base", k]]) {
+      header[side, n] = header["base", k]
+      has_header[side, header[side, n]] = 1
+      break
+    }
+  }
+  for (i = 1; i <= units[side]; i++) {
+    if (!table[side, i]) continue
+    split(key[side, i], word, "|")
+    if (word[2] ~ /[A-Za-z0-9]/) name[side, i] = header[side, table[side, i]] "\n" word[2]
+    names[side, name[side, i]]++
   }
 }
 
@@ -254,6 +274,7 @@ END {
   no_blank_at_end = blank["project", units["project"]] == ""
   for (n = 1; n <= 3; n++) if (blank[sides[n], units[sides[n]]] == "") blank[sides[n], units[sides[n]]] = "\n"
   for (n = 1; n <= 3; n++) count_words(sides[n])
+  for (n = 1; n <= 3; n++) name_rows(sides[n])
   align("project"); align("shipped")
   align_headings("project"); align_headings("shipped")
   trace("project"); trace("shipped")

@@ -82,7 +82,7 @@ skill_folder() {
 # commit back. Where git loses a file that was rewritten as its skill's folder was
 # renamed, the rename of the folder's SKILL.md leads on.
 versions_of() {
-  start=$1 path=$2
+  start=$1 path=$2 born=
   while [ -n "$path" ]; do
     first=
     shipped_git log --follow --diff-filter=d --name-only --format=%h "$start" -- "$path" >"$work/names" || return 1
@@ -90,12 +90,16 @@ versions_of() {
     awk 'NF' "$work/names" | awk 'NR % 2 {c = $0; next} {print c, $0}' >"$work/pairs"
     while read -r commit name; do
       folder=$(skill_folder "$commit" "$name") || return 1
+      # Before the skill began, its folder may have been another skill's.
+      [ -z "$born" ] || shipped_git merge-base --is-ancestor "$born" "$commit" || continue
       [ -z "$folder" ] || { echo "$commit $name"; first=$commit in=$folder within=${name#"$folder"/}; }
     done <"$work/pairs"
     [ -n "$first" ] && start=$(shipped_git rev-parse -q --verify "$first^") || return 0
     shipped_git diff-tree -r -M --diff-filter=R --name-status "$start" "$first" >"$work/renamed" || return 1
     was=$(awk -F '\t' -v now="$in/SKILL.md" '$3 == now {print $2}' "$work/renamed")
-    [ -z "$was" ] || path=${was%/SKILL.md}/$within
+    [ -n "$was" ] || return 0
+    path=${was%/SKILL.md}/$within
+    born=$(shipped_git log -1 --follow --diff-filter=A --format=%h "$start" -- "$was") || return 1
   done
 }
 

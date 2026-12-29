@@ -197,6 +197,9 @@ try {
     const table = (...rows) => ['| Role | Label |', '| --- | --- |', ...rows].map(row => `${row}\n`).join('');
     const rows = merge(table('| `filed` | robots only |', '| `triage` | our triage |'), table('| `triage` | our triage |'), table('| `triage` | our triage |', '| `filed` | `filed` |'));
     for (const side of [rows.project, rows.shipped]) once(side, '| `filed` |');
+    // Also when the project gave the table a header of its own.
+    const captioned = merge(table('| `filed` | robots only |', '| `triage` | our triage |').replace('| Role | Label |', '| Role | Our label |'), table('| `triage` | our triage |'), table('| `triage` | our triage |', '| `filed` | `filed` |'));
+    for (const side of [captioned.project, captioned.shipped]) once(side, '| `filed` |');
     // Only in that table: another one may name the same thing.
     const owners = '\n| Role | Owner |\n| --- | --- |\n| `filed` | Build team |\n';
     const two = merge(table('| `filed` | robots only |', '| `triage` | our triage |') + owners, table('| `triage` | our triage |'), table('| `triage` | our triage |', '| `filed` | `filed` |'));
@@ -255,8 +258,16 @@ try {
     git('mv', 'skills/new-name', 'skills/last-name');
     write(`${collection}/skills/last-name/seed.md`, 'Another text for the last of its names.\n'); commit('renamed and back');
     assert.deepEqual(found('last-name', 'Another text for the last of its names.').slice(-2), ['back', 'renamed and back']);
+    // But not what another skill shipped from the same folder before it.
+    const other = 'What the skill that had this folder first said, and nobody else.';
+    write(`${collection}/skills/reused/SKILL.md`, '# The first skill here\n\nIt did something else.\n'); write(`${collection}/skills/reused/seed.md`, `${other}\n`); commit('other skill');
+    git('rm', '-q', '-r', 'skills/reused'); commit('other skill gone');
+    write(`${collection}/skills/reused/SKILL.md`, '# A second skill\n\nWith its own lines, none of them the same.\n'); commit('second skill');
+    git('mv', 'skills/reused', 'skills/final');
+    write(`${collection}/skills/final/seed.md`, 'The second skill has a seed now.\n'); commit('its first seed');
+    assert.deepEqual(found('final', 'The second skill has a seed now.'), ['its first seed']);
     // A version that cannot be read is an unknown history, never a shorter one.
-    const blob = spawnSync('git', ['rev-parse', 'HEAD~6:skills/old-name/seed.md'], {cwd: collection, encoding: 'utf8'}).stdout.trim();
+    const blob = spawnSync('git', ['rev-parse', 'HEAD~10:skills/old-name/seed.md'], {cwd: collection, encoding: 'utf8'}).stdout.trim();
     fs.rmSync(`${collection}/.git/objects/${blob.slice(0, 2)}/${blob.slice(2)}`, {force: true});
     for (const args of [['--log', `${dir}/last-name/seed.md`], [`${dir}/last-name/seed.md`, `${dir}/last-name/seed.md`]]) assert.equal(run(...args).status, 3);
   }

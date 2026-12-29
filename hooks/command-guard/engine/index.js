@@ -1,7 +1,4 @@
 'use strict';
-// Command guard engine. classify() turns one shell command into a verdict:
-// allow, reflection (a reflection pause) or human-required.
-// Rules are data (rules/core.json); the checks they name live here.
 
 const fs = require('fs');
 const os = require('os');
@@ -41,8 +38,6 @@ function compileRule(rule, origin) {
   return r;
 }
 
-// ---- words and flags ------------------------------------------------------
-
 function cmdName(word) {
   if (!word || word.dynamic) return '';
   const base = word.text.replace(/\\/g, '/').split('/').pop().toLowerCase();
@@ -58,7 +53,6 @@ function hasFlag(args, flag, style) {
   for (const a of args) {
     const t = a.text;
     if (style === 'ps') {
-      // "-R[ecurse]": the bracketed tail may be abbreviated
       if (t[0] !== '-') continue;
       const name = t.slice(1).split(':')[0].toLowerCase();
       const m = /^-([^\[]+)(?:\[(.*)\])?$/.exec(lf);
@@ -107,7 +101,6 @@ function quoteJoin(words, q) {
   return words.map((w) => (/\s/.test(w.text) && !/["']/.test(w.text) ? q + w.text + q : w.text)).join(' ');
 }
 
-// Strip wrappers such as sudo and env. Returns { name, args, xargs } or null.
 function unwrap(cmd) {
   if (cmd.eff !== undefined) return cmd.eff;
   let ws = cmd.words.slice();
@@ -140,17 +133,12 @@ function unwrap(cmd) {
       while (i < ws.length && isFlag(ws[i])) i += XARGS_VALUE.has(ws[i].text) ? 2 : 1;
       xargs = true;
     } else if (name === 'busybox') {
-      // next word is the applet
     } else break;
     ws = ws.slice(i);
   }
   cmd.eff = ws.length ? { name: cmdName(ws[0]), args: ws.slice(1), xargs } : null;
   return cmd.eff;
 }
-
-// ---- checks ---------------------------------------------------------------
-// A check returns null, or { reason, targets?, unknown? }. `unknown` marks a
-// recognized destructive operation whose target cannot be established.
 
 function judge(words, c, verb) {
   const pctx = Object.assign({}, c.ctx, { shell: c.cmd.shell });
@@ -258,7 +246,7 @@ const CHECKS = {
       const pos = positionals(args, ['-e', '--rsh', '--exclude', '--include', '--exclude-from', '--include-from', '--files-from', '-f', '--filter']);
       if (pos.length < 2) return null;
       const dest = pos[pos.length - 1];
-      if (/^[^\\/:]{2,}:/.test(dest.text)) return null; // remote destination
+      if (/^[^\\/:]{2,}:/.test(dest.text)) return null;
       targets = [dest];
       verb = 'deletes from';
     } else return null;
@@ -407,7 +395,7 @@ const CHECKS = {
         if (!r || !r.native) continue;
         try {
           if (fs.statSync(r.native).size <= 1048576) texts.push(fs.readFileSync(r.native, 'utf8'));
-        } catch (e) { /* unreadable file: nothing to inspect */ }
+        } catch (e) {}
       }
     }
     for (const t of texts) {
@@ -487,8 +475,6 @@ function parseGit(c) {
   return { sub: args[i].text, rest: args.slice(i + 1), cwd };
 }
 
-// ---- classification -------------------------------------------------------
-
 function matchRule(rule, c) {
   const { eff, cmd } = c;
   if (rule.source) return null;
@@ -517,7 +503,6 @@ function decodePs(b64) {
   return buf.length ? buf.toString('utf16le') : null;
 }
 
-// Commands that carry another command line: classify that one too.
 function nested(c, run) {
   const { eff, cmd } = c;
   const { name, args } = eff;
@@ -641,7 +626,6 @@ function expandProtected(list, env, win, lower) {
   return out;
 }
 
-// opts: { shell: 'bash'|'powershell'|'cmd'|'auto', cwd, platform, env, home, tmp, fsReal, repoRoot, git, extraRules }
 function classify(command, opts) {
   opts = opts || {};
   const platform = opts.platform || process.platform;

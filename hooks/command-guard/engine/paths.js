@@ -1,20 +1,18 @@
 'use strict';
-// Path resolution and protected-directory classification for the command guard.
 
 const fs = require('fs');
 const path = require('path');
 
 const BARE_WILDCARD = /^(\*|\.\*|\*\.\*|\*\*|\.\[\^\.\]\*|\.\?\?\*)$/;
 
-// A Win32 device prefix, \\?\ or \\.\ (with either slash), names the same file
-// as the drive or UNC path after it. Returns that path, the text itself when
-// it has no prefix, or null when the prefix is followed by something else (a
-// volume GUID, a device name), which cannot be mapped to a path.
+// Windows takes a path after the device prefix \\?\ or \\.\ as the same file as
+// the plain drive or UNC path, but a volume GUID or device name can follow too:
+// https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats#dos-device-paths
 function stripDevicePrefix(text) {
   const m = text.match(/^[\\/]{2}[?.][\\/](UNC[\\/]+)?(.*)$/is);
   if (!m) return text;
   if (m[1]) return /^[^\\/]+[\\/]+[^\\/]+/.test(m[2]) ? '\\\\' + m[2] : null;
-  if (/^[A-Za-z]:$/.test(m[2])) return m[2] + '\\'; // the volume itself, not drive-relative
+  if (/^[A-Za-z]:$/.test(m[2])) return m[2] + '\\';
   return /^[A-Za-z]:[\\/]/.test(m[2]) ? m[2] : null;
 }
 
@@ -35,8 +33,6 @@ function canonPosix(p, lower) {
   return lower ? s.toLowerCase() : s;
 }
 
-// ctx: { platform, shell, home, tmp, fsReal, protected }
-// Returns { p, flavor, native } | { skip: true } | null when it cannot be established.
 function resolve(text, ctx, cwd) {
   const win = ctx.platform === 'win32';
   const shell = ctx.shell;
@@ -46,7 +42,7 @@ function resolve(text, ctx, cwd) {
     t = stripDevicePrefix(t);
     if (t === null) return null;
     if (/^[A-Za-z]:([\\/]|$)/.test(t)) return winResult(t);
-    if (/^[A-Za-z]:/.test(t)) return null; // drive-relative
+    if (/^[A-Za-z]:/.test(t)) return null;
     if (/^(\\\\|\/\/)[^\\/]+[\\/]+[^\\/]+/.test(t)) return winResult(t);
     if (shell === 'bash') {
       if (t[0] === '/') {
@@ -57,7 +53,7 @@ function resolve(text, ctx, cwd) {
         return { p: canonPosix(t, false), flavor: 'posix', native: null };
       }
     } else {
-      if (/^[A-Za-z][A-Za-z0-9]+:/.test(t)) return { skip: true }; // PowerShell provider path
+      if (/^[A-Za-z][A-Za-z0-9]+:/.test(t)) return { skip: true };
       if (t[0] === '\\' || t[0] === '/') {
         if (!cwd) return null;
         return winResult(cwd.slice(0, 2) + t);
@@ -79,7 +75,6 @@ function resolve(text, ctx, cwd) {
   }
 }
 
-// The physical location: resolve links on the deepest existing ancestor.
 function physical(r, ctx) {
   if (!ctx.fsReal || !r.native) return null;
   let cur = r.native;
@@ -129,7 +124,6 @@ function findRepoRoot(cwd, ctx) {
   return found;
 }
 
-// Why deleting or re-permissioning `r` recursively is protected, or null.
 function protectedReason(r, ctx, cwd) {
   const cands = [r.p];
   const phys = physical(r, ctx);
@@ -154,9 +148,6 @@ function protectedReason(r, ctx, cwd) {
     if (base === '.git') return 'a .git directory';
     if (/\/\.git\/(objects|refs)(\/|$)/.test(p)) return 'the object store of a .git directory';
   }
-  // A repository root inside the OS temp directory is a throwaway clone:
-  // deleting it destroys nothing in a main checkout or worktree. Every
-  // candidate must be inside temp, so a link out of temp stays protected.
   const temps = (ctx.tempRoots && ctx.tempRoots[r.flavor]) || [];
   if (cands.every((p) => temps.some((t) => p !== t && under(p, t)))) return null;
   const repo = findRepoRoot(cwd, ctx);
@@ -187,15 +178,12 @@ function expandBraces(text) {
   return out.slice(0, 64);
 }
 
-// Evaluate one target word of a recursive operation.
-// Returns [{ text, resolved, reason, unknown }]
 function evalTarget(word, ctx, cwd) {
   if (word.dynamic) return [{ text: word.text, unknown: true }];
   const wild = ctx.shell !== 'bash' || word.glob;
   const texts = ctx.shell === 'bash' && !word.quoted ? expandBraces(word.text) : [word.text];
   const out = [];
   for (const text of texts) {
-    // Strip a device prefix before looking for wildcards: its "?" is not one.
     const plain = ctx.platform === 'win32' ? stripDevicePrefix(text) : text;
     if (plain === null) { out.push({ text, unknown: true }); continue; }
     const parts = plain.split(/[\\/]/);

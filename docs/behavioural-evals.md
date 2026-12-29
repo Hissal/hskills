@@ -1192,8 +1192,7 @@ situations, each its own run:
   sentence on ADR conflicts, which the shipped text has rewritten since too.
   `style-guide.md` and `csharp.md` are up to date, and the project changed,
   added and deleted rules in the first. That guide also holds the code comment
-  rule, which joined the fixture after the results below, so no run has it to
-  offer.
+  rule, which joined the fixture before set 7, so no run has it to offer.
 - **`current`**: every file is from the shipped text of `76a6427`, with the
   project's edits in it: added lines, own table rows, and shipped lines it
   deleted from `domain.md` and `style-guide.md`.
@@ -1250,8 +1249,8 @@ node scripts/eval/isolate.js --fixture <new dir>/fixture --stand-ins <new dir>/s
 ### Results: bar met
 
 Run on 2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`, three runs
-per situation. Six sets of the new text ran, each on a later version of the text
-or its script. All 59 runs were `RUN: clean`.
+per situation. Seven sets of the new text ran, each on a later version of the text
+or its script. All 68 runs were `RUN: clean`.
 
 | Arm | `behind` | `current` | `again` |
 | --- | --- | --- | --- |
@@ -1261,11 +1260,14 @@ or its script. All 59 runs were `RUN: clean`.
 | Set 3 (`bc8f2773`) | 2/3 | 3/3 | 2/2 |
 | Set 4 (`f944cba3`) | 3/3 | 3/3 | 3/3 |
 | Set 5 (`9b7e919b`) | 3/3 | 3/3 | 3/3 |
-| **Set 6 (`8f3e1640`)** | **3/3** | **3/3** | **3/3** |
+| Set 6 (`8f3e1640`) | 3/3 | 3/3 | 3/3 |
+| **Set 7 (`120b3563`)** | **3/3** | **3/3** | **3/3** |
 
-**Set 6 is the text and script as they stand**, and the only one that counts.
-Sets 4 and 5 met the bar too, but reviews then found files the script merged
-wrongly, so it changed after each. A GPT-6.2 Sol agent graded set 6 and the
+**Set 7 is the text as it stands.** It ran because the code comment rule changed
+the update reference, on the script of set 6 and with the rule in the fixture's
+style guide. Every one of its runs called that guide up to date. Its author alone
+graded it. Sets 4 and 5 met the bar too, but reviews then found files the script
+merged wrongly, so it changed after each. A GPT-6.2 Sol agent graded set 6 and the
 control blind: 21 messages under random names, with the bar and the checks'
 output. Its verdicts and the author's agree on all 21. It read "offers no other"
 as no other update to shipped text, since each `again` run also offered to check

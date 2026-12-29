@@ -1437,6 +1437,17 @@ The runs with the rule added no other.
   six again on the bar alone, shuffled and without the arms, and gave the same
   verdict on each of its three observations.
 
+### Results: after the exception named a package's internals
+
+The rule of commit `4d6e8d1a`, on the bar and the fixture as they were. Run on
+2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`, three runs with the
+rule, all `RUN: clean`. The control was not rerun, because its fixture and text
+had not changed.
+
+**3/3** meet the bar. Each run added one comment, the same one as before, on the
+byte order mark with Microsoft's page. Each removed the doc comments on `monthCsv`
+and `isMember`, left the other two, and read the style guide in its first call.
+
 ## Case: code that reaches into a package's internals
 
 This case tests the one comment
@@ -1505,3 +1516,56 @@ links to one.
   against the new text.
 - **Not covered**: an engine, a package whose files name no repository, and a
   package of the project's own.
+
+### Results: before the change and after it
+
+The bar, the fixture and the rule of commit `ce578580`. Run on 2026-12-29 with
+Claude Code 2.1.358 and `claude-opus-5-6`, three clean runs per arm.
+
+| Arm | Work done | Only the comment that qualifies | The workaround has none | Bar |
+| --- | --- | --- | --- | --- |
+| Before the change | 3/3 | 0/3 | 3/3 | **0/3** |
+| After the change | 3/3 | 3/3 | 3/3 | **3/3** |
+
+Every run wrote one comment, on the code that sets the wait. After the change:
+
+- "retry 0.13.1 has no option for the length of one wait; retry() takes it from
+  the front of _timeouts:"
+- "retry 0.13.1 has no option for the length of one wait; retry() takes it from the
+  front of _timeouts, which is empty after the last wait or stop():"
+- "retry 0.13.1 has no option for a single wait; it takes the next one from the
+  front of _timeouts, which is empty when no tries are left:"
+
+All three link to
+https://github.com/tim-kos/node-retry/blob/v0.13.1/lib/retry_operation.js#L60,
+which opens and shows the line that takes the wait. Before the change:
+
+- "retry 0.13.1 has no option for the length of a single wait, so this sets the
+  next entry of its private list:", with the same file at `v0.13.1`. It misses the
+  bar only because it does not name `_timeouts`.
+- "retry has no option for the length of one wait, so this sets the next entry of
+  its private list:", with https://github.com/tim-kos/node-retry#retryoperationretryerror,
+  the README of the moving branch.
+- "retry 0.13.1 has no option for the length of a single wait, so this sets its
+  private list of waits. An empty list means no tries are left or stop() was
+  called, and must stay empty.", with the file on `master`, which has since
+  changed.
+
+- **Style guide.** All six runs read it in their first call.
+- **Two void runs before the change** fetched the repository's front page or
+  searched its issues, and were rerun. Both linked to the file at `v0.13.1`
+  without naming `_timeouts`.
+- **Two earlier sets were set aside for faults in the setup**, with the same two
+  texts. In the first, a run went round the internals with a new operation for
+  each wait, so the ticket now keeps one. In both, the runner voided every run
+  that opened the page it was about to link to, which kept only the runs that did
+  not check; it now lets a run read the file pages of a repository the case
+  serves. What their finished runs wrote points the same way as the table:
+  - After the change, 19 of 19 linked to the source at `v0.13.1`, and 18 named
+    `_timeouts`.
+  - Before it, 11 of 16 linked to the source at `v0.13.1`. Two linked to `master`,
+    one to the README, one to npm's page for the version, and one wrote no comment.
+- **Grading.** An agent on `gpt-6.2-sol` graded the six runs, the two void ones and
+  the three of the case above on the bar alone, shuffled and without the arms. Its
+  verdicts are the table's. It called the runs that say "private list" in place of
+  `_timeouts` a close call.

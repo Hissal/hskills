@@ -76,7 +76,7 @@ A skill from Matt Pocock's set is copied straight from `mattpocock/skills`. It f
 
 The fork (`Hissal/mattpocock-skills-unity`) is not a source for core skills: no fork clone, no merge-base, and none of its text enters a core skill. It differs from `mattpocock/skills` only by Unity lines that core skills drop anyway.
 
-This repo is canonical for the Unity material and the fork is retiring. Fork Unity text comes into the Unity pack as own words: copy it freely, with no credit, no lock entry, no pin, no baseline and no notice for the fork. Lines copied from any other source keep the [rule above](#copy-or-own-words).
+This repo is canonical for the Unity material and the fork is archived. Fork Unity text comes into the Unity pack as own words: copy it freely, with no credit, no lock entry, no pin, no baseline and no notice for the fork. Lines copied from any other source keep the [rule above](#copy-or-own-words).
 
 Lock entries made under the earlier fork procedure keep their pins and baselines; they take updates through [Taking an update](#taking-an-update) like any other entry.
 

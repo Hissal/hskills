@@ -1,8 +1,8 @@
 # Core extension points
 
-Blueprint reference for pack theme sessions. Each entry names a caller and the knowledge it asks the project's pack guides for. These are decided needs, not implemented skill files or a project job map. The convention and execution rules live in [ADR 0003](../adr/0003-core-reaches-packs-through-the-pack-list.md).
+Blueprint reference for pack theme sessions. Each entry names a caller and the knowledge it asks the project's pack guides for. These are decided needs, not built skill files or a project job map. The rules for asking and answering are [Extension points](../skill-format.md#extension-points) and [Pack skills](../skill-format.md#pack-skills); [ADR 0003](../adr/0003-core-reaches-packs-through-the-pack-list.md) holds the decision.
 
-Use a core skill's own need phrase. A pack may answer several needs with the same knowledge. A knowledge answer stays within the caller's job; it does not start a different workflow. A pack answers an extension point only where it adds stack knowledge the core process would miss; an unanswered point needs no placeholder row.
+Use a core skill's own need phrase. A pack may answer several needs with the same knowledge. A pack answers an extension point only where it adds stack knowledge the core process would miss; an unanswered point needs no placeholder row.
 
 ## Planning and execution
 

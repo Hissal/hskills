@@ -12,4 +12,4 @@ Void if: {what would have to change for this decision to stop holding}
 
 Everything below the title is at most 500 characters: five lines wrapped at 100, blank lines not counted. The template is the whole ADR: no frontmatter and no sections.
 
-An ADR that supersedes another says so in its title: `# Orders in Postgres (supersedes ADR-0007)`.
+When an ADR supersedes another, both titles say so: `# Orders in Postgres (supersedes ADR-0007)` and `# Event-sourced orders (superseded by ADR-0012)`.

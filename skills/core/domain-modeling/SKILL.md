@@ -81,4 +81,4 @@ Offer one only when all three are true:
 
 Write it after the owner accepts that offer, in the format of [ADR-FORMAT.md](./ADR-FORMAT.md). In an unattended run it stays an offer.
 
-An existing ADR stays word for word as it is, except to repair a broken link. A changed decision is a new ADR that supersedes the old one, offered the same way.
+An existing ADR stays word for word as it is, except to repair a broken link. A changed decision is a new ADR that supersedes the old one, offered the same way; once the owner accepts it, the old title gets its superseded mark and nothing else changes there.

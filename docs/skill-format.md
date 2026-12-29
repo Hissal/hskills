@@ -468,11 +468,15 @@ and [#100](https://github.com/Hissal/hskills/issues/100).
 
 A pack has at most one guide, named `<pack>-guide`, model-invoked. Its
 description carries the branch "when a skill asks the pack guides this project
-lists", the words extension points use, so an extension point reaches it. Put its needs
-table in the `SKILL.md` body, so knowledge lookups see it immediately. Each row
-maps a specific need to concrete knowledge: a reference file in the guide's own
-folder, another skill in the same pack, or vendor guidance selected by the
-project. A row never ends at generic advice.
+lists", the words extension points use, so an extension point reaches it. Core
+reaches a pack only through its guide, so a pack core should reach needs one. A
+guide that runs and finds itself missing from the project's pack list says so
+once.
+
+Put the guide's needs table in the `SKILL.md` body, so knowledge lookups see it
+immediately. Each row maps a specific need to concrete knowledge: a reference
+file in the guide's own folder, another skill in the same pack, or vendor
+guidance selected by the project. A row never ends at generic advice.
 
 Use a two-column Markdown table headed `Need` and `Target` (case-insensitive).
 Tables in fenced examples are ignored. The target forms are:
@@ -529,7 +533,8 @@ An extension point is one sentence naming the need and asking the project's
 listed pack guides; it never names a particular pack or pack skill. Example:
 “Ask the project's listed pack guides for this stack's test idioms and fixtures.”
 The caller keeps its current job while obtaining that knowledge; a lookup never
-starts another workflow. See [core extension points](agents/core-extension-points.md).
+starts another workflow. When no guide answers, the caller carries on with its
+own process and says nothing. See [core extension points](agents/core-extension-points.md).
 
 The `core-names-pack` rule fails when any text file in a core skill's folder
 names a skill listed under the manifest's `packs`, pack guides included, as a
@@ -537,6 +542,24 @@ whole callable-name token (case-sensitive; `web-testing` matches in
 `/web-testing` and `skills/packs/web/web-testing`, not in `web-testing-style`).
 `setup-project` and the core guide (`skills/core/guide`) are exempt, since they
 name packs by design.
+
+### Pack skills
+
+A pack skill for a job core also covers adds to the core skill and never
+replaces it: the core skill owns the process, the pack skill holds what differs
+in its domain.
+
+- **Asked for knowledge**, it answers within the caller's job and does not start
+  the core skill it adds to: a reviewer asking about test idioms stays a
+  reviewer.
+- **Doing the job**, it uses the core skill's process and adds its own layer
+  once. Whichever of the two loads first, a running one is never restarted. When
+  the core skill is user-invoked, the pack skill returns its exact invocation
+  instead of starting it.
+- It declares its pack's guide in `requires`.
+
+A pack skill that needs another pack's knowledge asks through an extension point
+too.
 
 ## Hard requirements at runtime
 

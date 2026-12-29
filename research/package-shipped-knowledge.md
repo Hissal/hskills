@@ -214,9 +214,9 @@ This proposal needs no copy of vendor knowledge into the collection. Adapted col
 
 ### Existing decisions
 
-[ADR 0003](../docs/adr/0003-core-reaches-packs-through-the-pack-list.md) already separates two paths. `setup-project` discovers installed pack guides and reads their `SETUP.md`; ordinary core extension points consult the project's configured pack list. The guide answers a stated need. A knowledge answer stays in the caller's job and does not start the core workflow on which a pack skill normally layers. The [core extension-point index](../docs/agents/core-extension-points.md) records these needs.
+[ADR 0003](https://github.com/Hissal/hskills/blob/73606718898812b42703b67ec15411e2511f3e07/docs/adr/0003-core-reaches-packs-through-the-pack-list.md) already separates two paths. `setup-project` discovers installed pack guides and reads their `SETUP.md`; ordinary core extension points consult the project's configured pack list. The guide answers a stated need. A knowledge answer stays in the caller's job and does not start the core workflow on which a pack skill normally layers. The [core extension-point index](../docs/agents/core-extension-points.md) records these needs.
 
-[ADR 0004](../docs/adr/0004-skill-dependencies-use-agent-skills-sync-metadata.md) separates publisher-qualified skill identity, source resolution, availability and permission to invoke. External hard requirements need a later locator/version contract. Nothing found here implements that contract merely by sharing `skills-lock.json` or publishing a package `skills` field.
+[ADR 0004](https://github.com/Hissal/hskills/blob/73606718898812b42703b67ec15411e2511f3e07/docs/adr/0004-skill-dependencies-use-agent-skills-sync-metadata.md) separates publisher-qualified skill identity, source resolution, availability and permission to invoke. External hard requirements need a later locator/version contract. Nothing found here implements that contract merely by sharing `skills-lock.json` or publishing a package `skills` field.
 
 ### Proposed route, with no new core vendor names
 

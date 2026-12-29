@@ -36,7 +36,7 @@ The owner reports the same expansion by hand on Cursor, Antigravity and OpenCode
 
 ## Authority
 
-`why` and `wait-what` are user-invoked (`disable-model-invocation: true`), and both loaded. A host's mention expansion therefore reaches user-invoked skills, which `SKILL-MECHANICS.md` said no other skill could, and which [ADR 0004](../docs/adr/0004-skill-dependencies-use-agent-skills-sync-metadata.md#existing-installations) keeps human-invoked. The rule adopted (proposed on #389, approved by the owner): a brief may mention a user-invoked skill only when the human's request, or the workflow they started, names that skill for that agent. Expansion is a mechanism, not authority.
+`why` and `wait-what` are user-invoked (`disable-model-invocation: true`), and both loaded. A host's mention expansion therefore reaches user-invoked skills, which `SKILL-MECHANICS.md` said no other skill could, and which [Hard requirements at runtime](../docs/skill-format.md#hard-requirements-at-runtime) keeps human-invoked. The rule adopted (proposed on #389, approved by the owner): a brief may mention a user-invoked skill only when the human's request, or the workflow they started, names that skill for that agent. Expansion is a mechanism, not authority.
 
 ## Not tested
 

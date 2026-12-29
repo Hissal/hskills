@@ -1,0 +1,10 @@
+[
+  { "id": "L-01", "member": "M-02", "toy": "T-01", "out": "2022-11-05", "due": "2022-11-26", "back": "2022-12-03", "paid": true },
+  { "id": "L-02", "member": "M-04", "toy": "T-03", "out": "2026-01-10", "due": "2026-01-31", "back": "2026-02-14", "paid": false },
+  { "id": "L-03", "member": "M-06", "toy": "T-02", "out": "2026-10-31", "due": "2026-11-21", "back": "2026-12-05", "paid": false },
+  { "id": "L-04", "member": "M-01", "toy": "T-04", "out": "2026-11-30", "due": "2026-12-21", "back": null, "paid": false },
+  { "id": "L-05", "member": "M-03", "toy": "T-05", "out": "2026-12-05", "due": "2026-12-26", "back": null, "paid": false },
+  { "id": "L-06", "member": "M-05", "toy": "T-06", "out": "2026-11-14", "due": "2026-12-05", "back": "2026-12-14", "paid": true },
+  { "id": "L-07", "member": "M-08", "toy": "T-01", "out": "2026-11-21", "due": "2026-12-12", "back": null, "paid": false },
+  { "id": "L-08", "member": "M-07", "toy": "T-07", "out": "2026-12-19", "due": "2027-01-09", "back": null, "paid": false }
+]

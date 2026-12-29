@@ -8,7 +8,7 @@
 # A unit is a paragraph, heading, list item, table row or fenced block. `text` is
 # its lines and `blank` the blank lines after it.
 
-function new_unit(side, line, sort) { units[side]++; text[side, units[side]] = line; kind[side, units[side]] = sort }
+function new_unit(side, line, sort) { units[side]++; text[side, units[side]] = line ""; kind[side, units[side]] = sort }
 function add_line(side, line) { text[side, units[side]] = text[side, units[side]] "\n" line }
 
 FNR == 1 { fence = ""; after_blank = 1 }
@@ -16,7 +16,7 @@ FNR == 1 { fence = ""; after_blank = 1 }
   last = units[side] + 0
   if (fence != "") {
     add_line(side, $0)
-    ends = $0; gsub(/[ \t]/, "", ends)
+    ends = $0; sub(/^[ \t]+/, "", ends); sub(/[ \t]+$/, "", ends)
     if (substr(ends, 1, length(fence)) == fence && ends ~ /^(`+|~+)$/) fence = ""
     next
   }
@@ -47,8 +47,11 @@ function count_words(side,   i, j, n, plain, word) {
   for (i = 1; i <= units[side]; i++) {
     # The width of a table's columns is no change to a row.
     plain = text[side, i]
-    if (kind[side, i] == "row") { gsub(/[ \t]+/, " ", plain); gsub(/---+/, "---", plain) }
-    key[side, i] = plain
+    if (kind[side, i] == "row") {
+      gsub(/\\\|/, "\001", plain); gsub(/[ \t]*\|[ \t]*/, "|", plain)
+      if (plain !~ /[^|:-]/) gsub(/-+/, "-", plain)
+    }
+    key[side, i] = plain ""
     copies[side, plain]++
     plain = tolower(text[side, i])
     gsub(/[^a-z0-9\200-\377]+/, " ", plain)
@@ -72,12 +75,20 @@ function alike(a, i, b, j,   n, k, word, seen, same, small, score) {
   # One cut down to a few sentences of the other.
   small = size[a, i] < size[b, j] ? size[a, i] : size[b, j]
   if (score < 0.5 && small >= 6 && same >= 0.8 * small) score = 0.5
+  if (small >= 10) shared[a, i, b, j] = same / small
   # Two words in common say little when there are only two.
   return known[a, i, b, j] = score >= (small < 3 ? 0.75 : 0.5) ? score : 0
 }
 
+# The same, for whether one may be a rewrite of the other. Too loose to pair them
+# by, but enough to keep both out of one result.
+function related(a, i, b, j,   score) {
+  score = alike(a, i, b, j)
+  return score ? score : shared[a, i, b, j] >= 0.55 ? 0.4 : 0
+}
+
 # Whether finding a unit's text elsewhere shows that it is the same unit.
-function telling(side, i) { return size[side, i] && copies[side, key[side, i]] == 1 }
+function has_unique_text(side, i) { return size[side, i] && copies[side, key[side, i]] == 1 }
 
 # Pairs the units of the base with those of a side, in order: pair[side, i] is the
 # side's unit for the base's unit i, and from[side, j] the reverse.
@@ -130,8 +141,8 @@ function trace(side,   i, j, value, most) {
     most = 0
     for (i = 1; i <= units["base"]; i++) {
       if (pair[side, i] && key[side, pair[side, i]] == key["base", i]) continue
-      if (key["base", i] == key[side, j] && !telling("base", i)) continue
-      value = alike("base", i, side, j)
+      if (key["base", i] == key[side, j] && !has_unique_text("base", i)) continue
+      value = related("base", i, side, j)
       if (value > most) { most = value; source[side, j] = i }
     }
   }
@@ -197,10 +208,20 @@ function adds(c,   side, j) {
   return 0
 }
 
+# Whether a side's new unit stands where the base's unit i was, whatever its words.
+function in_place_of(side, j, i,   k) {
+  for (k = j - 1; k > 0 && !from[side, k]; k--);
+  if (k > 0 && from[side, k] >= i) return 0
+  for (k = j + 1; k <= units[side] && !from[side, k]; k++);
+  return k > units[side] || from[side, k] > i
+}
+
 function versions_of_one(j, k) {
-  if (key["project", j] == key["shipped", k]) return telling("project", j) && telling("shipped", k)
-  if (source["project", j] || source["shipped", k]) return source["project", j] == source["shipped", k]
-  return alike("project", j, "shipped", k)
+  if (key["project", j] == key["shipped", k]) return has_unique_text("project", j) && has_unique_text("shipped", k)
+  if (source["project", j] && source["shipped", k]) return source["project", j] == source["shipped", k]
+  if (source["project", j]) return in_place_of("shipped", k, source["project", j])
+  if (source["shipped", k]) return in_place_of("project", j, source["shipped", k])
+  return related("project", j, "shipped", k)
 }
 
 function widen(   c, d, j, k) {

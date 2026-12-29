@@ -29,7 +29,8 @@ try {
   fs.mkdirSync(collection);
   git('init', '-q');
   git('config', 'uploadpack.allowFilter', 'true');
-  const ship = (at, text, message) => { write(`${collection}/${at}/guide.md`, text); write(`${collection}/${at}/SKILL.md`, '# Setup\n'); git('add', '-A'); git('commit', '-q', '-m', message); };
+  const commit = message => { git('add', '-A'); git('commit', '-q', '-m', message); };
+  const ship = (at, text, message) => { write(`${collection}/${at}/guide.md`, text); write(`${collection}/${at}/SKILL.md`, '# Setup\n'); commit(message); };
   ship('old/setup', V1, 'first');
   // The skill's folder moves, and its older versions still count.
   fs.mkdirSync(`${collection}/skills`);
@@ -42,10 +43,10 @@ try {
   // The seed below starts as a copy of a file outside any skill's folder. That
   // one never shipped, so it is no version, and a project's file may be from it.
   const outside = V1.replace('Read the notes first.', 'Skim every note first.').replace('Say nothing about conflicts.', 'Ask nobody about conflicts.');
-  write(`${collection}/docs/copied.md`, outside); git('add', '-A'); git('commit', '-q', '-m', 'our own docs');
+  write(`${collection}/docs/copied.md`, outside); commit('our own docs');
   const copied = [outside.replace('- one', '- first'), outside.replace('- one', '- first').replace('Done.', 'All done.')];
-  write(`${collection}/skills/setup/copied.md`, copied[0]); git('add', '-A'); git('commit', '-q', '-m', 'copied in');
-  write(`${collection}/skills/setup/copied.md`, copied[1]); git('add', '-A'); git('commit', '-q', '-m', 'copy changed');
+  write(`${collection}/skills/setup/copied.md`, copied[0]); commit('copied in');
+  write(`${collection}/skills/setup/copied.md`, copied[1]); commit('copy changed');
 
   // What a project has installed: the third version, behind the newest.
   const seed = write(`${dir}/a project/.claude/skills/setup/guide.md`, V3);
@@ -61,6 +62,12 @@ try {
     assert.equal(fs.readFileSync(file, 'utf8'), text, 'the project file is only read');
     const merged = result.stdout.match(/^MERGED: (.+)$/m)?.[1];
     return {out: result.stdout, status: result.stdout.match(/^STATUS: (.+)$/m)[1], merged: merged && fs.readFileSync(local(merged), 'utf8')};
+  };
+
+  // A merged copy with each conflict resolved to one side.
+  const sides = text => {
+    const take = side => text.replace(/^<{7} project\n([^]*?)^={7}\n([^]*?)^>{7} shipped\n/gm, side);
+    return {text, project: take('$1'), shipped: take('$2')};
   };
 
   for (const old of [V1, V2]) {
@@ -101,8 +108,8 @@ try {
     ['rules.md', '> Clashes with decision 7, but worth another look', '> Clashes with decision 7: your call', true],
     ['short.md', '> old example', '> new example', false],
   ]) {
-    write(`${collection}/skills/setup/${seed}`, older(before)); git('add', '-A'); git('commit', '-q', '-m', 'rules');
-    write(`${collection}/skills/setup/${seed}`, newer(after)); git('add', '-A'); git('commit', '-q', '-m', 'new rules');
+    write(`${collection}/skills/setup/${seed}`, older(before)); commit('rules');
+    write(`${collection}/skills/setup/${seed}`, newer(after)); commit('new rules');
     const rules = write(`${dir}/a project/docs/${seed}`, older(before).replace('Raise a clash.', 'File a clash.'));
     const paired = run(rules, write(`${dir}/a project/.claude/skills/setup/${seed}`, newer(after))).stdout;
     assert.match(paired, /^STATUS: conflict$/m);
@@ -111,10 +118,12 @@ try {
     assert.equal(merged, lines('# Rules', '', 'First.', '', '## The owner decides', '',
       ...narrow ? ['<<<<<<< project', ...own, '=======', ...shipped, '>>>>>>> shipped', after]
         : ['<<<<<<< project', ...own, before, '=======', ...shipped, after, '>>>>>>> shipped']));
-    if (!narrow) continue;
-    // With its own passage kept, the project is up to date and hears no more of it.
-    write(rules, merged.replace(/<{7} project\n([^]*?)={7}\n[^]*>{7} shipped\n/, '$1'));
-    assert.equal(run(rules, `${dir}/a project/.claude/skills/setup/${seed}`).stdout, 'STATUS: up-to-date\n');
+    // With its own passage kept, the project is up to date and hears no more of it,
+    // unless that passage holds an older line that nothing showed to be behind.
+    write(rules, sides(merged).project);
+    const again = run(rules, `${dir}/a project/.claude/skills/setup/${seed}`).stdout;
+    if (narrow) assert.equal(again, 'STATUS: up-to-date\n');
+    else assert.match(again, /^STATUS: conflict$/m);
   }
   console.log('ok: a conflict holds the edit and every paragraph that replaced it, and no more than the words settle');
 
@@ -127,10 +136,6 @@ try {
 
   // The merge itself, on three texts. Whichever side an owner takes, no paragraph
   // stands twice, and none stands beside the other side's version of it.
-  const sides = text => {
-    const take = side => text.replace(/^<{7} project\n([^]*?)^={7}\n([^]*?)^>{7} shipped\n/gm, side);
-    return {text, project: take('$1'), shipped: take('$2')};
-  };
   const merge = (project, base, shipped) => {
     const at = [['project', project], ['base', base], ['shipped', shipped]].flatMap(([side, text]) => [`side=${side}`, write(`${dir}/merge/${side}`, text)]);
     const result = spawnSync(BASH, ['-c', 'LC_ALL=C awk -f "$@"', '-', path.posix.join(path.posix.dirname(SCRIPT), 'merge.awk'), ...at], {encoding: 'utf8'});
@@ -142,14 +147,14 @@ try {
   const fixture = name => fs.readFileSync(path.join(__dirname, 'texts', name), 'utf8');
   {
     // A project whose list lines and paragraph below them met a shorter list.
-    write(`${collection}/skills/setup/domain.md`, fixture('base.md')); git('add', '-A'); git('commit', '-q', '-m', 'domain');
-    write(`${collection}/skills/setup/domain.md`, fixture('shipped.md')); git('add', '-A'); git('commit', '-q', '-m', 'new domain');
+    write(`${collection}/skills/setup/domain.md`, fixture('base.md')); commit('domain');
+    write(`${collection}/skills/setup/domain.md`, fixture('shipped.md')); commit('new domain');
     const result = run(write(`${dir}/a project/docs/domain.md`, fixture('project.md')), write(`${dir}/a project/.claude/skills/setup/domain.md`, fixture('shipped.md'))).stdout;
     assert.match(result, /^FROM: /m);
     const found = fs.readFileSync(local(result.match(/^MERGED: (.+)$/m)[1]), 'utf8');
-    const whole = own => { for (const side of [own.project, own.shipped]) for (const part of ['If any of these files don\'t exist', '**`docs/adr/`**', '## ADRs hold', '**`GLOSSARY.md`** at']) once(side, part); };
-    whole(sides(found));
-    whole(merge(fixture('project.md'), fixture('base.md'), fixture('shipped.md')));
+    const assertDomainPartsOnce = own => { for (const side of [own.project, own.shipped]) for (const part of ['If any of these files don\'t exist', '**`docs/adr/`**', '## ADRs hold', '**`GLOSSARY.md`** at']) once(side, part); };
+    assertDomainPartsOnce(sides(found));
+    assertDomainPartsOnce(merge(fixture('project.md'), fixture('base.md'), fixture('shipped.md')));
   }
   {
     const rule = 'Raise every clash with the owner before you go on.', ours = 'Raise every clash with Ines before you go on.', theirs = 'Raise every clash with the owner in the final message.';
@@ -165,7 +170,9 @@ try {
     for (const [name, texts] of Object.entries(cases)) {
       const both = merge(...texts);
       assert.match(both.text, /^<{7} project$/m, name);
-      for (const side of [both.project, both.shipped]) assert.ok((side.match(/Raise every clash with/g) ?? []).length <= 1, `${name}\n${side}`);
+      once(both.project, name === 'moved by the project' ? rule : ours);
+      once(both.shipped, name === 'moved as it was' || name === 'added by both' ? rule : theirs);
+      for (const side of [both.project, both.shipped]) once(side, 'Raise every clash with');
       for (const kept of [top, middle, end]) for (const side of [both.project, both.shipped]) once(side, kept);
     }
   }
@@ -176,8 +183,19 @@ try {
     // A heading is followed when it moves, however short it is.
     const moved = merge('# One\n\n## Tiers\n\nThe first list of them all.\n\nWhat we say about it here.\n', '# One\n\nThe first list of them all.\n\n## Costs\n', '# One\n\nThe first list of them all.\n\n## Tiers\n');
     for (const side of [moved.project, moved.shipped]) once(side, '## Tiers');
-    // Other column widths are no change.
-    assert.equal(merge('| one two |  a  |\n', '| one |\n', '| one two | a |\n').text, '| one two |  a  |\n');
+    // A rule that was rewritten and moved still counts as one rule.
+    const [before, after] = ['GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve it with `gh pr view 42` first.', '- **Resolve a bare number**: GitHub numbers issues, PRs and Stacks from one sequence, so a bare `#<n>` may be any of the three. Try `gh pr view <n>`, then `gh issue view <n>`, then the Stacks endpoint, and report it as missing only when all three answer that it is not there.'];
+    const rewritten = merge(`# One\n\n${rule}\n\n${before.replace('GitHub shares', 'We share')}\n`, `# One\n\n${rule}\n\n${before}\n`, `# One\n\n${after}\n\n${rule}\n`);
+    for (const side of [rewritten.project, rewritten.shipped]) once(side, 'so a bare');
+    // So does one the project moved and edited, beside the text that took its place.
+    const replaced = merge(`We ask Ines about each clash.\n\n${edited}\n\n# One\n\n## Two\n`, `${edited}\n\n# One\n\nAsk the owner about each clash.\n\n## Two\n`, `${edited}\n\n# One\n\nReport it when a decision and your work disagree.\n\n## Two\n`);
+    assert.ok(!replaced.shipped.includes('We ask Ines') && !replaced.project.includes('Report it when'), replaced.text);
+    // Other column widths are no change. Other cells are, and so are numbers.
+    assert.equal(merge('| one two |  a  |\n| --- | ----- |\n', '| one |\n| --- | --- |\n', '| one two | a |\n| --- | - |\n').text, '| one two |  a  |\n| --- | ----- |\n');
+    for (const [before, after] of [['| `a b` |', '| `a  b` |'], ['| `echo ---` |', '| `echo ----` |'], ['123', '00123']]) assert.equal(merge(`${before}\n`, `${before}\n`, `${after}\n`).text, `${after}\n`);
+    // Backticks apart do not end a fenced block, so its two edits are one conflict.
+    const block = (one, two) => `\`\`\`txt\n\` \` \`\n# ${one}\n# ${two}\n\`\`\`\n`;
+    assert.match(merge(block('base', 'project'), block('base', 'base'), block('shipped', 'base')).text, /^<{7} project$/m);
     // Nor is a missing newline at the end.
     assert.equal(compare(V3.trimEnd()).status, 'up-to-date');
     assert.equal(compare(V1.trimEnd()).merged, V3.trimEnd());
@@ -202,6 +220,29 @@ try {
   assert.equal(compare(chosen(V3), chosen(V3)).status, 'up-to-date');
   assert.equal(compare(chosen(V1), chosen(V3)).merged, chosen(V3));
   console.log('ok: today\'s text can carry the project\'s choices');
+
+  {
+    // The folder is renamed and the seed rewritten in one commit. Both a copy
+    // installed after that and one that still has the old name find the rest.
+    const words = ['First words of a seed.', 'Second words, a little later.', 'Nothing here is like what stood before it, in any line.'];
+    write(`${collection}/skills/old-name/SKILL.md`, '# A skill of its own\n\nWith a line or two.\n');
+    for (const text of words.slice(0, 2)) { write(`${collection}/skills/old-name/seed.md`, `${text}\n`); commit(text); }
+    git('mv', 'skills/old-name', 'skills/new-name');
+    write(`${collection}/skills/new-name/seed.md`, `${words[2]}\n`); commit(words[2]);
+    const found = (name, text) => {
+      write(`${dir}/${name}/SKILL.md`, '# A skill of its own\n');
+      const result = run('--log', write(`${dir}/${name}/seed.md`, `${text}\n`));
+      assert.equal(result.status, 0, result.stderr);
+      return [...result.stdout.matchAll(/^== \S+ \S+ (.+)$/gm)].map(match => match[1]);
+    };
+    assert.deepEqual(found('new-name', words[2]), words);
+    assert.deepEqual(found('old-name', words[1]), words.slice(0, 2));
+    // A version that cannot be read is an unknown history, never a shorter one.
+    const blob = spawnSync('git', ['rev-parse', 'HEAD~2:skills/old-name/seed.md'], {cwd: collection, encoding: 'utf8'}).stdout.trim();
+    fs.rmSync(`${collection}/.git/objects/${blob.slice(0, 2)}/${blob.slice(2)}`, {force: true});
+    for (const args of [['--log', `${dir}/new-name/seed.md`], [`${dir}/new-name/seed.md`, `${dir}/new-name/seed.md`]]) assert.equal(run(...args).status, 3);
+  }
+  console.log('ok: a renamed skill keeps its versions, and one that cannot be read is not passed over');
 
   const log = run('--log', seed);
   assert.equal(log.status, 0, log.stderr);

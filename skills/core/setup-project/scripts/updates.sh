@@ -8,7 +8,7 @@ usage: updates.sh <project file> <seed> [<today's text>]
 
 Compares a project file with the text it was written from, and merges what has
 changed in the shipped text since into a copy, keeping the project's edits.
-The project file is only read. Needs bash and git, and clones the history of
+The project file is only read. Needs bash, git and awk, and clones the history of
 https://github.com/Hissal/hskills into a temporary folder.
 
   <seed>          the file in an installed skill's folder that setup copies
@@ -55,22 +55,45 @@ rest=$(basename "$skill")/${rest#"$skill"/}
 work=$(mktemp -d) || exit 2
 git clone -q --bare --filter=blob:none https://github.com/Hissal/hskills.git "$work/history" 2>"$work/error"
 shipped_git() { git -C "$work/history" "$@" 2>>"$work/error"; }
-shipped=$(shipped_git ls-tree -r --name-only HEAD | awk -v end="/$rest" 'substr($0, length($0) - length(end) + 1) == end' | head -1)
+# The path in a commit that ends in the skill's folder name and the file's.
+shipped_path() { shipped_git ls-tree -r --name-only "$1" | awk -v end="/$rest" 'substr($0, length($0) - length(end) + 1) == end' | head -1; }
 
 changed_lines() { git diff --no-index --no-ext-diff --no-textconv --numstat "$1" "$2" | awk '{n = $1 + $2} END {print n + 0}'; }
 # Reads "<commit> ..." lines and prints the commit whose text is closest to a
 # file, the older one when two are as close.
 closest() { while read -r commit path; do echo "$(changed_lines "$1" "$work/$commit") $commit"; done | sort -s -n -k1,1 | head -1 | cut -d' ' -f2; }
 
-# Git's history of a file runs on into the file it was copied from. Only text in
-# a skill's folder shipped.
-in_a_skill() {
+# Prints the skill's folder a path was in at a commit, or nothing: git's history of
+# a file runs on into the file it was copied from, and only text in a skill's
+# folder shipped.
+skill_folder() {
   folder=$(dirname "$2")
   while [ "$folder" != . ]; do
-    [ -n "$(shipped_git ls-tree --name-only "$1" -- "$folder/SKILL.md")" ] && return
+    found=$(shipped_git ls-tree --name-only "$1" -- "$folder/SKILL.md") || return 1
+    [ -n "$found" ] && { echo "$folder"; return; }
     folder=$(dirname "$folder")
   done
-  return 1
+}
+
+# Prints "<commit> <path>" for each shipped version of a path, newest first, from a
+# commit back. Where git loses a file that was rewritten as its skill's folder was
+# renamed, the rename of the folder's SKILL.md leads on.
+versions_of() {
+  start=$1 path=$2
+  while [ -n "$path" ]; do
+    first=
+    shipped_git log --follow --name-only --format=%h "$start" -- "$path" >"$work/names" || return 1
+    path=
+    awk 'NF' "$work/names" | awk 'NR % 2 {c = $0; next} {print c, $0}' >"$work/pairs"
+    while read -r commit name; do
+      folder=$(skill_folder "$commit" "$name") || return 1
+      [ -z "$folder" ] || { echo "$commit $name"; first=$commit in=$folder within=${name#"$folder"/}; }
+    done <"$work/pairs"
+    [ -n "$first" ] && start=$(shipped_git rev-parse -q --verify "$first^") || return 0
+    shipped_git diff-tree -r -M --diff-filter=R --name-status "$start" "$first" >"$work/renamed" || return 1
+    was=$(awk -F '\t' -v now="$in/SKILL.md" '$3 == now {print $2}' "$work/renamed")
+    [ -z "$was" ] || path=$(shipped_git ls-tree --name-only "$start" -- "${was%/SKILL.md}/$within") || return 1
+  done
 }
 
 # The shipped versions as "<commit> <path>", oldest first, up to the installed
@@ -78,11 +101,17 @@ in_a_skill() {
 # counts as the version it is closest to.
 tr -d '\r' <"$seed" >"$work/seed"
 : >"$work/versions"
-if [ -n "$shipped" ]; then
-  shipped_git log --follow --name-only --format=%h -- "$shipped" | awk 'NF' | awk 'NR % 2 {c = $0; next} {line[++n] = c " " $0} END {while (n) print line[n--]}' >"$work/log"
-  while read -r commit path; do
-    in_a_skill "$commit" "$path" && shipped_git show "$commit:$path" >"$work/$commit" && echo "$commit $path"
-  done <"$work/log" >"$work/all"
+latest=HEAD
+shipped=$(shipped_path HEAD)
+# A skill installed under a name it has lost since.
+if [ -z "$shipped" ] && gone=$(shipped_git log -1 --format=%h -- ":(glob)**/$rest") && [ -n "$gone" ]; then
+  latest=$gone^
+  shipped=$(shipped_path "$latest")
+fi
+# A version that cannot be read makes the history unknown, not shorter.
+if [ -n "$shipped" ] && versions_of "$latest" "$shipped" >"$work/newest"; then
+  awk '{line[NR] = $0} END {for (n = NR; n; n--) print line[n]}' "$work/newest" >"$work/all"
+  while read -r commit path; do shipped_git show "$commit:$path" >"$work/$commit" || : >"$work/all"; done <"$work/newest"
   installed=$(closest "$work/seed" <"$work/all")
   awk -v last="$installed" '{print} $1 == last {exit}' "$work/all" >"$work/versions"
 fi

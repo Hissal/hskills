@@ -6,7 +6,7 @@ What ships now can be newer than what an earlier run wrote. Compare every text i
 
 Done when each text is up to date or in the draft.
 
-[The script](../scripts/updates.sh) does the comparing, with bash and git. Run it with `--help` first.
+[The script](../scripts/updates.sh) does the comparing, with bash, git and awk. Run it with `--help` first.
 
 ## Files copied from a seed
 

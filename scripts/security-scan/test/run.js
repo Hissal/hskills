@@ -1,6 +1,4 @@
 'use strict';
-// Fixture runner for the security scan: each case commits a base tree, commits
-// a change on top, and runs scan.py against the base in a scratch git repo.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');

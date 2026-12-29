@@ -1,5 +1,4 @@
 'use strict';
-// Coverage only: release-tag/version equality is release-version's.
 module.exports = {
   id: 'release-config', level: 'fail',
   check(c) {

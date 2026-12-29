@@ -1,7 +1,4 @@
 'use strict';
-// Shared PreToolUse hook body for the Claude Code and Codex adapters.
-// Allow prints nothing. Deny prints the hook-specific deny JSON.
-// Any failure to produce a verdict denies: the guard never fails open.
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -21,7 +18,6 @@ function stateDir() {
   return process.env.COMMAND_GUARD_STATE || path.join(os.homedir(), '.agents', 'command-guard', 'state');
 }
 
-// Project rule files only add rules; the nearest one above cwd is used.
 function projectRules(cwd) {
   let cur = cwd;
   for (let i = 0; cur && i < 64; i++) {
@@ -38,8 +34,6 @@ function projectRules(cwd) {
   return [];
 }
 
-// A reflection pause clears once: the identical command, from the same
-// directory, in the same session, retried within the window.
 function reflectionCleared(input, command) {
   const dir = path.join(stateDir(), 'reflection');
   const key = crypto.createHash('sha256').update([input.session_id || '', input.cwd || '', command].join('\0')).digest('hex');
@@ -47,16 +41,15 @@ function reflectionCleared(input, command) {
   try {
     const age = Date.now() - fs.statSync(file).mtimeMs;
     fs.unlinkSync(file);
-    // file timestamps can run a few ms ahead of Date.now()
     if (Math.abs(age) < RETRY_WINDOW_MS) return true;
-  } catch (e) { /* no pending pause */ }
+  } catch (e) {}
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, '');
   for (const name of fs.readdirSync(dir)) {
     try {
       const f = path.join(dir, name);
       if (Date.now() - fs.statSync(f).mtimeMs > RETRY_WINDOW_MS) fs.unlinkSync(f);
-    } catch (e) { /* another session removed it */ }
+    } catch (e) {}
   }
   return false;
 }
@@ -87,9 +80,6 @@ function reflectionMessage(findings) {
   return lines.join('\n');
 }
 
-// The reason to deny `input`, or null to let it run. `input` is the hook
-// payload shape Claude Code and Codex send. opts.reflection === false skips the
-// reflection pause, for a second enforcement layer that must not consume it.
 function decide(input, harness, opts) {
   const command = input.tool_input && input.tool_input.command;
   if (typeof command !== 'string' || !command.trim()) return null;

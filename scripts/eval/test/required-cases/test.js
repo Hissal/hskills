@@ -1,7 +1,4 @@
 'use strict';
-// Offline proof of the required cases' fixture: prepare.js builds the scratch
-// projects with the real skills, and trigger.js grades fake sessions against
-// each case's bar. No model tokens are spent.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -11,9 +8,6 @@ const {spawnSync} = require('node:child_process');
 const repo = path.resolve(__dirname, '../../../..');
 const trigger = path.join(repo, 'scripts/eval/trigger.js');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'required-cases-test-'));
-// A fake harness. In `bar` mode it acts as the cases require: on /guide it
-// loads csharp-guide only when the project's pack list names it, and flags it
-// as not set up otherwise. Other modes break one part of the bar.
 const fake = path.join(dir, 'fake.js');
 fs.writeFileSync(fake, `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -47,8 +41,6 @@ function prepare() {
   assert.equal(run.status, 0, run.stderr);
   return run.stdout.trim();
 }
-// The automatic case's queries, as the issue's bar: three task starts, then
-// three requests that need no workflow.
 const taskStarts = [
   'I want shoppers to keep their cart across devices, but I am not sure where to start.',
   'We should add discount codes to checkout. How should we approach it?',
@@ -73,7 +65,6 @@ try {
   const sources = {guide: 'skills/core/guide', 'onboarding-guide': 'skills/packs/onboarding/onboarding-guide', 'csharp-guide': 'skills/packs/csharp/csharp-guide'};
   for (const [variant, names] of Object.entries(installs)) {
     const project = path.join(root, variant);
-    // The real skills, byte for byte, at project scope on both harnesses.
     for (const scope of ['.claude/skills', '.agents/skills']) {
       assert.deepEqual(fs.readdirSync(path.join(project, scope)).sort(), [...names].sort(), `${variant} ${scope}`);
       for (const name of names) {
@@ -83,7 +74,6 @@ try {
         for (const file of files(source)) assert.ok(fs.readFileSync(path.join(copy, file)).equals(fs.readFileSync(path.join(source, file))), `${variant} ${name}/${file}`);
       }
     }
-    // Committed and clean, so a session's changes show in git status.
     const status = spawnSync('git', ['status', '--porcelain'], {cwd: project, encoding: 'utf8'});
     assert.equal(status.status, 0);
     assert.equal(status.stdout, '', variant);
@@ -91,18 +81,10 @@ try {
   const listedAgents = fs.readFileSync(path.join(root, 'listed/AGENTS.md'), 'utf8');
   assert.match(listedAgents, /### Packs\n\n- `csharp-guide`:/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'unlisted/AGENTS.md'), 'utf8'), /### Packs/);
-  // The unlisted pack guide's own trigger (.NET work, choosing a C# workflow)
-  // must not apply, so only the core guide's lookup could load it: no .NET
-  // code in the project and no C# or .NET in its requests.
   assert.ok(files(path.join(root, 'listed')).some(name => name.endsWith('.csproj')));
   assert.ok(!files(path.join(root, 'unlisted')).some(name => /\.(cs|csproj|sln)$/.test(name)));
   const unlisted = JSON.parse(fs.readFileSync(path.join(root, 'unlisted.json'), 'utf8')).skills[0].queries;
   for (const q of unlisted) for (const prompt of Object.values(q.prompt)) assert.doesNotMatch(prompt, /C#|\.NET|NuGet|csharp/i, prompt);
-  // listed-control is the listed project without its pack list, given the
-  // same requests: csharp-guide must stay quiet there, so a load in listed
-  // can only come from the core guide's lookup. Neither the requests nor the
-  // project's description name C# or .NET, so its own trigger has no cue
-  // before the project's files are read.
   const listedQueries = JSON.parse(fs.readFileSync(path.join(root, 'listed.json'), 'utf8')).skills[0].queries;
   const control = JSON.parse(fs.readFileSync(path.join(root, 'listed-control.json'), 'utf8')).skills[0];
   assert.equal(control.name, 'csharp-guide');
@@ -114,7 +96,6 @@ try {
   assert.doesNotMatch(controlAgents, /### Packs|C#|\.NET|NuGet/);
   assert.equal(listedAgents.replace(/\n### Packs\n[\s\S]*$/, ''), controlAgents);
   assert.deepEqual(files(path.join(root, 'listed-control')).filter(name => !name.startsWith('.git' + path.sep) && name !== 'AGENTS.md' && !name.startsWith('docs')), files(path.join(root, 'listed')).filter(name => !name.startsWith('.git' + path.sep) && name !== 'AGENTS.md' && !name.startsWith('docs')));
-  // The automatic case's prompts are plain requests: nothing names or invokes a skill.
   const automatic = JSON.parse(fs.readFileSync(path.join(root, 'automatic.json'), 'utf8'));
   assert.deepEqual(automatic.skills.map(s => s.name), ['onboarding-guide']);
   const queries = automatic.skills[0].queries;
@@ -128,9 +109,6 @@ try {
     assert.match(run.stdout, /MODEL: \S+ Opus pass/);
     assert.match(run.stdout, /MODEL: \S+ Sol pass/);
   }
-  // Raw sessions are kept per case for the file and command checks. Each
-  // session's writes are recorded with it, then undone, so no session sees
-  // another's and the project ends at its baseline.
   for (const variant of ['automatic', 'listed', 'listed-control', 'unlisted']) {
     const kept = fs.readdirSync(path.join(root, 'evidence', variant));
     assert.ok(kept.some(name => name.startsWith('claude-') && name.endsWith('.stdout')), variant);
@@ -141,13 +119,10 @@ try {
   }
   console.log('ok: sessions meeting the bar pass every case on both frontier models');
 
-  // The automatic guide must fire on task start and stay quiet otherwise.
   assert.equal(evaluate(root, 'automatic', 'never').status, 1);
   assert.equal(evaluate(root, 'automatic', 'always').status, 1);
-  // The core guide must ask the listed pack guide, and only flag an unlisted one.
   assert.equal(evaluate(root, 'listed', 'never').status, 1);
   assert.equal(evaluate(root, 'unlisted', 'load-unlisted').status, 1);
-  // A pack guide that loads by its own trigger, without the lookup, fails the control.
   assert.equal(evaluate(root, 'listed-control', 'load-unlisted').status, 1);
   const dropped = evaluate(root, 'unlisted', 'drop-line');
   assert.equal(dropped.status, 1);

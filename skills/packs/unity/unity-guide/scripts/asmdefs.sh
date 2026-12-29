@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# List every assembly definition in a Unity project or UPM package. See --help.
 
 set -u
 
@@ -76,8 +75,8 @@ paths=()
 refs=()
 incomplete=0
 
-# -c prints every matching file as path:count, so a zero-byte .asmdef is listed too.
-# Stdout only is captured, so grep's read errors reach stderr. Above 1 means an error.
+# grep -c prints a count for every file, so a zero-byte .asmdef is listed too:
+# https://man7.org/linux/man-pages/man1/grep.1.html
 scan=$(grep -rc --include='*.asmdef' '' "${dirs[@]}")
 [ $? -gt 1 ] && incomplete=1
 
@@ -97,7 +96,8 @@ while IFS= read -r line; do
   content=
   IFS= read -r -d '' content < "$file"
 
-  # versionDefines entries carry their own "name" keys: drop them first.
+  # Unity's versionDefines entries carry their own "name" keys:
+  # https://docs.unity3d.com/Manual/assembly-definition-file-format.html
   if [[ $content =~ \"versionDefines\"[[:space:]]*:[[:space:]]*\[[^]{}]*(\{[^{}]*\}[^]{}]*)*\] ]]; then
     content=${content/"${BASH_REMATCH[0]}"/}
   fi
@@ -132,7 +132,8 @@ while IFS= read -r line; do
   refs+=("$reflist")
 done <<< "$scan"
 
-# Lookup tables as newline-framed strings (bash 3.2 has no associative arrays).
+# Bash 3.2 has no associative arrays, which came with 4.0:
+# https://tiswww.case.edu/php/chet/bash/NEWS
 by_guid=$nl
 by_name=$nl
 for i in "${!names[@]}"; do

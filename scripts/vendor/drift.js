@@ -1,11 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Drift report for copied skills (#104). Report-only unless --merge names a
-// skill. Compares each lock entry's local copy, its baseline and its source
-// (the pinned commit and the default branch's head), normalising CRLF and a
-// BOM here rather than through git settings, so Windows and Linux classify
-// alike. Sources are read with git from <source-base>/<owner>/<repo>; tests
-// point --source-base at local repositories.
 
 const fs = require('fs');
 const os = require('os');
@@ -36,8 +30,6 @@ Merge (--merge SKILL, a lock "skill" folder): three-way merge of the local
 EXIT: 0 report done or merge clean; 1 merge conflict; 2 error or invalid input
 DEFAULTS: --root the repository; --source-base https://github.com`;
 
-// ---- options
-
 function options(argv) {
   const o = { root: path.join(__dirname, '..', '..'), base: 'https://github.com', merge: null, help: false };
   const args = argv.slice();
@@ -54,10 +46,6 @@ function options(argv) {
   return o;
 }
 
-// ---- files and normalisation
-
-// CRLF and a leading UTF-8 BOM read as LF and nothing. Binary files (a NUL
-// byte) compare as bytes.
 const isBinary = (buf) => buf.includes(0);
 function normalise(buf) {
   if (isBinary(buf)) return buf;
@@ -66,7 +54,6 @@ function normalise(buf) {
   return Buffer.from(s.replace(/\r\n/g, '\n'), 'utf8');
 }
 
-// A folder on disk as Map(relative path -> normalised Buffer); empty if absent.
 function readDir(dir, skip) {
   const out = new Map();
   if (!fs.existsSync(dir)) return out;
@@ -82,8 +69,6 @@ function readDir(dir, skip) {
 
 const same = (a, b) => a.size === b.size && [...a].every(([f, buf]) => b.has(f) && b.get(f).equals(buf));
 
-// ---- sources
-
 function run(cmd, args, opts) {
   const res = spawnSync(cmd, args, Object.assign({ maxBuffer: 64 * 1024 * 1024 }, opts));
   if (res.error) throw res.error;
@@ -96,7 +81,6 @@ function gitIn(dir, args) {
   return res.stdout;
 }
 
-// One bare clone per source repository per run.
 function sources(base, scratch) {
   const clones = new Map();
   function clone(source) {
@@ -110,14 +94,11 @@ function sources(base, scratch) {
     return result;
   }
   return {
-    // The default branch's head commit.
     head(source) {
       const c = clone(source);
       if (c.error) throw new Error(c.error);
       return gitIn(c.dir, ['rev-parse', 'HEAD']).toString().trim();
     },
-    // The folder `folder` at commit `sha` as Map(relative path -> normalised Buffer).
-    // `missing` is true when the commit itself is not in the source.
     tree(source, sha, folder) {
       const c = clone(source);
       if (c.error) throw new Error(c.error);
@@ -134,8 +115,6 @@ function sources(base, scratch) {
     },
   };
 }
-
-// ---- classification
 
 const isNotice = (r) => r === 'NOTICE.md';
 
@@ -166,8 +145,6 @@ function report(root, entries, src) {
   return errors ? 2 : 0;
 }
 
-// ---- merge
-
 const eq = (a, b) => (a === undefined ? b === undefined : b !== undefined && a.equals(b));
 
 function writeFile(file, buf) {
@@ -177,7 +154,6 @@ function writeFile(file, buf) {
 
 function removeFile(dir, rel) {
   fs.rmSync(path.join(dir, rel), { force: true });
-  // drop folders the removal left empty, up to the copy's root
   for (let d = path.dirname(rel); d !== '.'; d = path.dirname(d)) {
     const full = path.join(dir, d);
     if (fs.readdirSync(full).length) break;
@@ -185,7 +161,6 @@ function removeFile(dir, rel) {
   }
 }
 
-// git merge-file on normalised text: { text, conflict }.
 function mergeText(scratch, ours, base, theirs, labels) {
   const [a, o, b] = ['ours', 'base', 'theirs'].map((n) => path.join(scratch, n));
   fs.writeFileSync(a, ours); fs.writeFileSync(o, base || Buffer.alloc(0)); fs.writeFileSync(b, theirs);
@@ -194,8 +169,6 @@ function mergeText(scratch, ours, base, theirs, labels) {
   return { text: res.stdout, conflict: res.status !== 0 };
 }
 
-// Per file: an unchanged side takes the other; two changed sides merge as
-// text. Deleted-or-binary against a change is a conflict that keeps the copy.
 function merge(root, e, src, scratch) {
   const r = classify(root, e, src);
   if (r.cls === 'baseline-corrupt') throw new Error('baseline ' + e.baseline + ' differs from ' + e.source + ' at ' + e.sha + '; restore it before merging');
@@ -224,7 +197,6 @@ function merge(root, e, src, scratch) {
   for (const f of conflicts) console.log('CONFLICT: ' + f);
   if (conflicts.length) { console.log('RESULT: conflict'); return 1; }
 
-  // clean: the baseline, the pin and NOTICE.md move to the head together
   const baseDir = path.join(root, e.baseline);
   fs.rmSync(baseDir, { recursive: true, force: true });
   for (const [f, buf] of r.upstream) writeFile(path.join(baseDir, f), buf);
@@ -240,8 +212,6 @@ function merge(root, e, src, scratch) {
   console.log('PIN: ' + r.head);
   return 0;
 }
-
-// ---- main
 
 function main() {
   const o = options(process.argv.slice(2));

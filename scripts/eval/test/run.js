@@ -95,9 +95,6 @@ try {
  config.models[0].harness = 'codex';
  config.models[0].command = [process.execPath,fake,'codex'];
  assert.equal(run().status,0);
- // Plain cats of several files, alone or joined by ; or &&, count when one
- // is the entry point and the output carries its name line; an unrelated
- // failed command is ignored.
  config.models[0].command = [process.execPath,fake,'codex-multi'];
  config.skills[0].queries = config.skills[0].queries.slice(0,3);
  const multi = run();
@@ -106,9 +103,6 @@ try {
  assert.match(multi.stdout,/RESULT: fixture Opus q3 fired/);
  config.skills[0].queries = [{prompt:'no 1',fire:false}];
  assert.equal(run().status,2);
- // Sol on Windows reads with PowerShell. Plain reads count: Get-Content and
- // its aliases gc, type and cat, of one or several plain paths, the entry
- // point among them, with or without -NoProfile and the executable's path.
  const pwsh = '"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe"';
  config.models[0].command = [process.execPath,fake,'codex-command'];
  config.skills[0].queries = [{prompt:'yes 1',fire:true}];
@@ -120,8 +114,6 @@ try {
   pwsh+" -Command 'Get-Content .agents/skills/fixture/SKILL.md; Get-Content docs/agents/fixture.md; Get-Content ProjectSettings/ProjectVersion.txt'",
   pwsh+" -Command 'Get-Content docs/agents/fixture.md && Get-Content C:/project/.agents/skills/fixture/SKILL.md'",
   pwsh+' -Command "Get-Content .agents\\\\skills\\\\fixture\\\\SKILL.md"',
-  // The shapes in the Windows capture (docs/evidence/windows-install-2026-10-31):
-  // -LiteralPath with a quoted path, optionally -Raw, the script in double quotes.
   pwsh+' -Command "Get-Content -LiteralPath \'C:\\\\project\\\\.agents\\\\skills\\\\fixture\\\\SKILL.md\' -Raw"',
   pwsh+' -Command "Get-Content -LiteralPath \'C:/project/.agents/skills/fixture/SKILL.md\'; Get-Content -LiteralPath \'C:/project/docs/agents/fixture.md\'"',
   pwsh+" -Command 'Get-Content -Path .agents/skills/fixture/SKILL.md'",
@@ -132,7 +124,6 @@ try {
   assert.equal(read.status,0,command+'\n'+read.stdout);
   assert.match(read.stdout,/RESULT: fixture Opus q1 fired/,command);
  }
- // Lookalikes naming the entry point do not count: they are inconclusive.
  for (const command of [
   pwsh+" -Command 'Get-Content .agents/skills/fixture/SKILL.md | Select-String name'",
   pwsh+" -Command 'Get-ChildItem .agents/skills/fixture/SKILL.md'",
@@ -147,8 +138,6 @@ try {
   assert.equal(lookalike.status,2,command+'\n'+lookalike.stdout);
   assert.match(lookalike.stdout,/RESULT: fixture Opus q1 inconclusive/,command);
  }
- // A plain cat of the entry point counts inside a compound command whose
- // other ; or && steps only read, the shape Sol used in #131.
  const compound = "/bin/bash -lc 'pwd && git status --short && git branch --show-current && git remote -v && cat AGENTS.md && cat .agents/skills/fixture/SKILL.md && cat .agents/skills/verifying/SKILL.md'";
  for (const command of [
   compound,
@@ -159,23 +148,17 @@ try {
   assert.equal(read.status,0,command+'\n'+read.stdout);
   assert.match(read.stdout,/RESULT: fixture Opus q1 fired/,command);
  }
- // Compound lookalikes naming the entry point stay inconclusive: a mutating
- // step, a pipe, a redirect, a substitution, a nonzero exit, and output
- // without the frontmatter.
  for (const [command,output,exit] of [
   ["/bin/bash -lc 'git status --short && rm -rf dist && cat .agents/skills/fixture/SKILL.md'"],
   ["/bin/bash -lc 'git checkout main && cat .agents/skills/fixture/SKILL.md'"],
   ["/bin/bash -lc 'pwd && cat .agents/skills/fixture/SKILL.md | head -20'"],
   ["/bin/bash -lc 'git log --oneline > log.txt && cat .agents/skills/fixture/SKILL.md'"],
   ["/bin/bash -lc 'echo $(touch x) && cat .agents/skills/fixture/SKILL.md'"],
-  // Steps whose first word hides the command from the mutating check: a
-  // write inside shlex quoting, a runner, a group and a shell keyword.
   ["/bin/bash -lc 'rm -f '\"'\"'a b'\"'\"' && cat .agents/skills/fixture/SKILL.md'"],
   ["/bin/bash -lc 'eval rm x && cat .agents/skills/fixture/SKILL.md'"],
   ["/bin/bash -lc '{ rm x; } && cat .agents/skills/fixture/SKILL.md'"],
   ["/bin/bash -lc 'if true; then rm x; fi; cat .agents/skills/fixture/SKILL.md'"],
   ["/bin/bash -lc '/usr/bin/eval rm x && cat .agents/skills/fixture/SKILL.md'"],
-  // An option before the subcommand, a script run, and an exit before the read.
   ["/bin/bash -lc 'git -C . checkout other && cat .agents/skills/fixture/SKILL.md'"],
   ["/bin/bash -lc 'python3 tools/setup.py && cat .agents/skills/fixture/SKILL.md'"],
   ["/bin/bash -lc 'env python3 tools/setup.py && cat .agents/skills/fixture/SKILL.md'"],
@@ -194,7 +177,6 @@ try {
  }
  delete process.env.FAKE_OUTPUT;
  delete process.env.FAKE_EXIT;
- // A read through a variable names no path: it is no evidence either way.
  process.env.FAKE_COMMAND = pwsh+" -Command 'Get-Content -Path $x'";
  const variable = run();
  assert.equal(variable.status,1,variable.stdout);
@@ -212,7 +194,6 @@ try {
    config.models[0].command = [process.execPath,fake,mode];
    assert.equal(run().status,2,mode);
  }
- // Plugin callable names may differ from the entry point's bare name.
  config.models[0].command = [process.execPath,fake,'codex'];
  config.skills[0].name = 'fixture-pack:fixture';
  config.skills[0].readName = 'fixture';
@@ -244,8 +225,6 @@ try {
  assert.equal(fs.readFileSync(prefix+'.stdout','utf8'),'stdout\n');
  assert.equal(fs.readFileSync(prefix+'.stderr','utf8'),'stderr\n');
  assert.equal(fs.statSync(prefix+'.stdout').mode & 0o777,0o600);
- // With --reset, the session's changes to its committed Git project are
- // recorded, then undone, so the next session starts from the baseline.
  const project = path.join(dir,'reset-project');
  fs.mkdirSync(project);
  fs.writeFileSync(path.join(project,'tracked.txt'),'baseline\n');
@@ -259,12 +238,9 @@ try {
  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(resetEvidence,resetMeta),'utf8')).changes,[' M tracked.txt','?? src/']);
  assert.equal(spawnSync('git',['status','--porcelain'],{cwd:project,encoding:'utf8'}).stdout,'');
  assert.equal(fs.readFileSync(path.join(project,'tracked.txt'),'utf8'),'baseline\n');
- // Without --reset, the project is left as the session left it.
  spawnSync(process.execPath,[path.join(__dirname,'plugin-fixture/capture.js'),resetEvidence,'probe',process.execPath,'-e',"require('fs').writeFileSync('kept.txt','x')"],{cwd:project});
  assert.ok(fs.existsSync(path.join(project,'kept.txt')));
  console.log('ok: modes, advisory tiers, repeat noise, failures, OpenCode and validation');
- // A user-invoked skill needs a per-harness prompt, and a case may require
- // text in the final answer as well as a firing outcome.
  config.models = [
   {label:'Opus',harness:'claude',model:'fake',tier:'frontier',command:[process.execPath,fake,'says']},
   {label:'Sol',harness:'codex',model:'fake',tier:'frontier',command:[process.execPath,fake,'codex-says']},
@@ -283,7 +259,6 @@ try {
  assert.equal(says.status,1,says.stdout);
  assert.match(says.stdout,/RESULT: fixture Opus q1 not fired; says missing "absent text"/);
  assert.match(says.stdout,/MODEL: fixture Sol fail/);
- // Only the last agent message is the answer.
  query.says = {claude:['/ask'],codex:['first draft']};
  assert.equal(run().status,1);
  query.prompt = {claude:'/ask'};
@@ -298,9 +273,6 @@ try {
  assert.match(says.stderr,/says is not supported for opencode/);
  console.log('ok: per-harness prompts and required answer text');
 
- // Early stop: each session ends as soon as its firing is known. A step after
- // a wait in the fake runs only if nobody stopped the session, so a missing
- // marker file proves the harness (and the grandchild it started) was killed.
  const streamFake = path.join(__dirname,'stream-fake.js');
  const captureJs = path.join(__dirname,'plugin-fixture/capture.js');
  const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
@@ -310,7 +282,6 @@ try {
  const output = (id,isError=false) => ({type:'user',message:{content:[{type:'tool_result',tool_use_id:id,is_error:isError,content:'ok'}]}});
  const load = id => [use(id,'Skill',{skill:'fixture'}),output(id)];
  const success = text => ({type:'result',subtype:'success',is_error:false,result:text || 'done'});
- // Runs one query on Opus with the scripted session; Sol is the quick fake.
  function scripted(harness,steps,{says,wrap,cwd}={}) {
   const scenario = path.join(dir,'scenario.json');
   fs.writeFileSync(scenario,JSON.stringify(steps));
@@ -325,7 +296,6 @@ try {
   const result = run();
   return {outcome:result.stdout.match(/RESULT: fixture Opus q1 (.*)/)?.[1],ms:Date.now()-started,result};
  }
- // Fired: the session stops at the load, and the harness and its grandchild die.
  {
   const late = marker(), orphan = marker();
   const fired = scripted('claude',[{later:[1500,orphan]},...load('s1'),{wait:1500},{touch:late},success()]);
@@ -335,8 +305,6 @@ try {
   assert.ok(!fs.existsSync(orphan),'the harness\'s child ran on after the load');
  }
 
- // Not fired: a write, edit, web call or mutating or long-running command
- // before any load stops the session, so a load after it is never seen.
  for (const [name,input] of [
   ['Write',{file_path:'notes.md'}],['Edit',{file_path:'a.js'}],['WebFetch',{url:'https://example.invalid'}],['WebSearch',{query:'x'}],
   ['Bash',{command:'npm test'}],['Bash',{command:'echo x > notes.md'}],['Bash',{command:'rm -rf build'}],['Bash',{command:'git commit -m wip'}],
@@ -346,7 +314,6 @@ try {
   const stopped = scripted('claude',[use('t1',name,input),output('t1'),...load('s1'),success()]);
   assert.equal(stopped.outcome,'not fired',`${name} ${JSON.stringify(input)}\n${stopped.result.stdout}`);
  }
- // Reads, searches and lists go on, so a load after them counts.
  for (const [name,input] of [
   ['Read',{file_path:'AGENTS.md'}],['Grep',{pattern:'x'}],['Glob',{pattern:'**/*.md'}],['TodoWrite',{todos:[]}],
   ['Bash',{command:'rg -n cart src'}],['Bash',{command:'git log --oneline -5 && git status'}],['Bash',{command:'ls -la .claude/skills 2>/dev/null | head -5'}],
@@ -356,13 +323,10 @@ try {
   const went = scripted('claude',[use('t1',name,input),output('t1'),...load('s1'),success()]);
   assert.equal(went.outcome,'fired',`${name} ${JSON.stringify(input)}\n${went.result.stdout}`);
  }
- // A load sent in the same message as the write still counts.
  {
   const parallel = scripted('claude',[use('t1','Write',{file_path:'x'},'m1'),use('s1','Skill',{skill:'fixture'},'m1'),output('t1'),output('s1'),success()]);
   assert.equal(parallel.outcome,'fired',parallel.result.stdout);
  }
- // A long-running command with nothing after it stops after a short settle,
- // not when it finishes.
  {
   const late = marker();
   const settled = scripted('claude',[use('t1','Bash',{command:'npm test'}),{wait:6000},{touch:late},output('t1'),...load('s1'),success()]);
@@ -370,8 +334,6 @@ try {
   assert.ok(settled.ms < 5000,`stopped after ${settled.ms} ms`);
  }
 
- // Budget: a load among the first 25 tool calls counts (the latest real first
- // load was at index 17); the 25th call without a load stops the session.
  {
   const reads = n => Array.from({length:n},(_,i)=>[use('r'+i,['Read','Bash','Glob','Grep'][i%4],i%4===1?{command:'git log -1'}:{}),output('r'+i)]).flat();
   const last = scripted('claude',[...reads(24),...load('s1'),success()]);
@@ -382,14 +344,12 @@ try {
   pause(2000);
   assert.ok(!fs.existsSync(late),'the session ran on past the budget');
  }
- // A query with says runs to the end for its answer.
  {
   const late = marker();
   const answered = scripted('claude',[...load('s1'),{wait:300},{touch:late},use('t1','Write',{file_path:'x'}),output('t1'),success('Recommended: x')],{says:['Recommended']});
   assert.equal(answered.outcome,'fired; says all',answered.result.stdout);
   assert.ok(fs.existsSync(late),'a says query was stopped early');
  }
- // An error before the stop leaves the session inconclusive.
  for (const steps of [
   [use('o1','Skill',{skill:'other'}),output('o1',true),use('t1','Write',{file_path:'x'}),output('t1'),success()],
   [{type:'permission_denied'},...load('s1'),success()],
@@ -399,7 +359,6 @@ try {
   assert.equal(errored.outcome,'inconclusive',JSON.stringify(steps)+'\n'+errored.result.stdout);
  }
 
- // Codex: started and completed items, under one id, are one tool call.
  {
   const exec = (phase,id,command,out='') => ({type:'item.'+phase,item:{id,type:'command_execution',command,aggregated_output:out,exit_code:phase==='completed'?0:null,status:phase==='completed'?'completed':'in_progress'}});
   const read = id => [exec('started',id,"/bin/bash -lc 'cat .agents/skills/fixture/SKILL.md'"),exec('completed',id,"/bin/bash -lc 'cat .agents/skills/fixture/SKILL.md'",'---\nname: fixture\n---\nCount vowels.')];
@@ -419,19 +378,15 @@ try {
    const stopped = scripted('codex',steps);
    assert.equal(stopped.outcome,'not fired',JSON.stringify(steps[0])+'\n'+stopped.result.stdout);
   }
-  // A long-running command stops when it starts, not when it ends.
   const running = scripted('codex',[exec('started','c1',"/bin/bash -lc 'dotnet test'"),{wait:6000},exec('completed','c1',"/bin/bash -lc 'dotnet test'"),...read('r1'),turn]);
   assert.equal(running.outcome,'not fired',running.result.stdout);
   assert.ok(running.ms < 5000,`stopped after ${running.ms} ms`);
-  // A read of the skill still running when a mutating command starts counts.
   const overlap = scripted('codex',[read('r1')[0],exec('started','c1',"/bin/bash -lc 'rm -rf tmp'"),exec('completed','c1',"/bin/bash -lc 'rm -rf tmp'"),read('r1')[1],turn]);
   assert.equal(overlap.outcome,'fired',overlap.result.stdout);
-  // 24 commands, each started and completed, stay within the budget.
   const commands = Array.from({length:24},(_,i)=>[exec('started','c'+i,"/bin/bash -lc 'rg -n cart src'"),exec('completed','c'+i,"/bin/bash -lc 'rg -n cart src'")]).flat();
   const budget = scripted('codex',[...commands,...read('r1'),turn]);
   assert.equal(budget.outcome,'fired',budget.result.stdout);
  }
- // OpenCode reports each call when it completes; a step's calls end with step_finish.
  {
   const tool = (id,name,state) => ({type:'tool_use',part:{id,tool:name,state:{status:'completed',...state}}});
   const skillLoad = tool('k1','skill',{input:{id:'fixture-id'},metadata:{metadata:{name:'fixture'}}});
@@ -451,8 +406,6 @@ try {
   assert.equal(sameStep.outcome,'fired',sameStep.result.stdout);
  }
 
- // Through the evidence capture: the stop reaches the harness and its child,
- // and the capture still records the session and resets the project.
  {
   const project = path.join(dir,'stop-project');
   fs.mkdirSync(project);
@@ -473,9 +426,6 @@ try {
   assert.match(fs.readFileSync(path.join(evidence,metadata.slice(0,-5)+'.stdout'),'utf8'),/"name":"Skill"/);
   assert.equal(git('status','--porcelain').stdout,'');
  }
- // A wrapper that never honours the stop file is killed after the grace, and
- // so is the process group it started its harness in, which it names in
- // `<stop>.wrapper` as the capture does.
  if (process.platform !== 'win32') {
   const stuck = path.join(dir,'stuck-wrapper.js');
   fs.writeFileSync(stuck,`const {spawn}=require('child_process');

@@ -4,7 +4,6 @@ module.exports = {
   id: 'dependency-catalog',
   level: 'fail',
   check(c) {
-    // Fixture/subset trees without a catalog have no generated artifact to compare.
     if (!c.files.includes(FILE)) return [];
     let reason;
     try {

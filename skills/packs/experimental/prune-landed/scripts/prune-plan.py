@@ -66,7 +66,8 @@ import time
 
 USAGE = __doc__.split("\n\n")[1]
 ZERO = "0" * 40
-# Inherited from a git hook or wrapper, these would aim every call at one repository, whatever its cwd.
+# Git exports these to a hook, where they would aim every call at one repository:
+# https://git-scm.com/docs/githooks
 GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
                 "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX")
 
@@ -161,7 +162,6 @@ def check_git_version() -> None:
 
 
 def resolve_target(opts: dict) -> tuple[str, str, str]:
-    """The target ref, its sha, and the default branch's name."""
     ref = opts["target"]
     if ref is None:
         res = git("symbolic-ref", "-q", f"refs/remotes/{opts['remote']}/HEAD", check=False)
@@ -210,8 +210,6 @@ def worktrees() -> list[dict]:
 
 
 class Landing:
-    """Answers whether commits and file versions have landed on the target."""
-
     def __init__(self, target: str, target_sha: str, default_name: str, prs: list[dict]):
         self.target, self.target_sha = target, target_sha
         self.target_tree = out("rev-parse", target_sha + "^{tree}")
@@ -255,7 +253,6 @@ class Landing:
         return None
 
     def _added_since(self, path: str, base: str) -> set[str]:
-        """Each "<mode> <blob>" the target's commits after <base> gave <path>."""
         if (path, base) not in self.history:
             res = git("log", "--format=", "--raw", "--no-abbrev", "--no-renames", "-z",
                       f"{base}..{self.target_sha}", "--", path)
@@ -271,7 +268,6 @@ class Landing:
         return self.history[(path, base)]
 
     def file_landed(self, path: str, version: str | None, base: str) -> bool:
-        """version is "<mode> <blob>", or None when the change deleted the file; base is the commit it started from."""
         now = git("ls-tree", "-z", self.target_sha, "--", path).stdout.split("\0")[0]
         on_target = " ".join(now.split("\t", 1)[0].split()[::2]) if now else None
         if version is None:
@@ -290,7 +286,6 @@ def file_mode(full: str) -> str:
 
 
 def worktree_changes(path: str) -> list[tuple[str, str | None]]:
-    """Each uncommitted change in a worktree: (path, "<mode> <blob>" of its content, or None if deleted)."""
     modes: dict[str, str | None] = {}
     raw = git("diff", "--raw", "--no-abbrev", "--no-renames", "-z", "HEAD", cwd=path).stdout.split("\0")
     for i in range(0, len(raw) - 1, 2):
@@ -300,7 +295,8 @@ def worktree_changes(path: str) -> list[tuple[str, str | None]]:
     for p in git("ls-files", "-z", "-o", "--exclude-standard", cwd=path).stdout.split("\0"):
         if p:
             modes[p] = file_mode(os.path.join(path, p))
-    # Files marked skip-worktree (S) or assume-unchanged (lowercase) hide their edits from diff and stash.
+    # Git tags a skip-worktree file S and an assume-unchanged one in lowercase:
+    # https://git-scm.com/docs/git-ls-files
     hidden = {}
     for entry in git("ls-files", "-v", "-s", "-z", cwd=path).stdout.split("\0"):
         if entry and (entry[0] == "S" or entry[0].islower()):
@@ -318,15 +314,15 @@ def worktree_changes(path: str) -> list[tuple[str, str | None]]:
     if files:
         res = git("hash-object", "--stdin-paths", cwd=path, stdin="\n".join(files) + "\n")
         blobs = dict(zip(files, res.stdout.split()))
-    for p in links:  # git stores a link's text, not what it points to
+    # Git stores a symlink's target as its content: https://git-scm.com/docs/git-fast-import
+    for p in links:
         blobs[p] = git("hash-object", "--no-filters", "--stdin", cwd=path, stdin=os.readlink(os.path.join(path, p))).stdout.strip()
     changes = []
     for p, mode in sorted(modes.items()):
         version = None if mode is None else f"{mode} {blobs[p]}"
         if p in hidden and version == hidden[p]:
-            continue  # a hidden file left as it is
+            continue
         changes.append((p, version))
-    # A staged version can differ from the file on disk; it has to land too.
     raw = git("diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", "HEAD", cwd=path).stdout.split("\0")
     for i in range(0, len(raw) - 1, 2):
         if raw[i].startswith(":"):
@@ -338,7 +334,6 @@ def worktree_changes(path: str) -> list[tuple[str, str | None]]:
 
 
 def stash_changes(sha: str) -> list[tuple[str, str | None]]:
-    """Each change a stash holds against its base: working tree, index and untracked files."""
     changes = set()
     for side in (sha, sha + "^2"):
         raw = git("diff", "--raw", "--no-abbrev", "--no-renames", "-z", sha + "^1", side).stdout.split("\0")
@@ -359,7 +354,6 @@ IN_PROGRESS = ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD",
 
 
 def in_progress(path: str) -> tuple[bool, str | None]:
-    """Whether a worktree is mid-operation, and the branch a rebase there is rewriting."""
     gitdir = out("rev-parse", "--absolute-git-dir", cwd=path)
     busy = any(os.path.exists(os.path.join(gitdir, name)) for name in IN_PROGRESS)
     for folder in ("rebase-merge", "rebase-apply"):
@@ -378,7 +372,8 @@ def newest_change(path: str) -> float:
     files = git("ls-files", "-z", "-c", "-o", "--exclude-standard", cwd=path).stdout.split("\0")
     gitdir = out("rev-parse", "--absolute-git-dir", cwd=path)
     paths = [os.path.join(path, f) for f in files if f] + [os.path.join(gitdir, "index"), os.path.join(gitdir, "HEAD")]
-    # Ignored files count too; a file changed inside an ignored folder leaves the folder's own time alone.
+    # Rewriting a file leaves its folder's mtime alone on Linux:
+    # https://man7.org/linux/man-pages/man7/inode.7.html
     for entry in git("ls-files", "-z", "-o", "-i", "--exclude-standard", "--directory", cwd=path).stdout.split("\0"):
         if entry:
             full = os.path.join(path, entry)

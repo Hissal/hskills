@@ -1,9 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Builds the scope a trigger eval runs in: a scratch Git project with the
-// collection's core skills and one pack installed at project scope, and a
-// queries file whose models run there through the evidence capture, with
-// the scope's hidden skills off. Writes only inside the run directory.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -45,7 +41,6 @@ const names = (value, field) => {
   return value;
 };
 
-// Reads and validates the scope file; the pack must be one collection.json lists.
 function readScope(file, root) {
   const scope = JSON.parse(fs.readFileSync(file, 'utf8'));
   const hidden = names(scope.hidden, 'hidden');
@@ -63,8 +58,6 @@ function readScope(file, root) {
   return {pack: scope.pack, packSkills: pack, core: collection.core || [], markers, hidden, colliding, domain: scope.domain};
 }
 
-// The owner's Codex skill toggles: each [[skills.config]] table's name and
-// enabled keys, in either order. A missing config file has no toggles.
 function readToggles(file) {
   if (!fs.existsSync(file)) return [];
   const toggles = [];
@@ -77,8 +70,6 @@ function readToggles(file) {
   return toggles;
 }
 
-// The owner's toggles with every hidden skill off and, on request, every
-// colliding skill on, as one -c value for Codex.
 function codexToggles(toggles, scope, colliding) {
   const forced = new Map([...scope.hidden.map(name => [name, false]), ...(colliding ? scope.colliding.map(name => [name, true]) : [])]);
   const entries = toggles.map(toggle => ({name: toggle.name, enabled: forced.has(toggle.name) ? forced.get(toggle.name) : toggle.enabled}));
@@ -87,8 +78,6 @@ function codexToggles(toggles, scope, colliding) {
 }
 
 const CLAUDE_TOOLS = ['Read', 'Bash', 'PowerShell', 'Glob', 'Grep', 'Write', 'Edit', 'WebFetch', 'WebSearch', 'ToolSearch', 'Skill'];
-// A model's own command, or its harness name, wrapped in the capture with a
-// reset to the baseline after each session, plus the scope's grants.
 function decorate(model, evidence, toggles) {
   const base = model.command || [model.harness];
   const grants = model.harness === 'claude' ? ['--setting-sources', 'project', '--permission-mode', 'acceptEdits', '--allowedTools', ...CLAUDE_TOOLS]
@@ -106,8 +95,6 @@ function frontmatter(file, key) {
   return match && match[1].trim();
 }
 
-// The project's ## Agent skills block lists the pack's guide as setup-project
-// writes it, with the fact file when the pack has a SETUP.md.
 function packLine(scope, root) {
   const guide = scope.packSkills.find(rel => frontmatter(path.join(root, rel, 'SKILL.md'), 'name')?.endsWith('-guide'));
   if (!guide) throw usage(`pack ${scope.pack} has no -guide skill to list`);
@@ -139,8 +126,6 @@ function build(options) {
   git(project, 'init', '-q');
   git(project, 'config', 'user.name', 'eval scope');
   git(project, 'config', 'user.email', 'eval-scope@example.invalid');
-  // --force: a global excludes file must not keep the skills out of the
-  // baseline, or capture --reset's git clean -fdx would delete them.
   git(project, 'add', '-A', '--force');
   git(project, 'commit', '-q', '--no-verify', '--no-gpg-sign', '-m', 'baseline');
   fs.mkdirSync(evidence, {mode: 0o700});
@@ -152,8 +137,6 @@ function build(options) {
   console.log(`WROTE: ${project}\nWROTE: ${out}`);
   console.log('NEXT: before the first query, confirm no hidden skill is listed. In the project, save one session of each harness and check them:');
   const quote = text => `'${text.replace(/'/g, `'\\''`)}'`;
-  // Each session runs in a subshell, so a pasted block leaves the shell where
-  // it was; the lines after it name scripts and files by absolute path.
   const inProject = `(cd ${quote(project)} && `;
   if (claude) console.log(`  ${inProject}${(claude.command || ['claude']).join(' ')} --setting-sources project -p --model ${claude.model} --output-format stream-json --verbose -- "Reply ok.") > ${path.join(run, 'claude-init.jsonl')}`);
   if (codex) console.log(`  ${inProject}${(codex.command || ['codex']).join(' ')} -c '${toggles}' exec --model ${codex.model} -- "List the name of every skill you can use, one per line.") > ${path.join(run, 'codex-listing.txt')}`);
@@ -161,8 +144,6 @@ function build(options) {
   console.log(`RUN: node ${path.join(__dirname, 'trigger.js')} ${out}`);
 }
 
-// The hidden skills a saved session lists: a Claude stream's init event
-// `skills`, or else any whole-name mention in the text (a Codex listing).
 function listed(file, hidden) {
   const text = fs.readFileSync(file, 'utf8');
   const init = text.split(/\r?\n/).map(line => { try { return JSON.parse(line); } catch { return null; } })

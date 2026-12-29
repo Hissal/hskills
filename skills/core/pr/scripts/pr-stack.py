@@ -104,14 +104,12 @@ def is_ancestor(a: str, b: str) -> bool:
 
 
 def git_version() -> tuple[int, int]:
-    # PR_STACK_GIT_VERSION=<x.y> makes it act as on that git version; the tests use it.
     raw = os.environ.get("PR_STACK_GIT_VERSION") or out("version").split()[2]
     parts = (raw.split(".") + ["0"])[:2]
     return int(parts[0]), int("".join(c for c in parts[1] if c.isdigit()) or 0)
 
 
 def head(ref: str) -> str:
-    """A stack ref's full name, so a tag of the same name never stands in for it."""
     return f"refs/heads/{ref}"
 
 
@@ -157,7 +155,6 @@ def same_path(a: str, b: str) -> bool:
 
 
 def worktrees() -> list[tuple[str, str | None]]:
-    """(path, checked-out branch or None) for every worktree."""
     found: list[tuple[str, str | None]] = []
     path: str | None = None
     branch: str | None = None
@@ -211,7 +208,6 @@ def merge_count(state: dict) -> int:
 
 
 def merges_with_own_changes(state: dict) -> str | None:
-    """The first merge commit in the stack whose tree is not its parents' clean merge, or None."""
     for line in out("rev-list", "--merges", "--parents", stack_range(state)).splitlines():
         sha, *parents = line.split()
         if len(parents) != 2:
@@ -223,8 +219,8 @@ def merges_with_own_changes(state: dict) -> str | None:
 
 
 def put_back(refs: list[str], heads: dict) -> None:
-    """Set every ref to its noted head, or move none. git branch -f refuses a checked-out ref, so this
-    worktree is freed first, and a ref another worktree holds stops the undo before any ref moves."""
+    # git branch -f refuses a branch checked out in another worktree:
+    # https://git-scm.com/docs/git-branch
     moving = [r for r in refs if rev(head(r)) != heads[r]]
     held = held_elsewhere(moving)
     if held:
@@ -238,8 +234,6 @@ def put_back(refs: list[str], heads: dict) -> None:
     if reattach:
         git("switch", "-q", reattach)
 
-
-# --- sync ------------------------------------------------------------------
 
 def sync(argv: list[str]) -> int:
     opts = {"--remote": "origin", "--upstream": None, "--trunk": None}
@@ -330,8 +324,6 @@ def sync(argv: list[str]) -> int:
     print("safe: yes")
     return 0
 
-
-# --- carry -----------------------------------------------------------------
 
 def carry(argv: list[str]) -> int:
     if argv in (["--continue"], ["--abort"]):
@@ -445,13 +437,10 @@ def undo_pending(state: dict) -> None:
 
 
 def lowest_index(state: dict, changed: str | None) -> int:
-    """The changed ref's place in the stack; -1 for the trunk."""
     return -1 if changed is None else state["refs"].index(changed)
 
 
 def check_stack(state: dict, tips: dict, before: dict | None = None, lowest: int = -1) -> str | None:
-    """None when the refs at `tips` hold as a stack; otherwise what failed. With `before`, every ref
-    above `lowest` must also have moved from its head there."""
     refs = state["refs"]
     if before is not None and lowest < 0 and not is_ancestor(trunk_ref(state), tips[refs[0]]):
         return f"{refs[0]} does not sit on {state['upstream']}/{state['trunk']}"
@@ -480,8 +469,6 @@ def finish_carry(state: dict) -> int:
             print(f"carried: {ref} {pending['before'][ref]} {after[ref]}")
     return 0
 
-
-# --- push ------------------------------------------------------------------
 
 def push(argv: list[str]) -> int:
     if argv:

@@ -1,6 +1,4 @@
 'use strict';
-// The collection is LF everywhere (.gitattributes): a CRLF breaks frontmatter
-// and shebang detection on some Linux tools.
 
 module.exports = {
   id: 'crlf-line-ending',

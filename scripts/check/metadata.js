@@ -1,7 +1,4 @@
 'use strict';
-// Portable string-valued metadata subset: indented mapping entries with plain,
-// single/double quoted, or literal/folded block scalar values. No YAML objects,
-// aliases or implicit scalar coercion are accepted for contract fields.
 const PREFIX = 'agent-skills-sync.';
 const ID = /^hissal\.hskills\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -50,8 +47,6 @@ function parseMetadata(frontmatter) {
   return { values, schema, id, requires, errors };
 }
 
-// The supplied skills alone define the resolved set. Never search the disk for
-// a requirement: callers can also supply plugin subsets without changing this API.
 function resolveSkills(skills) {
   const byId = new Map();
   const duplicates = [];

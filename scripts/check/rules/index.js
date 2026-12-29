@@ -1,7 +1,4 @@
 'use strict';
-// The rule registry: every rule the check runs, in report order. To add a
-// rule, write rules/<id>.js (see docs/skill-format.md, "Adding a rule") and
-// list it here.
 
 module.exports = [
   require('./collection-manifest'),
@@ -23,7 +20,6 @@ module.exports = [
   require('./guard-cases'),
   require('./install-cases'),
   require('./requirement-body-id'),
-  // copied skills (#102)
   require('./vendor-lock'),
   require('./vendor-baseline'),
   require('./vendor-licence'),
@@ -35,7 +31,6 @@ module.exports = [
   require('./release-version'),
   require('./steering-paths'),
   require('./plugin-output'),
-  // pack membership and plugin closure (#110)
   require('./pack-membership'),
   require('./plugin-paths'),
   require('./plugin-requirements'),

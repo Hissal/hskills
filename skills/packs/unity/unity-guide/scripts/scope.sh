@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Grep-only reserialize scope, for when no Editor can run SerializationScope.cs.
 
 usage() {
   cat <<'USAGE'
@@ -66,7 +65,6 @@ matched=$(mktemp)
 errors=$(mktemp)
 trap 'rm -f "$patterns" "$matched" "$errors"' EXIT
 
-# Prints the GUID from "$1.meta"; prints nothing when the .meta is missing or has none.
 guid_of() {
   [ -f "$1.meta" ] || return 0
   sed -n 's/^guid: \([0-9a-f]\{32\}\).*/\1/p' "$1.meta"

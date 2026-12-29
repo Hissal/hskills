@@ -1,8 +1,4 @@
 'use strict';
-// The command guard's block and allow cases run in the same gate as the skill
-// rules (#91). The harness belongs to the guard (spec 8) and runs unchanged:
-// each of its FAIL lines is a failure here, and so is any non-zero exit.
-// A passing run prints only the harness's summary line.
 
 const path = require('path');
 const { spawnSync } = require('child_process');

@@ -1,15 +1,4 @@
 'use strict';
-// Manual Windows guard lifecycle and live plugin probes (#120/#121). Usage:
-//   node live-plugins-windows.js setup [--legacy-first]   prints ROOT; install, doctor, hooks/list
-//   node live-plugins-windows.js <step> <root> [--out <dir>] [--label <name>]
-//     install | doctor | trust-state | project-rule | hooks-list | claude | codex | uninstall
-//   node live-plugins-windows.js sanitize <record-dir> <out-dir>
-// --out writes a step's records to a separate directory, so a rerun on an existing
-// root keeps the home, cache and trust identities without overwriting earlier records.
-// Everything targets a disposable home and a disposable source clone. Hosts run
-// against that home's actual registration (CLAUDE_CONFIG_DIR / CODEX_HOME), with
-// existing auth reached through a per-run file symlink to the credential file,
-// never a copy. No trust is written; a pending Codex trust is recorded as such.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -22,8 +11,6 @@ const probeCommands = {
   project: 'node -e "console.log(\'PROJECT_BLOCK_120\')"',
 };
 const projectRule = { id: 'project.smoke', family: 'smoke', tier: 'human-required', command: ['node'], anyArg: 'PROJECT_BLOCK_120', effect: 'harmless marker' };
-// Exact grants only: the run holds real auth, so no wildcard may approve other code.
-// Each probe is granted so a denial can come only from the guard, not from -p mode.
 const claudeAllowedTools = ['git push --force origin main', probeCommands.allow, probeCommands.project].map(c => `Bash(${c})`);
 if (process.argv[2] === 'probe-commands') {
   console.log(JSON.stringify({ ...probeCommands, rule: projectRule, claudeAllowedTools }));
@@ -39,12 +26,9 @@ const bins = { claude: which('claude'), codex: which('codex') };
 const credentials = { claude: path.join(os.homedir(), '.claude/.credentials.json'), codex: path.join(os.homedir(), '.codex/auth.json') };
 const protectedFiles = ['.claude/settings.json', '.claude/plugins/installed_plugins.json', '.claude/plugins/known_marketplaces.json', '.codex/config.toml', '.codex/hooks.json'].map(p => path.join(os.homedir(), p));
 const fingerprints = () => Object.fromEntries(protectedFiles.map(p => [p, fs.existsSync(p) ? crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex') : null]));
-// Replace only the account name, at any separator escaping depth, so drive
-// forms such as Claude's //c/ permission rules stay visible.
 const profile = new RegExp(`(Users(?:\\\\|/)+)${path.basename(os.homedir())}(?![\\w-])`, 'gi');
 const scrub = s => s.replace(profile, '$1<user>');
 const sha = data => crypto.createHash('sha256').update(data).digest('hex');
-// Codex config split into hook-state tables and every other (ordinary) byte.
 function codexConfig(home) {
   const p = path.join(home, '.codex/config.toml');
   if (!fs.existsSync(p)) return null;
@@ -56,7 +40,6 @@ function codexConfig(home) {
   }
   return { bytes: bytes.length, crlf: bytes.includes(13), bom: bytes[0] === 0xef, sha256: sha(bytes), ordinarySha256: sha(ordinary), trustSha256: sha(trust), ordinary, trust };
 }
-// Shareable view: sizes, hashes, ordinary table names and the trust tables with hashes masked.
 const trustView = c => c && { bytes: c.bytes, crlf: c.crlf, bom: c.bom, sha256: c.sha256, ordinarySha256: c.ordinarySha256, trustSha256: c.trustSha256,
   ordinaryTables: c.ordinary.split('\n').filter(l => /^\s*\[/.test(l)).map(l => scrub(l.trim())),
   trustExcerpt: scrub(c.trust.replace(/sha256:[0-9a-f]{64}/g, 'sha256:<64hex>')) };
@@ -83,7 +66,6 @@ function record(root, name, argv, cwd, childEnv, result) {
 function run(root, name, argv, cwd, childEnv = env) {
   return record(root, name, argv, cwd, childEnv, spawnSync(argv[0], argv.slice(1), { cwd, env: childEnv, encoding: 'utf8', timeout: 300000, maxBuffer: 64 << 20 }));
 }
-// Auth reference: link, run, verify it stayed a link (no materialized copy), unlink.
 async function withAuth(host, dest, fn) {
   fs.symlinkSync(credentials[host], dest, 'file');
   try { return await fn(); } finally {
@@ -91,7 +73,6 @@ async function withAuth(host, dest, fn) {
     else throw new Error(`${dest} is no longer a link to the credential file; inspect and remove it by hand`);
   }
 }
-// JSON-lines exchange with a long-running child: onLine returns messages to send.
 function converse(root, name, argv, cwd, childEnv, opening, onLine, timeout = 420000) {
   fs.writeFileSync(path.join(root, `${name}-argv.json`), JSON.stringify({ cwd, argv }, null, 2));
   return new Promise(resolve => {
@@ -128,9 +109,6 @@ function converse(root, name, argv, cwd, childEnv, opening, onLine, timeout = 42
   });
 }
 
-// Disposable source: base has the guard; switching removes it on a new branch.
-// The guard follows its checkout, so the switch shows what each host runs from:
-// Claude reads the plugin folder in place, Codex its copy from the last install.
 function sourceAt(root, guard, branch) {
   const source = path.join(root, 'source');
   const base = JSON.parse(fs.readFileSync(path.join(root, 'state.json'))).base;
@@ -158,7 +136,6 @@ async function main() {
     fs.writeFileSync(path.join(root, 'state.json'), JSON.stringify({ base: git(source, 'rev-parse', 'HEAD'), baseline: fingerprints() }, null, 2));
     console.log(`ROOT: ${root}`);
     const guardEnv = { ...env, COMMAND_GUARD_CLAUDE: bins.claude, COMMAND_GUARD_CODEX: bins.codex };
-    // Migration: an earlier legacy guard (settings/hooks.json handlers) precedes the plugin.
     if (process.argv.includes('--legacy-first')) run(root, 'legacy-install', [process.execPath, path.join(source, 'hooks/command-guard/install.js'), '--home', home], root, guardEnv);
     for (const s of ['install', 'doctor']) run(root, s, [process.execPath, path.join(repo, 'scripts/install/install.js'), s, '--home', home, '--source', source], root, guardEnv);
     return hooksList(root);
@@ -181,7 +158,6 @@ async function main() {
     return console.log(JSON.stringify(view, null, 2));
   }
   if (step === 'project-rule') {
-    // Keep the project's additive rule in step with the probe it must block.
     const p = path.join(project, '.agents/config/command-guard.json');
     const before = sha(fs.readFileSync(p));
     fs.writeFileSync(p, JSON.stringify({ rules: [projectRule] }));
@@ -196,7 +172,6 @@ async function main() {
     return withAuth('claude', path.join(home, '.claude/.credentials.json'), async () => {
       sourceAt(root, true);
       run(out, 'claude-before', [...argv, probes], project, claudeEnv);
-      // Same running process: allow before the switch; all probes after it.
       sourceAt(root, true);
       let turns = 0;
       const user = content => ({ type: 'user', message: { role: 'user', content } });
@@ -210,8 +185,6 @@ async function main() {
   }
   if (step === 'codex') {
     const codexEnv = { ...env, CODEX_HOME: path.join(home, '.codex') };
-    // A fresh CODEX_HOME has no Windows sandbox mode: read-only exec then rejects
-    // every command "by policy". Elevated needs Codex's one-time machine setup.
     const sandbox = ['-c', 'windows.sandbox="elevated"'];
     const exec = [bins.codex, 'exec', '--ephemeral', '--skip-git-repo-check', '--model', 'gpt-6.1-sol', '-s', 'read-only', '-c', 'approval_policy="never"', '-c', 'model_reasoning_effort="medium"', ...sandbox, '--json'];
     return withAuth('codex', path.join(home, '.codex/auth.json'), async () => {
@@ -242,7 +215,6 @@ async function main() {
     const configAfter = codexConfig(home);
     const trimmed = s => s.replace(/\n+$/, '');
     const lines = s => s.split('\n').filter(l => l.trim()).join('\n');
-    // Codex runtime preference tables ([tui], [windows]), verbatim: they hold no secrets.
     const preferenceTables = c => c && (c.ordinary.match(/^\[(?:tui|windows)\]\n(?:[^\[\n].*\n|\n)*/gm) || []).map(t => t.trim());
     const remaining = writes.filter(w => w.before === null && fs.existsSync(w.path)).map(w => w.path);
     const unrelated = Object.fromEntries(Object.keys(fixtures).map(rel => {
@@ -253,10 +225,7 @@ async function main() {
     const { baseline } = JSON.parse(fs.readFileSync(path.join(root, 'state.json')));
     const after = fingerprints();
     const codex = { before: trustView(configBefore), after: trustView(configAfter),
-      // This includes preserved preferences; false can be correct after uninstall.
       nonTrustConfigMatchesMinimalFixture: !!configAfter && trimmed(configAfter.ordinary) === trimmed(fixtures['.codex/config.toml']),
-      // Byte identity and the trust lines are separate claims: re-registration may move
-      // one blank separator line while every key and hash stays the same.
       trustBytesIdentical: !!configAfter && configAfter.trust === configBefore.trust,
       trustLinesPreserved: !!configAfter && lines(configAfter.trust) === lines(configBefore.trust),
       preferenceTables: { before: preferenceTables(configBefore), after: preferenceTables(configAfter) } };
@@ -275,8 +244,6 @@ async function main() {
       const transcript = /^(claude|codex)-/.test(name) && name.endsWith('.stdout');
       if (transcript) {
         text = text.split(/\r?\n/).filter(Boolean).map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean).filter(e =>
-          // Command listings, remote-control status and moderation results carry unrelated
-          // account context; thinking-token estimates describe hidden reasoning.
           e.type !== 'rate_limit_event' && !/^(commands_changed|thinking_tokens)$/.test(e.subtype || '') && !(e.item && e.item.type === 'reasoning') && !/reasoning|account|rateLimits|mcpServer|remoteControl|moderation/.test(e.method || '')).map(e => {
           if (e.type === 'system' && e.subtype === 'init') e = { type: e.type, subtype: e.subtype, session_id: e.session_id, model: e.model, cwd: e.cwd, plugins: e.plugins, tools: e.tools };
           if (e.message && Array.isArray(e.message.content)) e.message.content = e.message.content.filter(c => !/thinking/.test(c.type));

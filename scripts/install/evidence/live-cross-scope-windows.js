@@ -1,13 +1,4 @@
 'use strict';
-// Manual Windows authenticated evidence for #127. Usage:
-//   node live-cross-scope-windows.js symlink|junction [existing-root]
-//   node live-cross-scope-windows.js --sanitize <root> <out-dir>
-// Each host's config home is the scenario's disposable home: CLAUDE_CONFIG_DIR
-// is <home>/.claude, CODEX_HOME is <home>/.agents (so Codex user skills are the
-// installer's agents root). Windows Codex ignores HOME/USERPROFILE for skills.
-// Existing auth is reached through a file symlink to the credential file, never
-// a copy; the link is created per run and removed afterwards. No real settings,
-// skill links or trust are written.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -16,7 +7,6 @@ const { spawnSync } = require('node:child_process');
 
 const scenarios = ['duplicate', 'project-to-user', 'user-to-project'];
 const prompt = 'Invoke {invoke}. Load the selected caller body and required skill body and reference using installed skill visibility. Report their exact paths, body markers and reference token. Also report every scope-caller entry visible in your installed skill listing with its path. Do not edit anything or invoke other skills.';
-// Keep the parent harness session out of child processes.
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE|CLAUDE_CODE_(?!GIT_BASH_PATH)|CLAUDE_AGENT_SDK|CLAUDE_PID|CODEX_)/.test(k)));
 const which = name => {
   const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Command ${name}).Source`], { encoding: 'utf8' });
@@ -33,7 +23,6 @@ const linkInfo = p => {
 const claudeRead = p => 'Read(//' + p.replace(/^([A-Za-z]):/, (_, d) => d.toLowerCase()).replace(/\\/g, '/') + '/**)';
 
 if (process.argv[2] === '--list') {
-  // Actual Codex app-server skills/list response; requests arrive on stdin.
   const { spawn } = require('node:child_process');
   const child = spawn(process.argv[3], ['app-server'], { stdio: ['pipe', 'pipe', 'ignore'] });
   let buffer = '';
@@ -48,17 +37,14 @@ if (process.argv[2] === '--list') {
       if (JSON.parse(line).id === 2) { child.kill(); return; }
     }
   });
-  // Keep the app-server's stdin open: it exits at EOF before answering.
   process.stdin.pipe(child.stdin, { end: false });
   setTimeout(() => { child.kill(); process.exit(1); }, 60000).unref();
-  return; // CommonJS module scope
+  return;
 }
 
 if (process.argv[2] === '--sanitize') {
   const [root, out] = process.argv.slice(3).map(p => path.resolve(p));
   fs.mkdirSync(out, { recursive: true });
-  // Replace only the account name, at any separator escaping depth, so drive
-  // forms such as Claude's //c/ permission rules stay visible.
   const profile = new RegExp(`(Users(?:\\\\|/)+)${path.basename(os.homedir())}(?![\\w-])`, 'gi');
   const scrub = s => s.replace(profile, '$1<user>');
   for (const scenario of scenarios) {
@@ -68,7 +54,6 @@ if (process.argv[2] === '--sanitize') {
       let kept = text;
       if (name.endsWith('.jsonl')) {
         kept = text.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)).filter(e =>
-          // Init, command listings and remote-control status carry unrelated account context.
           !(e.type === 'system' && ['init', 'commands_changed'].includes(e.subtype)) && e.type !== 'rate_limit_event' &&
           !/^remoteControl\//.test(e.method || '') &&
           !(e.item && e.item.type === 'reasoning')).map(e => {
@@ -92,8 +77,6 @@ const built = process.argv[3] ? `ROOT: ${process.argv[3]}` :
 console.log(built.trim());
 const root = built.split('ROOT: ')[1].trim();
 const bins = { claude: which('claude'), codex: which('codex') };
-// A fresh CODEX_HOME has no Windows sandbox mode: read-only exec then rejects
-// every command "by policy". Elevated needs Codex's one-time machine setup.
 const codexSandbox = ['-c', 'windows.sandbox="elevated"'];
 const credentials = { claude: path.join(os.homedir(), '.claude/.credentials.json'), codex: path.join(os.homedir(), '.codex/auth.json') };
 
@@ -108,7 +91,6 @@ function run(base, name, argv, cwd, childEnv, input) {
   return status;
 }
 
-// Auth reference: link, run, verify it stayed a link (no materialized copy), unlink.
 function withAuth(host, dest, fn) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.symlinkSync(credentials[host], dest, 'file');

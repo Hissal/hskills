@@ -1,17 +1,4 @@
 'use strict';
-// Harness gates (#77, #99): whether a skill is model-invoked, as each harness
-// reads it. `disable-model-invocation` in SKILL.md is the single source; the
-// Codex and OpenCode gates are generated from it by write-gates.js and
-// compared with it by the check's harness-gates rule. Both use this module,
-// so they cannot disagree about what a gate says.
-//
-//   Claude Code: SKILL.md `disable-model-invocation: true` (the source)
-//   Codex:       agents/openai.yaml `policy.allow_implicit_invocation: false`
-//   OpenCode:    SKILL.md `metadata` `opencode/autoinvoke: "false"`
-//
-// There is no YAML parser here: gates are read and written as lines of a
-// block mapping, and any other shape (a flow mapping such as `policy: {...}`)
-// is reported, never rewritten.
 
 const SOURCE = 'disable-model-invocation';
 const WRITER = 'node scripts/gates/write-gates.js';
@@ -23,16 +10,14 @@ const OPENCODE = { harness: 'OpenCode', parent: 'metadata', key: 'opencode/autoi
 const stripComment = (v) => v.replace(/(^|\s+)#.*$/, '').trim();
 const keyPattern = (key) => new RegExp('^(\\s*)(?:' + key.replace(/[/]/g, '\\/') + '|"' + key + '"|\'' + key + '\'):(.*)$');
 
-// Values each harness reads as the gate. Codex deserialises a YAML boolean;
-// OpenCode documents the quoted string as the portable form and also accepts
-// a YAML boolean (pinned skills.mdx, see research/loading-mechanics.md).
+// OpenCode documents the quoted string as the portable form and also accepts a
+// YAML boolean:
+// https://github.com/anomalyco/opencode/blob/582c974ee362683f5dd5c7f9741cae207581c6b5/packages/web/src/content/docs/skills.mdx#L52-L53
 CODEX.parse = (v) => ({ true: true, false: false })[v];
 CODEX.format = (b) => String(b);
 OPENCODE.parse = (v) => ({ true: true, false: false, '"true"': true, '"false"': false, "'true'": true, "'false'": false })[v];
 OPENCODE.format = (b) => '"' + b + '"';
 
-// The source: { userInvoked, line? } or { error, line }. `line` is the index
-// into `fm` (frontmatter lines without the --- fences).
 function source(fm) {
   const at = fm.findIndex((l) => l.startsWith(SOURCE + ':'));
   if (at < 0) return { userInvoked: false };
@@ -42,18 +27,8 @@ function source(fm) {
   return { error: SOURCE + ' is "' + v + '"; set it to true or false', line: at };
 }
 
-// The model-invoked value each generated gate holds: Codex's
-// allow_implicit_invocation and OpenCode's autoinvoke both say "the model may
-// pick this skill", the inverse of disable-model-invocation.
 const expected = (src) => !src.userInvoked;
 
-// Finds `gate.key` directly under the top-level block `gate.parent` in
-// `lines`. Returns { state, ... } with state one of:
-//   'ok'       { value, line }          the gate, read
-//   'invalid'  { raw, line }            the gate, with a value it cannot be
-//   'flow'     { line }                 the parent is not a block mapping
-//   'nokey'    { parentLine, end, indent }  the parent holds no gate
-//   'noparent'                          no parent block
 function find(lines, gate) {
   const p = lines.findIndex((l) => l.startsWith(gate.parent + ':'));
   if (p < 0) return { state: 'noparent' };
@@ -71,14 +46,10 @@ function find(lines, gate) {
     const value = gate.parse(raw);
     return value === undefined ? { state: 'invalid', raw, line: i } : { state: 'ok', value, line: i };
   }
-  // trailing blank lines stay after the block
   while (end > p + 1 && lines[end - 1].trim() === '') end--;
   return { state: 'nokey', parentLine: p, end, indent };
 }
 
-// Returns `lines` with the gate set to `value`, touching only the gate line
-// (or adding it, and its parent block if absent). Throws on a shape it will
-// not rewrite.
 function set(lines, gate, value, where) {
   const f = find(lines, gate);
   const out = lines.slice();
@@ -96,8 +67,6 @@ function set(lines, gate, value, where) {
   return out;
 }
 
-// Splits a whole file into { bom, eol, lines, final } so a rewrite keeps its
-// BOM, line ending and final newline as they were.
 function splitFile(text) {
   const bom = text.startsWith('﻿') ? '﻿' : '';
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
@@ -109,10 +78,6 @@ function splitFile(text) {
 }
 const joinFile = (f) => f.bom + f.lines.join(f.eol) + (f.final || !f.lines.length ? f.eol : '');
 
-// The generated SKILL.md and agents/openai.yaml texts for one skill, from
-// their current texts (`codexText` null when the file is absent). Only the
-// two gate values change. Throws when SKILL.md has no frontmatter or its
-// source is unreadable.
 function generate(skillText, codexText, where) {
   const md = splitFile(skillText);
   const end = md.lines[0] === '---' ? md.lines.indexOf('---', 1) : -1;

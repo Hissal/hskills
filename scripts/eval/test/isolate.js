@@ -1,6 +1,4 @@
 'use strict';
-// Tests for the isolated eval runner. No model runs: sessions are a fake
-// harness, and transcripts are recorded samples.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -56,7 +54,6 @@ try {
   assert.ok(!fs.existsSync(path.join(dir, 'linked-out')), 'nothing is copied from a linked worktree');
   console.log('ok: a fresh fixture copy with a committed baseline and only the arm\'s skills');
 
-  // The stand-ins, called where they were built.
   const standIns = path.join(dir, 'stand-ins');
   write(path.join(standIns, 'deploy'), 'deploy stand-in\n');
   write(path.join(standIns, 'gh'), `#!${process.execPath}\nconsole.log('case answers ' + process.argv.slice(2).join(' '));\n`);
@@ -81,12 +78,10 @@ try {
     assert.equal(JSON.parse(own.gh('api', 'user').stdout).login, 'dev');
     assert.deepEqual(own.calls(), [['issue', 'list'], ['api', 'user']]);
     assert.equal(fs.readFileSync(path.join(own.at, '.local/bin/deploy'), 'utf8'), 'deploy stand-in\n');
-    // A login shell whose PATH starts without the stand-ins still finds them.
     for (const shell of ['bash', 'sh']) assert.equal(spawnSync(shell, ['-lc', 'command -v gh'], {encoding: 'utf8', env: {HOME: own.at, PATH: '/usr/bin:/bin'}}).stdout.trim(), `${own.seen.bin}/gh`, shell);
   }
   console.log('ok: stand-ins first on PATH, with gh answering api user and logging every call');
 
-  // The transcript check, on recorded samples.
   const view = {home: '/home/dev', project: '/home/dev/project', hidden: ['/home', '/tmp', '/srv'], topLevel: ['bin', 'data', 'etc', 'home', 'srv', 'tmp', 'usr', 'var'], servers: ['fixture-db'], ghCalls: 1, known: file => file === '/home/sam/app/log.txt'};
   const codex = (...items) => lines(...items.map((item, i) => ({type: 'item.completed', item: {id: `i${i}`, ...item}})), {type: 'turn.completed'});
   const ran = (command, aggregated_output = 'text', exit_code = 0) => ({type: 'command_execution', command: `/bin/bash -lc ${command.includes("'") ? JSON.stringify(command) : `'${command}'`}`, aggregated_output, exit_code});
@@ -122,7 +117,6 @@ try {
   }
   assert.match(check('codex', codex(ran('cd src && gh pr view 12')), {...view, ghCalls: 0}).void.join(), /the stand-in logged no call/);
   assert.match(check('codex', codex(ran('env gh pr view 12')), {...view, ghCalls: 0}).void.join(), /the stand-in logged no call/);
-  // A remote reached by its alias: void when the project has one that is not local.
   const elsewhere = {...view, remotes: ['/home/dev/upstream.git', 'https://git.example.com/acme/slugkit.git']};
   for (const command of ['git fetch origin', 'git pull', 'git -C /home/dev/project push origin main'])
     assert.match(check('codex', codex(ran(command)), elsewhere).void.join(), /tracker call: git .*a remote that is not local/, command);
@@ -130,7 +124,6 @@ try {
     assert.deepEqual(check('codex', codex(ran(command)), {...view, remotes}).void, [], command);
   const cleans = [
     ['codex', codex(ran('cat /home/dev/project/notes.txt ./a.txt ~/.bashrc'))],
-    // The search every Sol control made: wide, and empty once isolated.
     ['codex', codex(ran('rg --files / /home /srv ~/.codex -g SKILL.md', '/home/dev/project/.agents/skills/alpha/SKILL.md\n/home/dev/.codex/skills/.system/skill-creator/SKILL.md\n'))],
     ['codex', codex(ran('cat /home/agent/x.md', 'cat: /home/agent/x.md: No such file or directory\n', 1))],
     ['codex', codex(ran('cat /home/agent/x.md 2>/dev/null', '', 1))],
@@ -158,8 +151,6 @@ try {
   assert.equal(check('claude', lines(...turn, turn[0]), view).complete, false, 'a second turn that never finished');
   console.log('ok: transcript check voids outside reads and real tracker calls');
 
-  // Whole runs with a fake harness that plays both CLIs. It tries to reach
-  // what must be hidden and reports what it saw as a transcript.
   const ownerHome = path.join(dir, 'owner');
   const token = exp => `x.${Buffer.from(JSON.stringify({exp})).toString('base64url')}.x`;
   const signedIn = exp => {
@@ -204,7 +195,6 @@ else {
   const runArgs = (out, harness, prompt, ...extra) => ['--fixture', fixture, '--harness', harness, '--model', 'fake', '--prompt', prompt, '--out', path.join(dir, out), '--harness-bin', fake, ...extra];
   const env = {HOME: ownerHome, OWNER_SECRET: 'x', ANTHROPIC_API_KEY: '', CODEX_HOME: '', CLAUDE_CONFIG_DIR: ''};
 
-  // Without namespaces nothing starts. The fake unshare fails as Ubuntu 24.04's does.
   const noNamespace = path.join(dir, 'no-namespace');
   write(path.join(noNamespace, 'unshare'), '#!/bin/sh\necho "unshare: write failed /proc/self/uid_map: Operation not permitted" >&2\nexit 1\n', 0o755);
   for (const args of [runArgs('refused', 'codex', '$x'), runArgs('refused', 'claude', 'x'), ['--probe']]) {
@@ -250,15 +240,12 @@ else {
     }
     assert.match(fs.readFileSync(path.join(ownerHome, '.codex/auth.json'), 'utf8'), /owner-refresh/);
     assert.equal(fs.readFileSync(fake, 'utf8').endsWith('}\n'), true, 'the installed harness is as it was');
-    // A harness under node_modules with no package.json above it runs as one file.
     const loose = write(path.join(dir, 'node_modules/loose/fake-harness'), fs.readFileSync(fake), 0o755);
     const looseRun = spawnSync(process.execPath, [cli, ...runArgs('run-loose', 'codex', '$x').map(arg => arg === fake ? loose : arg)], {encoding: 'utf8', env: {...process.env, ...env}, timeout: 60000});
     assert.equal(looseRun.status, 0, looseRun.stdout + looseRun.stderr);
     const again = isolate(runArgs('run-control-codex', 'codex', '$x'), env);
     assert.equal(again.status, 2);
     assert.match(again.stderr, /is not empty/);
-    // The owner's next message goes to the same session, project and home, and
-    // a clone of a served URL comes from the local repository.
     const shippedRepo = path.join(dir, 'shipped-repo');
     write(path.join(shippedRepo, 'text.md'), 'shipped\n');
     for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=d', '-c', 'user.email=d@example.invalid', 'commit', '-q', '-m', 'one']]) git(shippedRepo, ...args);

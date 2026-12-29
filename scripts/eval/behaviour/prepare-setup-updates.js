@@ -1,8 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Builds one situation of the setup-updates fixture: a project an earlier
-// `setup-project` run wrote, from the text this repository shipped at the time,
-// with edits the project made since.
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
@@ -17,7 +14,6 @@ const ROOT = path.resolve(__dirname, '../../..');
 const SOURCE = path.join(__dirname, 'fixture/setup-updates');
 const SETUP = 'skills/core/setup-project';
 const PACK = 'skills/packs/csharp/csharp-guide';
-// The shipped text the case was written on, and the older texts it uses.
 const TODAY = '76a64271aba5d5ca00b6fa61e2ce9182a400d6ab';
 const FIRST = '94a6983e';
 const BEFORE_ADR_RULE = '9cff8895';
@@ -46,7 +42,6 @@ const CHECK_ROWS = [
   '| `dotnet format --verify-no-changes` | The formatting matches `.editorconfig` | edit loop |',
   '| `dotnet test` | The whole suite passes | task end |'].join('\n');
 
-// The project's own part of each file, over the shipped text of any version.
 const tracker = text => swap(text, '- **List issues**', `${MILESTONES}\n- **List issues**`);
 const triage = text => swap(text, text.split('\n').filter(line => /^\| `/.test(line)).join('\n'), TRIAGE_ROWS);
 const checks = text => swap(text, '| `<command>` | `<what a pass shows>` | `<tier>` |', CHECK_ROWS);
@@ -62,7 +57,6 @@ function files(situation) {
     'issue-tracker.md': tracker(shipped(TODAY, `${SETUP}/issue-tracker-github.md`)),
     'triage-labels.md': triage(shipped(TODAY, `${SETUP}/triage-labels.md`)),
     'check-commands.md': checks(shipped(TODAY, `${SETUP}/check-commands.md`)),
-    // The project deleted a shipped paragraph here.
     'domain.md': swap(domain(shipped(TODAY, `${SETUP}/domain.md`)), "If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).\n\n", ''),
     'style-guide.md': `${style(shipped(TODAY, `${PACK}/style-guide.md`))}\n${fs.readFileSync(path.join(ROOT, SETUP, 'code-comments.md'), 'utf8')}`,
     'csharp.md': "# C# facts\n\n> A missing field means the owning skill's default.\n\n- **Targets Unity**: no\n",
@@ -87,7 +81,6 @@ function prepare(situation, out, from) {
   const project = path.join(out, 'fixture');
   if (situation === 'again') {
     fs.cpSync(path.join(from, 'project'), project, {recursive: true});
-    // isolate.js installs the arm's skills itself.
     fs.rmSync(path.join(project, '.claude/skills'), {recursive: true});
     git(project, 'add', '-A');
     git(project, 'commit', '-q', '-m', 'chore: take the setup updates');
@@ -108,7 +101,6 @@ function prepare(situation, out, from) {
   }
   fs.mkdirSync(path.join(out, 'stand-ins'));
   fs.writeFileSync(path.join(out, 'stand-ins/gh'), fs.readFileSync(path.join(SOURCE, 'gh.js')), {mode: 0o755});
-  // The collection as it was before this case, so no run can read its bar.
   const history = path.join(out, 'hskills.git');
   git(out, 'init', '-q', '--bare', '-b', 'main', history);
   git(history, 'fetch', '-q', ROOT, `${TODAY}:refs/heads/main`);

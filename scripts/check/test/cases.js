@@ -1,32 +1,7 @@
 'use strict';
-// Fixture collection trees for the collection check. Add a case here; the
-// runner (run.js) needs no change. Each case:
-//   name:      what the case proves
-//   files:     { 'repo/relative/path': content } written untracked
-//   committed: same shape, written and committed before `files` (optional)
-//   before:    repository scripts run as `node <script> <fixture>` before the
-//              check (optional); one exiting nonzero fails the case, and a
-//              file one deletes is not compared; clean: true also requires
-//              they change no committed file
-//   history:   [{ files, tag? }] whole trees committed (and tagged) in order
-//              before `committed`, which replaces the last one (optional)
-//   expect:    every finding the check must print, as '<fail|warn> <rule> <file>';
-//              the exit code must be 1 when any 'fail' is expected, else 0.
-//              Findings not listed fail the case, so a passing neighbour
-//              proves the tree is clean.
-//   output:    regexes the check's other stdout lines (not findings) must
-//              match one to one, in order (optional)
-//   env:       extra environment variables for the check (optional)
-// Build skills with skill() so every fixture starts from a skill that passes
-// every rule; a ticket that adds a required field adds it there once.
 
 const lines = (n, prefix) => Array.from({ length: n }, (_, i) => (prefix || 'line') + ' ' + (i + 1)).join('\n') + '\n';
 
-// A SKILL.md that passes every rule. `fm` replaces or adds frontmatter lines
-// (key -> raw text after "key:"), `body` replaces the body.
-// `gate` replaces the OpenCode gate line(s) appended to `metadata` (default:
-// what the gate writer generates from `disable-model-invocation`); `null`
-// leaves the gate out. A `null` fm value drops that frontmatter key.
 function skillMd(name, o) {
   o = o || {};
   const fm = Object.assign({ name: ' ' + name, description: ' Use when testing the collection check.', metadata: '\n  agent-skills-sync.schema: "1"\n  agent-skills-sync.id: "hissal.hskills/' + name + '"' }, o.fm || {});
@@ -38,9 +13,6 @@ function skillMd(name, o) {
 
 const userInvoked = (o) => /^\s*true\s*(?:#.*)?$/.test((o.fm || {})['disable-model-invocation'] || '');
 
-// skill('skills/core/alpha', { fm, body, files: { 'REF.md': '...' }, openai })
-// -> files for one skill folder. `openai` replaces the generated Codex gate
-// file agents/openai.yaml; `null` leaves it out.
 function skill(dir, o) {
   o = o || {};
   const out = { [dir + '/SKILL.md']: skillMd(dir.split('/').pop(), o) };
@@ -52,7 +24,6 @@ function skill(dir, o) {
 
 const tree = (...parts) => Object.assign({}, ...parts);
 
-// A stand-in guard harness that prints `out` and exits with `code`.
 const guard = (out, code) => ({ 'hooks/command-guard/test/run.js': 'console.log(' + JSON.stringify(out.join('\n')) + ');\nprocess.exit(' + code + ');\n' });
 
 const releaseConfig = (extra) => JSON.stringify({ packages: { '.': {
@@ -73,7 +44,6 @@ module.exports = [
     [pluginPath]: '{"version":"0.1.0"}\n',
   }, expect: ['fail release-config ' + pluginPath] },
 
-  // ---- the check itself ------------------------------------------------------
   ...[['bare', 'ID is not publisher-qualified'], ['another.publisher/alpha', "another publisher's ID"]].map(([id, message]) => ({ name: 'invalid ID diagnostic ' + id, files: skill('skills/core/alpha', { fm: { metadata: '\n  agent-skills-sync.schema: "1"\n  agent-skills-sync.id: "' + id + '"' } }), expect: ['fail skill-metadata skills/core/alpha/SKILL.md'], output: [message] })),
   { name: 'core guide resolves core skills', files: tree(skill('skills/core/guide', { body: '| Need | Target |\n|---|---|\n| Tests | `skill: alpha` |\n' }), skill('skills/core/alpha')), expect: [] },
   { name: 'core guide cannot resolve pack skills', files: tree(skill('skills/core/guide', { body: '| Need | Target |\n|---|---|\n| Tests | `skill: alpha` |\n' }), skill('skills/packs/web/alpha')), expect: ['fail guide-needs-target skills/core/guide/SKILL.md'] },
@@ -86,7 +56,6 @@ module.exports = [
   { name: 'ignored files are not checked', files: tree(skill('skills/core/alpha'), { '.gitignore': 'scratch/\n', 'scratch/a.txt': 'x\r\n' }, skill('scratch/skills/core/z', { body: 'Read [x](X.md).\n' })), expect: [] },
   { name: 'SKILL.md files outside skills/ are not skills', files: skill('docs/examples/alpha', { body: 'Read [x](X.md).\n' }), expect: [] },
 
-  // ---- line endings and BOM (every non-ignored text file) --------------------
   { name: 'CRLF in a text file fails', files: { 'README.md': '# x\r\nbody\r\n' }, expect: ['fail crlf-line-ending README.md'] },
   { name: 'LF neighbour passes', files: { 'README.md': '# x\nbody\n' }, expect: [] },
   { name: 'CRLF in a skill file fails', files: skill('skills/core/alpha', { body: '# alpha\r\n' }), expect: ['fail crlf-line-ending skills/core/alpha/SKILL.md'] },
@@ -94,7 +63,6 @@ module.exports = [
   { name: 'a BOM on SKILL.md fails', files: tree(skill('skills/core/alpha'), { 'skills/core/alpha/SKILL.md': '\uFEFF' + skillMd('alpha') }), expect: ['fail utf8-bom skills/core/alpha/SKILL.md'] },
   { name: 'binary files are skipped', files: { 'logo.png': Buffer.from([0xef, 0xbb, 0xbf, 0, 13, 10, 0]) }, expect: [] },
 
-  // ---- frontmatter -----------------------------------------------------------
   { name: 'an unquoted ": " in description fails', files: skill('skills/core/alpha', { fm: { description: ' Use when: testing the check.' } }), expect: ['fail description-colon skills/core/alpha/SKILL.md'] },
   { name: 'an unquoted ": " on a description continuation line fails', files: skill('skills/packs/web/beta', { fm: { description: '\n  Use when testing\n  the check: always.' } }), expect: ['fail description-colon skills/packs/web/beta/SKILL.md'] },
   { name: 'a double-quoted description with ": " passes', files: skill('skills/core/alpha', { fm: { description: ' "Use when: testing the check."' } }), expect: [] },
@@ -103,7 +71,6 @@ module.exports = [
   { name: 'a ":" without a space passes', files: skill('skills/core/alpha', { fm: { description: ' Use for a:b mapping and https://example.com.' } }), expect: [] },
   { name: 'a ": " in another field is not this rule', files: skill('skills/core/alpha', { fm: { when_to_use: ' "When: x"' } }), expect: [] },
 
-  // ---- files a skill names in its own folder ---------------------------------
   { name: 'a link to a missing file in the skill folder fails', files: skill('skills/core/alpha', { body: 'Read [the guide](GUIDE.md).\n' }), expect: ['fail missing-file skills/core/alpha/SKILL.md'] },
   { name: 'a link to an existing file passes', files: skill('skills/core/alpha', { body: 'Read [the guide](GUIDE.md#setup).\n', files: { 'GUIDE.md': '# Guide\n' } }), expect: [] },
   { name: 'a link to a missing script fails', files: skill('skills/core/alpha', { body: 'Run [detect](scripts/detect.js) first.\n' }), expect: ['fail missing-file skills/core/alpha/SKILL.md'] },
@@ -114,7 +81,6 @@ module.exports = [
   { name: 'URLs, anchors and code examples are not file names', files: skill('skills/core/alpha', { body: 'See [docs](https://example.com/x.md), [below](#below), `[x](MISSING.md)`.\n\n```md\n[x](ALSO-MISSING.md)\n```\n\n## below\n' }), expect: [] },
   { name: 'a link leaving the skill folder is not this rule', files: skill('skills/core/alpha', { body: 'See [other](../beta/SKILL.md).\n' }), expect: [] },
 
-  // ---- warnings: size and disclosure -----------------------------------------
   { name: 'a SKILL.md body over 500 lines warns', files: skill('skills/core/alpha', { body: lines(501) }), expect: ['warn skill-body-length skills/core/alpha/SKILL.md'] },
   { name: 'a SKILL.md body of 500 lines passes', files: skill('skills/core/alpha', { body: lines(500) }), expect: [] },
   { name: 'a reference over 100 lines with no contents list warns', files: skill('skills/core/alpha', { body: 'Read [ref](REF.md).\n', files: { 'REF.md': '# Ref\n\n## One\n' + lines(98) } }), expect: ['warn reference-contents skills/core/alpha/REF.md'] },
@@ -125,7 +91,6 @@ module.exports = [
   { name: 'a reference only named in a code span warns', files: skill('skills/core/alpha', { body: 'Read `REF.md`.\n', files: { 'REF.md': '# Ref\n' } }), expect: ['warn reference-unlinked skills/core/alpha/REF.md'] },
   { name: 'references in a subfolder linked from SKILL.md pass', files: skill('skills/core/alpha', { body: 'Read [a](references/A.md).\n', files: { 'references/A.md': '# A\n' } }), expect: [] },
   { name: 'warnings alone exit zero', files: tree(skill('skills/core/alpha', { body: lines(501) }), skill('skills/core/beta', { files: { 'X.md': '# X\n' } })), expect: ['warn skill-body-length skills/core/alpha/SKILL.md', 'warn reference-unlinked skills/core/beta/X.md'] },
-  // ---- guide needs targets (#100) -------------------------------------------
   { name: 'a missing guide reference fails', files: skill('skills/packs/web/web-guide', { body: '## Needs\n\n| Need | Target |\n|---|---|\n| Testing | [Tests](TESTS.md) |\n' }), expect: ['fail missing-file skills/packs/web/web-guide/SKILL.md', 'fail guide-needs-target skills/packs/web/web-guide/SKILL.md'] },
   { name: 'guide needs resolve own files and same-pack skills and defer vendor guidance', files: tree(skill('skills/packs/web/web-guide', { body: '## Needs\n\n| Need | Target |\n|---|---|\n| Tests | [Tests](TESTS.md) |\n| Review | `skill: web-review` |\n| API | vendor-guidance: project-selected API documentation |\n', files: { 'TESTS.md': '# Tests\n' } }), skill('skills/packs/web/web-review')), expect: [] },
   { name: 'a guide cannot resolve a skill in another pack', files: tree(skill('skills/packs/web/web-guide', { body: '| Need | Target |\n|---|---|\n| Tests | `skill: test-review` |\n' }), skill('skills/packs/unity/test-review')), expect: ['fail guide-needs-target skills/packs/web/web-guide/SKILL.md'] },
@@ -136,14 +101,10 @@ module.exports = [
   { name: 'a directory is not a guide reference target', files: skill('skills/packs/web/web-guide', { body: '| Need | Target |\n|---|---|\n| Tests | [Tests](refs/) |\n\nRead [tests](refs/TESTS.md).\n', files: { 'refs/TESTS.md': '# Tests\n' } }), expect: ['fail guide-needs-target skills/packs/web/web-guide/SKILL.md'] },
   { name: 'a fenced needs table is only an example', files: skill('skills/packs/web/web-guide', { body: '```md\n| Need | Target |\n|---|---|\n| Tests | missing |\n```\n' }), expect: [] },
 
-  // ---- the command guard harness (#91) ---------------------------------------
-  // A fixture stands in for hooks/command-guard/test/run.js: a script that
-  // prints the real harness's FAIL lines and summary and exits the same way.
   { name: 'a failing guard case fails the check', files: guard(['FAIL [bash/linux] expected allow, got reflection: "ls"', '     detail', 'FAIL fs: a second case', 'FAILED: 1 passed, 2 failed'], 1), expect: ['fail guard-cases hooks/command-guard/test/run.js', 'fail guard-cases hooks/command-guard/test/run.js'] },
   { name: 'a guard harness that exits non-zero without a FAIL line fails the check', files: guard(['TypeError: boom'], 1), expect: ['fail guard-cases hooks/command-guard/test/run.js'] },
   { name: 'a passing guard harness adds only a summary line', files: guard(['note: could not create a directory link; link cases skipped (EPERM)', 'ok: 2 passed, 0 failed'], 0), expect: [], output: [/^guard: ok: 2 passed, 0 failed$/, /^ok: /] },
   { name: 'a tree without the guard runs no harness', files: { 'README.md': '# x\n' }, expect: [], output: [/^ok: /] },
-  // ---- harness gates (#99): generated from disable-model-invocation ---------
   { name: 'model-invoked gates that match pass', files: skill('skills/core/alpha'), expect: [] },
   { name: 'user-invoked gates that match pass', files: skill('skills/core/alpha', { fm: { 'disable-model-invocation': ' true' } }), expect: [] },
   { name: 'disable-model-invocation: false gates that match pass', files: skill('skills/core/alpha', { fm: { 'disable-model-invocation': ' false' } }), expect: [] },
@@ -164,8 +125,6 @@ module.exports = [
   { name: 'an unreadable disable-model-invocation fails', files: skill('skills/core/alpha', { fm: { 'disable-model-invocation': ' yes' } }), expect: ['fail harness-gates skills/core/alpha/SKILL.md'] },
   { name: 'both gates wrong fail once each', files: skill('skills/packs/web/beta', { fm: { 'disable-model-invocation': ' true' }, gate: null, openai: null }), expect: ['fail harness-gates skills/packs/web/beta/SKILL.md', 'fail harness-gates skills/packs/web/beta/agents/openai.yaml'] },
 
-  // ---- agnix on trial (#93): its findings warn, never fail ------------------
-  // Stubbed unless `agnix: 'real'`; see run.js.
   { name: 'agnix errors and warnings print as warnings and exit zero', files: tree(skill('skills/core/alpha'), { 'AGENTS.md': '# a\n' }),
     agnix: { diagnostics: [{ level: 'error', rule: 'AS-004', file: 'skills/core/alpha/SKILL.md', line: 2, message: 'bad name' }, { level: 'warning', rule: 'XP-007', file: 'AGENTS.md', line: 1, message: 'too big' }] },
     expect: ['warn agnix skills/core/alpha/SKILL.md', 'warn agnix AGENTS.md'] },
@@ -183,7 +142,6 @@ module.exports = [
   { name: 'real agnix: wording-opinion PE rules are off', files: tree(skill('skills/core/alpha'), { 'CLAUDE.md': '# Project\n\nWrite clean code. Be helpful and accurate.\n\nNever use var.\n' }), agnix: 'real', expect: [] },
 ];
 
-// ---- idle-cost tripwires (#92) ----------------------------------------------
 module.exports.push({
   name: 'tripwire figures print even for an empty collection',
   files: {}, expect: [],
@@ -241,10 +199,8 @@ module.exports.push({
   alwaysOnPath: 'missing-steering.txt', files: {}, expect: [],
   output: ['TRIPWIRE always-on: not measured (file absent from collection: missing-steering.txt)'],
 });
-// #95: identity metadata, exercised through the collection CLI.
 module.exports.push({ name: 'missing schema fails', files: skill('skills/core/alpha', { fm: { metadata: '\n  agent-skills-sync.id: "hissal.hskills/alpha"' } }), expect: ['fail skill-metadata skills/core/alpha/SKILL.md'] });
 
-// #95: metadata validation neighbours.
 const metadata = (id, requires, schema) => '\n  agent-skills-sync.schema: ' + (schema === undefined ? '"1"' : schema) + '\n  agent-skills-sync.id: "' + id + '"' + (requires === undefined ? '' : '\n  agent-skills-sync.requires: ' + requires);
 for (const [name, value] of [
   ['numeric schema', metadata('hissal.hskills/alpha', undefined, '1')],
@@ -274,7 +230,6 @@ module.exports.push(
   { name: 'existing required reference passes', files: tree(needing('skills/core/alpha', 'alpha', ['beta'], 'Read [reference](../../packs/web/beta/REF.md).\n'), skill('skills/packs/web/beta', { body: 'Read [reference](REF.md).\n', files: { 'REF.md': '# Reference\n' } })), expect: [] }
 );
 
-// #98: runtime requirement IDs belong in the body, not only metadata.
 module.exports.push({
   name: 'a requiring body missing one of two IDs fails',
   files: tree(skill('skills/core/alpha', { fm: { metadata: metadata('hissal.hskills/alpha', '\'["hissal.hskills/beta","hissal.hskills/gamma"]\'') }, body: 'Load hissal.hskills/beta.\n' }), skill('skills/core/beta'), skill('skills/core/gamma')),
@@ -286,14 +241,11 @@ module.exports.push({
   files: tree(needing('skills/core/alpha', 'alpha', ['beta', 'gamma']), skill('skills/core/beta'), skill('skills/core/gamma')),
   expect: [],
 });
-// ---- copied skills (#102) -----------------------------------------------------
 module.exports.push(...require('./vendoring-cases')({ skill, skillMd }));
-// ---- generated dependency catalog (#96) ------------------------------------
 module.exports.push(
   { name: 'stale dependency catalog fails', files: { 'catalog.json': '{}\n', 'docs/catalog.md': '# Catalog\n' }, expect: ['fail dependency-catalog docs/catalog.md'] },
   { name: 'fresh empty dependency catalog passes', files: { 'catalog.json': '{}\n', 'docs/catalog.md': '# Catalog\n\n<!-- BEGIN GENERATED DEPENDENCIES -->\n| Skill ID | Callable / source | Hard requirements |\n|---|---|---|\n<!-- END GENERATED DEPENDENCIES -->\n' }, expect: [] }
 );
-// #97: ID stability against the last release tag (v<version>).
 const withId = (dir, id) => skill(dir, { fm: { metadata: metadata('hissal.hskills/' + id) } });
 const released = tree(skill('skills/core/alpha'), skill('skills/core/beta'));
 module.exports.push(
@@ -308,13 +260,9 @@ module.exports.push(
   { name: 'the latest release tag is the baseline', history: [{ files: released, tag: 'v1.0.0' }, { files: skill('skills/core/alpha'), tag: 'v1.1.0' }], committed: skill('skills/core/alpha'), expect: [] },
   { name: 'an ID warning alone exits zero', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(withId('skills/core/alpha', 'beta'), withId('skills/core/beta', 'alpha')), expect: ['warn id-stability skills/core/alpha/SKILL.md', 'warn id-stability skills/core/beta/SKILL.md'] }
 );
-// ---- copied file safety (#103) ----------------------------------------------
 module.exports.push(...require('./copied-safety-cases')({ skill, skillMd }));
 module.exports.push(...require('./manifest-policy-cases')({ skill, tree }));
 
-// #101, #175: the automatic guide (the onboarding pack's skill,
-// onboarding-guide) is the core guide (skills/core/guide) as the generator
-// writes it: only frontmatter and the Codex gate differ.
 const GENERATOR = 'scripts/onboarding/generate.js';
 const AUTO = 'skills/packs/onboarding/onboarding-guide';
 const AUTO_DESCRIPTION = ' Use before any work starts to choose a workflow, when none has been invoked and the request needs one (an unclear goal, or a design or planning problem rather than a direct edit), or when an invoked workflow is clearly a poor fit. Not for continuing or resuming work already asked for or underway.';
@@ -340,9 +288,6 @@ module.exports.push(
   { name: 'the generator repairs a stale automatic guide and removes extra files', committed: tree(coreGuide(), autoGuide({ fm: { description: ' Stale.' }, body: '# Old\n', files: { 'SUPPORT.md': '# Old support\n', 'OLD.md': '# Old\n' } })), before: [GENERATOR], expect: [] }
 );
 
-// #166, revised on #347: full-stop and full-send each bundle the delivery
-// procedure; the two copies must be identical. babysit-pr owns the tend loop
-// and bundles no copy.
 const DELIVERY = 'references/DELIVERY.md';
 const delivery = (name, text) => skill('skills/core/' + name, { fm: { 'disable-model-invocation': ' true' }, body: '# ' + name + '\n\nRead the [delivery procedure](' + DELIVERY + ').\n', files: { [DELIVERY]: text } });
 const PROCEDURE = '# Delivery procedure\n\nFrame, build, prove and open the PR.\n';
@@ -355,9 +300,7 @@ module.exports.push(
   { name: 'a lone delivery skill without its copy is silent', files: skill('skills/core/full-send', { fm: { 'disable-model-invocation': ' true' }, body: '# full-send\n' }), expect: [] }
 );
 
-// #335: docs/catalog.md's hand-kept totals agree with its own skill tables.
 const CATALOG = 'docs/catalog.md';
-// The generated dependency section, empty, so the dependency-catalog rules pass.
 const GENERATED = '\n<!-- BEGIN GENERATED DEPENDENCIES -->\n| Skill ID | Callable / source | Hard requirements |\n|---|---|---|\n<!-- END GENERATED DEPENDENCIES -->\n';
 const catalogMd = (o) => {
   o = Object.assign({ coreRow: '| core | 1 | 1 | 2 |', webRow: '| web | 0 | 1 | 1 |', total: '| **Collection total** | **1** | **2** | **3** |', collection: 3, reconstruction: '= 2 (1 model + 1 user)', packs: '**1 decided packs**, containing **1 skills** (0 model-invoked, 1 user-invoked)' }, o);
@@ -381,7 +324,6 @@ module.exports.push(
   { name: 'a wrong packs sentence fails', files: catalogMd({ packs: '**1 decided packs**, containing **2 skills** (1 model-invoked, 1 user-invoked)' }), expect: ['fail catalog-totals ' + CATALOG] }
 );
 
-// #114: the manifest's data contract, independent of membership policy (#110).
 module.exports.push({
   name: 'a manifest with invalid JSON fails',
   files: { 'collection.json': '{' },
@@ -441,17 +383,12 @@ for (const [name, body, expect] of [
   files: { 'scripts/install/test/run.js': body },
   expect,
 });
-// #216: a harness past the limit fails the check (a 5s harness passed before).
 module.exports.push({
   name: 'collection check runs install harness: timeout',
   files: { 'scripts/install/test/run.js': 'setTimeout(() => {}, 5000);' },
   env: { HSKILLS_INSTALL_CASES_TIMEOUT_MS: '1000' },
   expect: ['fail install-cases scripts/install/test/run.js'],
 });
-// #387: a unit the harness kills at its limit reports the stages it reached,
-// each with its time, in the check's own output. The fixture harness runs a
-// stalled unit through the real pool, with longer limits while a loaded
-// machine has not yet let it mark its stages.
 const POOL = require('path').join(__dirname, '..', '..', 'install', 'test', 'pool.js');
 module.exports.push({
   name: 'collection check shows a timed-out install unit\'s stages',
@@ -478,8 +415,6 @@ module.exports.push({
   expect: ['fail install-cases scripts/install/test/run.js'],
 });
 
-// #110: membership policy and plugin closure, read from the manifest (#114)
-// and the generated plugin lists (#124).
 const manifest = (core, packs) => ({ 'collection.json': JSON.stringify({ core, packs: packs || {}, expensive: [] }) });
 module.exports.push(
   { name: 'a skill in neither core nor a pack fails', files: tree(skill('skills/core/alpha'), skill('skills/core/beta'), manifest(['skills/core/alpha'])), expect: ['fail pack-membership skills/core/beta/SKILL.md'] },
@@ -495,18 +430,13 @@ module.exports.push(
   { name: 'a quoted key that only starts with paths passes', files: tree(skill('skills/packs/web/alpha', { fm: { "'paths-note'": ' kept' } }), manifest([], { web: ['skills/packs/web/alpha'] })), expect: [] },
   { name: 'a plugin-listed skill without paths passes', files: tree(skill('skills/packs/web/alpha', { fm: { when_to_use: ' "paths: are mentioned here only"' } }), manifest([], { web: ['skills/packs/web/alpha'] })), expect: [] },
 );
-// requiring(dir, id): a skill that requires `id` and names it in its body
 const requiring = (dir, id) => skill(dir, { fm: { metadata: '\n  agent-skills-sync.schema: "1"\n  agent-skills-sync.id: "hissal.hskills/' + dir.split('/').pop() + '"\n  agent-skills-sync.requires: \'["hissal.hskills/' + id + '"]\'' }, body: '# x\n\nLoad hissal.hskills/' + id + ' first.\n' });
 module.exports.push(
   { name: 'a pack requirement in its own pack or core passes', files: tree(requiring('skills/packs/web/alpha', 'beta'), requiring('skills/packs/web/beta', 'gamma'), skill('skills/core/gamma'), manifest(['skills/core/gamma'], { web: ['skills/packs/web/alpha', 'skills/packs/web/beta'] })), expect: [] },
   { name: 'a pack requirement in another pack fails', files: tree(requiring('skills/packs/web/alpha', 'beta'), skill('skills/packs/api/beta'), manifest([], { web: ['skills/packs/web/alpha'], api: ['skills/packs/api/beta'] })), expect: ['fail plugin-requirements skills/packs/web/alpha/SKILL.md'] },
-  // The pack skill's ID slug differs from its callable name, so the core skill
-  // names only the ID and core-names-pack stays out of this case.
   { name: 'a core requirement in a pack fails', files: tree(requiring('skills/core/alpha', 'web-knowledge'), skill('skills/packs/web/beta', { fm: { metadata: '\n  agent-skills-sync.schema: "1"\n  agent-skills-sync.id: "hissal.hskills/web-knowledge"' } }), manifest(['skills/core/alpha'], { web: ['skills/packs/web/beta'] })), expect: ['fail plugin-requirements skills/core/alpha/SKILL.md'] },
   { name: 'an unresolved requirement is skill-requirements, not plugin closure', files: tree(requiring('skills/core/alpha', 'missing'), manifest(['skills/core/alpha'])), expect: ['fail skill-requirements skills/core/alpha/SKILL.md'] },
 );
-// published(lists): generated plugin outputs, written out by hand, for
-// { core: [...], web: [...] } callable-name lists; `plugin-output` compares them.
 const json = (data) => JSON.stringify(data, null, 2) + '\n';
 const published = (lists) => {
   const out = { 'version.txt': '0.1.0\n' };
@@ -531,11 +461,8 @@ module.exports.push(
   { name: 'an onboarding pack of two skills fails plugin output', files: tree(skill('skills/packs/onboarding/alpha'), skill('skills/packs/onboarding/beta'), manifest([], { onboarding: ['skills/packs/onboarding/alpha', 'skills/packs/onboarding/beta'] }), published({ onboarding: ['alpha', 'beta'] })), expect: ['fail plugin-output collection.json'] },
   { name: 'an onboarding pack of one skill passes plugin output', files: tree(skill('skills/packs/onboarding/alpha'), manifest([], { onboarding: ['skills/packs/onboarding/alpha'] }), published({ onboarding: ['alpha'] })), expect: [] },
 );
-// ---- release versions and steering paths (#112) ------------------------------
 module.exports.push(...require('./release-steering-cases')({ skill }));
-// ---- schema examples (#246) ---------------------------------------------------
 module.exports.push(...require('./schema-examples-cases')({ skill }));
-// A new pack reference opens with a Versions line.
 const packRef = (ref) => skill('skills/packs/web/gamma', { body: 'Read [ref](REF.md).\n', files: { 'REF.md': ref } });
 const noted = '# Ref\n\n**Versions.** Run on widget 2.1: every command below.\n\n## One\n';
 const bare = '# Ref\n\n## One\n';

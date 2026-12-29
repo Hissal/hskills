@@ -120,9 +120,6 @@ function main() {
       const project = projectLinks.get(dest);
       if (!project) return true;
       const git = (...args) => execFileSync('git', ['-C', project, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-      // Git supplies the repository prefix in its own spelling. Comparing its
-      // absolute root with a caller path mixes short names or directory aliases.
-      // Keep the final component lexical: an installed link points outside Git.
       const local = path.relative(project, dest);
       if (path.isAbsolute(local) || local === '..' || local.startsWith('..' + path.sep))
         throw new Error('project target is outside project: ' + dest);
@@ -134,7 +131,6 @@ function main() {
       const file = git('rev-parse', '--path-format=absolute', '--git-path', 'info/exclude');
       if (stat(file) && !stat(file).isFile()) throw new Error('git exclude must be a regular file');
       const before = stat(file) ? fs.readFileSync(file, 'utf8') : '';
-      // Exact literal pattern: never hide siblings or take ownership of existing rules.
       const pattern = '/' + relative.replace(/([\\*?\[\] !#])/g, '\\$1');
       if (!before.split(/\r?\n/).includes(pattern)) {
         fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -148,7 +144,6 @@ function main() {
     const steeringEnabled = options['--owner-steering'] || data.ownerSteering;
     const steeringSource = path.join(source, 'steering.md');
     if (steeringEnabled && !fs.statSync(steeringSource).isFile()) throw new Error('steering source must be a file');
-    // Validate the whole desired set before touching any installed link.
     try {
       if (steeringEnabled) {
         data.ownerSteering = true;
@@ -216,7 +211,6 @@ function main() {
     if (!require('./plugin').registration(home, source, command)) { process.exitCode = 1; return; }
   }
   {
-    // A skill conflict still needs guard diagnostics, without installing it.
     const guardCommand = failed ? 'doctor' : command;
     const result = spawnSync(process.execPath, [path.resolve(__dirname, '../../hooks/command-guard/install.js'), '--home', home, ...(fs.existsSync(path.join(source, 'hooks/command-guard/.claude-plugin/plugin.json')) ? ['--source', path.join(source, 'hooks/command-guard'), '--plugin-mode'] : []), ...(guardCommand === 'install' ? [] : ['--' + guardCommand])], { encoding: 'utf8', timeout: 60000 });
     process.stdout.write(result.stdout || ''); process.stderr.write(result.stderr || '');

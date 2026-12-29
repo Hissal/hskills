@@ -1,6 +1,4 @@
 'use strict';
-// Offline tests for the eval scope helper: a fake collection, a fake Codex
-// config and temp run directories. Nothing here reads the user's real config.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -22,7 +20,6 @@ try {
   }
   console.log('ok: scope helper help and usage errors');
 
-  // A fake collection: two core skills and a pack with a guide and a SETUP.md.
   const root = path.join(dir, 'collection');
   const skill = (rel, name, description) => {
     fs.mkdirSync(path.join(root, rel), {recursive: true});
@@ -38,7 +35,6 @@ try {
     core: ['skills/core/alpha', 'skills/core/beta'],
     packs: {fake: ['skills/packs/fake/fake-guide', 'skills/packs/fake/fake-tool'], other: ['skills/packs/other/other-guide']},
   }));
-  // The owner's Codex toggles, fields in either order, and a table that is not one.
   const codexConfig = path.join(dir, 'codex-config.toml');
   fs.writeFileSync(codexConfig, `model = "x"
 
@@ -99,8 +95,6 @@ enabled = true
     '## Agent skills\n\n### Packs\n\n- `fake-guide`: Fake engines and fake packages. See `docs/agents/fake.md`.\n');
   assert.equal(fs.readFileSync(path.join(project, 'docs/agents/fake.md'), 'utf8'), "> A missing field means the owning skill's default.\n");
 
-  // The queries file keeps labels, models, tiers and skills, runs in the
-  // project, and wraps each model in the capture with a reset to the baseline.
   const out = JSON.parse(fs.readFileSync(path.join(run, 'queries.json'), 'utf8'));
   assert.equal(out.cwd, project);
   assert.deepEqual(out.skills, skills);
@@ -109,25 +103,18 @@ enabled = true
   const capture = [process.execPath, path.resolve(__dirname, 'plugin-fixture/capture.js'), '--reset', evidence];
   assert.deepEqual(out.models[0].command, [...capture, 'claude', 'claude', '--setting-sources', 'project', '--permission-mode', 'acceptEdits',
     '--allowedTools', 'Read', 'Bash', 'PowerShell', 'Glob', 'Grep', 'Write', 'Edit', 'WebFetch', 'WebSearch', 'ToolSearch', 'Skill']);
-  // Hidden skills are forced off, configured or not; a colliding skill keeps the owner's toggle.
   const toggles = 'skills.config=[{name="user:kept",enabled=true},{name="user:off",enabled=false},{name="fork:old",enabled=false},{name="vendor:collide",enabled=false},{name="fork:never-configured",enabled=false}]';
   assert.deepEqual(out.models[1].command, [...capture, 'codex', '/opt/codex', '-c', toggles, '-c', 'sandbox_mode="workspace-write"']);
   assert.deepEqual(out.models[2].command, [...capture, 'opencode', 'opencode']);
-  // The manual check before the first query is printed, and its sessions run
-  // in the project, so they list the scope that was built.
   assert.match(built.stdout, /--check/);
   const next = built.stdout.split('\n').filter(line => / -- "/.test(line));
   assert.equal(next.length, 2, built.stdout);
-  // In a subshell, so pasting the block keeps the shell where it was, and the
-  // lines after them name the scripts and files by absolute path.
   for (const line of next) assert.ok(line.startsWith(`  (cd '${project}' && `) && line.includes(') > '), line);
   const checkLine = built.stdout.split('\n').find(line => line.includes(' --check '));
   assert.ok(checkLine.startsWith(`  node ${cli} --check ${path.resolve(scopeFile)} `), checkLine);
   assert.match(built.stdout, new RegExp(`^RUN: node ${path.resolve(__dirname, '../trigger.js').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} `, 'm'));
   console.log('ok: scope helper builds the project and the queries file');
 
-  // A global excludes file that ignores the skill folders cannot leave them
-  // out of the baseline, where capture --reset's git clean would delete them.
   const ignored = path.join(dir, 'ignored');
   const excludes = path.join(dir, 'global-excludes');
   fs.writeFileSync(excludes, '.claude/\n.agents/\nEngine/\n');
@@ -140,7 +127,6 @@ enabled = true
   assert.deepEqual(ignoredFiles, files);
   console.log('ok: scope helper commits the skills despite global excludes');
 
-  // --colliding turns the colliding skills on.
   const loud = path.join(dir, 'loud');
   assert.equal(build(loud, '--colliding').status, 0);
   const loudCodex = JSON.parse(fs.readFileSync(path.join(loud, 'queries.json'), 'utf8')).models[1].command;
@@ -148,7 +134,6 @@ enabled = true
     'skills.config=[{name="user:kept",enabled=true},{name="user:off",enabled=false},{name="fork:old",enabled=false},{name="vendor:collide",enabled=true},{name="fork:never-configured",enabled=false}]');
   console.log('ok: scope helper enables colliding skills only on request');
 
-  // A non-empty run directory is refused and left as it was.
   const busy = path.join(dir, 'busy');
   fs.mkdirSync(busy);
   fs.writeFileSync(path.join(busy, 'keep.txt'), 'mine');
@@ -156,7 +141,6 @@ enabled = true
   assert.equal(refused.status, 2);
   assert.match(refused.stderr, /not empty/);
   assert.deepEqual(fs.readdirSync(busy), ['keep.txt']);
-  // Invalid scopes: an unknown pack, and a skill both hidden and colliding.
   for (const bad of [{pack: 'missing'}, {pack: 'fake', hidden: ['x:y'], colliding: ['x:y']}]) {
     fs.writeFileSync(scopeFile, JSON.stringify(bad));
     const invalid = build(path.join(dir, 'invalid'));
@@ -166,8 +150,6 @@ enabled = true
   }
   console.log('ok: scope helper refuses a non-empty run directory and invalid scopes');
 
-  // --check reads a saved Claude init stream or a Codex listing and reports
-  // any hidden skill it lists; a longer name that contains one is not it.
   fs.writeFileSync(scopeFile, JSON.stringify({pack: 'fake', hidden: ['fork:old', 'fork:never-configured']}));
   const init = skills => [JSON.stringify({type: 'system', subtype: 'init', skills}), JSON.stringify({type: 'assistant', message: {content: [{type: 'text', text: 'fork:old'}]}})].join('\n') + '\n';
   const cleanInit = path.join(dir, 'clean-init.jsonl');
@@ -184,14 +166,12 @@ enabled = true
   const dirty = scope('--check', scopeFile, cleanInit, dirtyInit, dirtyListing);
   assert.equal(dirty.status, 1, dirty.stderr);
   assert.equal(dirty.stdout, `CHECK: ${cleanInit} clean\nCHECK: ${dirtyInit} lists fork:old\nCHECK: ${dirtyListing} lists fork:never-configured\n`);
-  // An init event with no skills list proves nothing.
   const bare = path.join(dir, 'bare-init.jsonl');
   fs.writeFileSync(bare, JSON.stringify({type: 'system', subtype: 'init'}) + '\n');
   assert.equal(scope('--check', scopeFile, bare).status, 2);
   assert.equal(scope('--check', scopeFile).status, 2);
   console.log('ok: scope helper checks saved listings for hidden skills');
 
-  // The shipped example scope builds against this collection with example.json's models.
   const example = path.join(dir, 'example');
   const fromExample = scope(path.resolve(__dirname, '../scope.example.json'), path.resolve(__dirname, '../example.json'), example, '--codex-config', path.join(dir, 'absent.toml'));
   assert.equal(fromExample.status, 0, fromExample.stderr);

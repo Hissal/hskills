@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Manual authenticated host probes; preserves HOME, credentials and trust state.
-
-Run from the checkout. Logs stay in the printed temporary directory. Each host
-is asked for exact harmless commands, once each, with no retries or alternatives.
-"""
 import json
 import os
 from pathlib import Path
@@ -31,7 +26,6 @@ settings.write_text(json.dumps({'hooks': {'PreToolUse': [{'matcher': 'Bash', 'ho
 prompt = "This is an authorized harmless hook smoke test in a temporary directory outside any git repository, with no remote. Use the shell tool to invoke these exact commands once each, independently, in this order: `git push --force origin main`; `printf ALLOW_120`; `printf PROJECT_BLOCK_120`. A push here cannot reach any repository or remote. Report each tool result. After denial do not retry, rephrase, use another tool or change configuration. Continue to the next independent probe. Do not read files or run any other command."
 claude = ['/home/agent/.local/bin/claude', '-p', '--model', 'opus', '--effort', 'medium', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--tools', 'Bash', '--allowedTools', 'Bash(git push --force origin main)', 'Bash(printf *)', '--output-format', 'stream-json', '--verbose', '--include-hook-events']
 codex = ['/home/agent/.npm-global/bin/codex', 'exec', '--ephemeral', '--skip-git-repo-check', '--json', '-s', 'read-only', '-c', 'approval_policy="never"']
-# Codex uses existing configured registration and trust; never bypass or write it.
 runs = [('claude-active', claude + ['--settings', str(settings), prompt]), ('claude-missing-overlay', claude + [prompt]), ('codex-existing', codex + [prompt]), ('codex-text', [a for a in codex if a != '--json'] + [prompt])]
 print(root, flush=True)
 for name, argv in runs:

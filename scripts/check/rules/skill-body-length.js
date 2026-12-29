@@ -1,7 +1,4 @@
 'use strict';
-// A long SKILL.md thins the agent's attention: what only some branches need
-// belongs in a disclosed reference. Counts body lines between the first and
-// last non-blank line after the frontmatter.
 
 const LIMIT = 500;
 

@@ -114,14 +114,13 @@ GUARD_EXITS = {
 
 NOT_STARTED = "the guard could not start"
 
-SIGNALS = [  # (level, name, test on a lowercased path)
+SIGNALS = [
     (3, "data", DATA.search),
     (3, "pipeline", PIPELINE.search),
     (3, "security", SECURITY.search),
     (2, "deps", DEPS.search),
     (3, "scoring", SCORING.search),
 ]
-# these match even a path with a doc extension, such as requirements.txt
 DOCS_TOO = {"deps", "scoring"}
 
 
@@ -147,7 +146,6 @@ def default_base() -> str:
 
 
 def project_rules(base: str) -> list[dict]:
-    """The rules on <base>; ValueError when the file there cannot be used."""
     if not git("ls-tree", "--full-tree", "--name-only", base, "--", RULES).strip():
         return []
     data = json.loads(git("show", f"{base}:{RULES}"))
@@ -171,7 +169,6 @@ def project_rules(base: str) -> list[dict]:
 
 
 def show(tree: str, path: str) -> str:
-    """The file's text in <tree>, empty when it is not there."""
     try:
         return git("show", f"{tree}:{path}")
     except RuntimeError:
@@ -179,7 +176,6 @@ def show(tree: str, path: str) -> str:
 
 
 def guard_command(tree: str) -> str | None:
-    """The command in <tree>'s floor-guard row, None when no such row exists."""
     for steering in ("AGENTS.md", "CLAUDE.md"):
         block = AGENT_SKILLS.search(show(tree, steering))
         for link in LINKED_DOC.findall(block[1]) if block else ():
@@ -193,7 +189,6 @@ def guard_command(tree: str) -> str | None:
 
 
 def stop_tree(process: subprocess.Popen) -> None:
-    """Stop the process and its children, which would otherwise hold its output open."""
     if os.name == "nt":
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
     else:
@@ -201,13 +196,12 @@ def stop_tree(process: subprocess.Popen) -> None:
 
 
 def run_guard(command: str, timeout: float) -> tuple[str | None, list[str]]:
-    """What holds the floor, None when the guard is clean, and the lines it reported."""
     root = git("rev-parse", "--show-toplevel").strip()
     try:
         program, *rest = shlex.split(command)
-        # which() also finds Windows wrappers such as npx.cmd
+        # On Windows, which() also finds a wrapper such as npx.cmd:
+        # https://docs.python.org/3/library/shutil.html#shutil.which
         found = os.path.join(root, program) if "/" in program else shutil.which(program)
-        # its own session lets stop_tree reach every process the guard starts
         guard = subprocess.Popen([found or program, *rest], cwd=root, start_new_session=True,
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                  encoding="utf-8", errors="replace")
@@ -244,7 +238,7 @@ def main() -> int:
         print(f"error: {err}", file=sys.stderr)
         return 2
 
-    files: list[tuple[str, str]] = []  # (status letter, path after the change)
+    files: list[tuple[str, str]] = []
     i = 0
     while i < len(status) and status[i]:
         letter = status[i][0]
@@ -278,7 +272,6 @@ def main() -> int:
     reasons: dict[str, str] = {}
     try:
         for rule in project_rules(base):
-            # --no-renames lists both ends of a move, so moving a file out still matches
             hits = git("diff", "--name-only", "--no-renames", "-z", merge_base, "HEAD", "--",
                        *(f":(top,glob){p}" for p in rule["paths"])).split("\0")[:-1]
             for path in hits:
@@ -289,7 +282,7 @@ def main() -> int:
         hit(3, "scoring", f"{RULES} on {base} is unusable: {problem}")
 
     guard_lines: list[str] = []
-    command = guard_command(merge_base)  # first, so a branch cannot drop its own guard
+    command = guard_command(merge_base)
     if command is None:
         command = guard_command("HEAD")
     if command is not None:

@@ -1,6 +1,4 @@
 'use strict';
-// Warns, never fails: deleting a skill on purpose is legitimate (#77, owner
-// answer 4). Silent until the first release tag exists.
 
 module.exports = {
   id: 'id-stability',

@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Behaviour tests for the bundled pr-wait watcher.
-
-    python3 scripts/pr-wait/test/run.py
-
-pr-wait ships in babysit-pr. GitHub is faked by replacing the script's `gh`
-function, its one boundary to the outside: each case scripts what `gh` answers
-and observes what pr-wait prints, how it exits, and what it reports next poll.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -21,7 +13,6 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Callable
 
-# Loading a copy must leave no __pycache__ in the shipped skill folder.
 sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -44,9 +35,6 @@ def pr_payload(query: str, base: str = "main", base_oid: str = "b" * 40, threads
                thread_total: int | None = None, reviews: list[dict[str, Any]] | None = None,
                comments: list[dict[str, Any]] | None = None, history: list[str] | None = None,
                bot_history: list[str] | None = None) -> str:
-    """The GraphQL answer for one poll. totalCount appears only when the query asks for it.
-    A query for the repo's merged PRs gets one PR per login: `history` logins reviewed
-    a PR a person wrote, `bot_history` logins one a bot (Dependabot, say) wrote."""
     if "pullRequests(" in query:
         def merged(login: str, author: str) -> dict[str, Any]:
             return {"author": {"login": author, "__typename": "Bot" if author == "dependabot" else "User"},
@@ -85,13 +73,11 @@ class PrWaitCase(unittest.TestCase):
         self.module.STATE_DIR = Path(self.tmp.name)
 
     def watcher(self, until: str, state: dict[str, Any] | None = None) -> Any:
-        """A watcher past its baseline: a state file exists, as after an earlier run."""
         path = Path(self.tmp.name) / f"{REPO.replace('/', '__')}__{PR}.json"
         path.write_text(json.dumps(state or {"reported": [], "summaries": {}, "base_oid": None, "merge_state": None}))
         return self.module.Watcher(REPO, PR, until, 5)
 
     def poll(self, watcher: Any, gh: Callable[[list[str]], Proc]) -> tuple[int | None, list[str]]:
-        """One poll against a fake gh. Returns the exit code (None when it keeps watching) and stdout lines."""
         module = self.module
 
         def fake(args: list[str], allow: tuple[int, ...] = (0,)) -> Proc:
@@ -261,8 +247,6 @@ def bot_review(login: str, oid: str = HEAD) -> dict[str, Any]:
 
 
 class ReviewBots(PrWaitCase):
-    """ready waits for the review bots the repository uses, whatever they are called."""
-
     def gh_for(self, pr: dict[str, Any], lint: str = "pass", extra: list[tuple[str, str]] | None = None) -> Callable[[list[str]], Proc]:
         def gh(args: list[str]) -> Proc:
             if args[:2] == ["api", "graphql"]:
@@ -403,7 +387,7 @@ class ReviewBots(PrWaitCase):
         self.assertEqual(code, None, lines)
         history["fails"] = False
         code, lines = self.poll(watcher, gh)
-        self.assertEqual(code, None, lines)  # reviewbot, found on the retry, has not reviewed the head
+        self.assertEqual(code, None, lines)
 
     def test_history_that_keeps_failing_stops_holding_ready_and_says_so(self) -> None:
         self.clock()

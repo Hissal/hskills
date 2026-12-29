@@ -1,5 +1,4 @@
 'use strict';
-// Offline verification: only build candidates and apply their updaters in memory.
 require('release-please');
 const fs = require('fs');
 const assert = require('assert/strict');

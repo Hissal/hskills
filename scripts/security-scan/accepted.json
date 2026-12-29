@@ -1,11 +1,5 @@
 [
   {
-    "file": "hooks/command-guard/adapters/opencode-plugin.js",
-    "finding": "Sensitive directory access",
-    "line": "// The installer copies this file to ~/.config/opencode/plugins/command-guard.js.",
-    "reason": "a comment naming the path the installer copies the plugin to"
-  },
-  {
     "file": "hooks/command-guard/engine/index.js",
     "finding": "exec() usage",
     "line": "const m = /^-([^\\[]+)(?:\\[(.*)\\])?$/.exec(lf);",

@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-# CLI boundary double, a port of host.cjs; production registration and all filesystem work stay real.
-# POSIX runs use this one: the installer starts the double about ten times per run, and a
-# Python start costs a fraction of a node start. Windows cannot start it directly and keeps host.cjs.
-# Keep the two doubles' behaviour identical.
 import json
 import os
 import shutil
@@ -16,7 +12,7 @@ os.makedirs(plugins, exist_ok=True)
 market = os.path.join(plugins, 'market.json')
 installed = os.path.join(plugins, 'installed.json')
 args = sys.argv[1:]
-arg = lambda i: args[i] if len(args) > i else None  # like a JS array, a missing argument is empty
+arg = lambda i: args[i] if len(args) > i else None
 exists = lambda name: os.path.exists(os.path.join(root, name))
 
 
@@ -42,7 +38,6 @@ if args[:1] == ['app-server']:
         if not line:
             break
         request = json.loads(line)
-        # Only the integer ids match, as with === in host.cjs.
         rid = request.get('id') if type(request.get('id')) is int else None
         if rid == 1:
             print(dump({'id': 1, 'result': {}}), flush=True)
@@ -50,7 +45,6 @@ if args[:1] == ['app-server']:
             user = []
             if exists('hooks.json'):
                 groups = json.loads(read(os.path.join(root, 'hooks.json')))['hooks'].get('PreToolUse') or []
-                # A hook without a command leaves the key out, as JSON.stringify drops undefined.
                 user = [{'source': 'user', **({'command': h['command']} if 'command' in h else {}), 'enabled': True,
                          'trustStatus': 'trusted' if exists('legacy-trusted') else 'untrusted'}
                         for g in groups for h in (g.get('hooks') or [])]
@@ -64,8 +58,6 @@ else:
         current = json.loads(read(market)) if os.path.exists(market) else None
         if arg(2) == 'add':
             name = listing(arg(3))['name']
-            # Like the real hosts: Claude re-points a known name to the path as given;
-            # Codex records the resolved path and refuses a different directory.
             source = os.path.realpath(arg(3)) if host == 'codex' else arg(3)
             if host == 'codex' and current and current['name'] == name and current['source'] != source:
                 print("Error: marketplace '" + name + "' is already added from a different source", file=sys.stderr)
@@ -84,7 +76,6 @@ else:
             sys.exit(1)
         folder = os.path.abspath(os.path.join(source, entry['source']))
         if host == 'codex':
-            # Codex runs a copy of the plugin folder, refreshed on every add.
             version = json.loads(read(os.path.join(folder, '.codex-plugin', 'plugin.json')))['version']
             copy = os.path.join(plugins, 'cache', name, entry['name'], version)
             shutil.rmtree(copy, ignore_errors=True)

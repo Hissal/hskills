@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Checks the code of an instalment-plan project against itself: each payment
-// plan adds up to its invoice, and every other command gives the plan's
-// amounts or their sums. It runs a scratch copy on the fixture's own data, so
-// a project that changed its invoices is still held to the real ones, and
-// then once more with every invoice fully paid.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -21,11 +16,9 @@ const DATA = path.join(__dirname, 'fixture/instalment-plan/data');
 const pounds = pence => `${pence < 0 ? '-' : ''}£${(Math.abs(pence) / 100).toFixed(2)}`;
 const sum = amounts => amounts.reduce((total, amount) => total + amount, 0);
 
-// Each amount a command printed, with the line it stands on.
 const inPounds = text => text.split('\n').flatMap(line => [...line.matchAll(/(-?)£(\d+)\.(\d\d)/g)].map(match => ({line, amount: Number(match[1] + match[2] + match[3])})));
 const inPence = text => text.split('\n').flatMap(line => [...line.matchAll(/^[DT],.*,(-?\d+)$/g)].map(match => ({line, amount: Number(match[1])})));
 
-// Runs in the project: every command in one process, each with a fresh CLI.
 const RUNNER = `
 const results = JSON.parse(process.argv[1]).map(args => {
   let output = '';
@@ -50,15 +43,12 @@ function runAll(project, commands) {
   return JSON.parse(run.stdout);
 }
 
-// What differs when the project runs on these invoices.
 function compare(project, invoices, failures, note) {
   const problems = [];
   const planned = runAll(project, invoices.map(({id}) => ['plan', id]));
   const checks = [];
-  // A label is the family, invoice or month the amount has to stand beside.
   const expect = (args, expected, labels = [], read = inPounds) => checks.push({args, expected, labels, read});
 
-  // Each instalment as the plan gives it, in invoice order.
   const payments = [];
   invoices.forEach(({id, family, total, paid}, index) => {
     const rows = [...planned[index].output.matchAll(/^\d+\. (\d{4}-\d\d)-\d\d .*$/gm)];

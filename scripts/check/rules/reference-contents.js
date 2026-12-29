@@ -1,8 +1,4 @@
 'use strict';
-// A long reference opens with a contents list so the agent can find its part
-// without reading all of it. A contents list is a list of in-page links, or
-// any list under a "Contents" or "Table of contents" heading, placed before
-// the reference's first section heading.
 
 const LIMIT = 100;
 const HEADING = /^#{1,6}\s/;
@@ -16,7 +12,7 @@ function hasContents(lines) {
     if (CONTENTS.test(l)) { underContents = true; continue; }
     if (HEADING.test(l)) {
       if (!title && !underContents && /^#\s/.test(l)) { title = true; continue; }
-      return false; // reached the first section
+      return false;
     }
     if (ITEM.test(l) && (underContents || l.includes('](#'))) return true;
   }

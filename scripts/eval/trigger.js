@@ -12,14 +12,11 @@ function flags(model, prompt) {
   if (model.harness === 'codex') return ['exec', '--json', '--model', model.model, '--', prompt];
   return ['run', '--format', 'json', '--model', model.model, '--', prompt];
 }
-// A query's prompt and required answer text are one value, or one per harness
-// (a user-invoked skill is typed /name on Claude and $name on Codex).
 function forHarness(value, harness) {
   return value === undefined || typeof value === 'string' || Array.isArray(value) ? value : value[harness];
 }
-// The script a PowerShell invocation runs: pwsh or powershell (any path,
-// optional .exe), then only -NoLogo or -NoProfile, then -Command or -c and
-// the script as the last word. Mirrors codex-rs extract_powershell_command.
+// Codex also takes the word after -Command or -c as the script:
+// https://github.com/openai/codex/blob/6ff1e1ca3b30fc8b914720681fcf5fe62e95f856/codex-rs/shell-command/src/powershell.rs#L43-L68
 function powershellScript(command) {
   const words = shellWords(command);
   if (!words || words.length < 3) return null;
@@ -29,13 +26,6 @@ function powershellScript(command) {
   return i === words.length - 2 && /^-(?:command|c)$/i.test(words[i]) ? words[i + 1] : null;
 }
 function slashed(text) { return text.replace(/\\+/g, '/'); }
-// Only successful plain reads of plain paths (one, or several joined by ; or
-// &&), one path the installed entry point, count: cat, optionally wrapped in
-// bash -lc '...', or under PowerShell Get-Content or its aliases gc, type
-// and cat, with no options but -Raw and -LiteralPath or -Path before a
-// path. The other steps of a compound command may instead be read-only
-// commands (readOnlyStep). Prose, filename searches and other commands merely
-// mentioning it do not.
 function plainRead(command, readName) {
   const path = '[\'"]?[^\'"\\s;&|<>$`()]+[\'"]?';
   let script = command;
@@ -48,44 +38,21 @@ function plainRead(command, readName) {
   return steps.some(step => reader.test(step) && step.split(/\s+/).slice(1).some(arg => slashed(arg.replace(/['"]/g, '')).endsWith('/skills/' + readName + '/SKILL.md'))) &&
     steps.every(step => reader.test(step) || readOnlyStep(step));
 }
-// A step of a compound read other than the plain read: a command early stop
-// treats as a read, with nothing that could hide a write from that check (a
-// pipe, redirect, background job, expansion, substitution, quoting, escape,
-// group, shell keyword, exit, prefix (sudo, env, VAR=x), command runner or
-// script interpreter, or an option before a checked subcommand).
 const HIDES = /^(?:if|then|else|elif|fi|for|while|until|do|done|case|esac|function|select|!|\[\[|exit|return|sudo|env|time|nohup|command|eval|exec|source|\.|xargs|bash|sh|zsh|pwsh|powershell|cmd|invoke-expression|iex|node|deno|python3?|py|ruby|perl|php)$/i;
 function readOnlyStep(step) {
   const words = step.trim().split(/\s+/);
   const program = words[0].split(/[\\/]/).pop().toLowerCase().replace(/\.(?:exe|cmd|bat|ps1)$/, '');
   return !/[|&<>$`()'"\\{}]/.test(step) && !HIDES.test(program) && !words[0].includes('=') && !(SUBCOMMANDS[program] && /^-/.test(words[1] || '')) && !mutating(step);
 }
-// Early stop. A session ends as soon as its firing is known:
-// - fired: at the observed skill's load (Claude: its Skill call's successful
-//   result; Codex: the completed read; OpenCode: the completed skill call);
-// - not fired: at the first write or edit, web call, or mutating or
-//   long-running shell command, or at the tool call at index BUDGET (the
-//   25th), when no load came first.
-// Across 453 real sessions the latest first load was the call at index 17,
-// and only Read, Bash, Glob and Grep calls ever came before a late load: reads,
-// searches, lists and other commands go on and count toward the budget. A
-// stop waits until the calls issued with the trigger have been seen, and on
-// Codex until no read of the skill's folder is still running, so a load sent
-// alongside a write still counts. A query with `says` needs the final answer
-// and runs to the end. An error seen before the stop is inconclusive.
 const BUDGET = 24;
 const SETTLE_MS = 2000;
 const TIMEOUT_MS = 120000;
 const CAP = 16 * 1024 * 1024;
-// How long a wrapper may take to stop itself before it is killed; tests
-// shorten it.
 const STOP_GRACE_MS = Number(process.env.TRIGGER_EVAL_STOP_GRACE_MS) || 30000;
 const KILL_GRACE_MS = 5000;
 const NULL_TARGET = /^(?:\/dev\/null|\$null|nul)$/i;
-// Programs that change files, build, test, install, run a project or reach
-// the web.
 const MUTATING = new Set(['rm', 'rmdir', 'del', 'erase', 'rd', 'mv', 'move', 'cp', 'copy', 'xcopy', 'robocopy', 'mkdir', 'md', 'touch', 'tee', 'ln', 'chmod', 'chown', 'truncate', 'dd', 'install', 'patch', 'curl', 'wget', 'make', 'cmake', 'msbuild', 'gradle', 'gradlew', 'mvn', 'docker', 'pytest', 'unity', 'npx', 'bunx', 'pnpx',
   'set-content', 'add-content', 'out-file', 'new-item', 'ni', 'remove-item', 'ri', 'move-item', 'mi', 'copy-item', 'cpi', 'rename-item', 'rni', 'clear-content', 'set-itemproperty', 'start-process', 'saps', 'invoke-webrequest', 'iwr', 'invoke-restmethod', 'irm', 'expand-archive', 'compress-archive']);
-// Programs whose listed subcommands do so; their other subcommands only read.
 const PACKAGES = /^(?:add|build|ci|create|dlx|exec|i|init|install|link|publish|rebuild|remove|rm|run|run-script|start|t|test|uninstall|un|up|update|upgrade|x)$/;
 const SUBCOMMANDS = {
   git: /^(?:add|am|apply|checkout|cherry-pick|clean|clone|commit|fetch|init|merge|mv|pull|push|rebase|reset|restore|revert|rm|stash|switch)$/,
@@ -96,16 +63,12 @@ const SUBCOMMANDS = {
   pip: /^(?:install|uninstall)$/, pip3: /^(?:install|uninstall)$/,
   uv: /^(?:add|lock|pip|remove|run|sync)$/, poetry: /^(?:add|install|lock|remove|run|update)$/,
 };
-// The script a shell command runs: Codex wraps it in bash -lc or pwsh -Command.
 function script(command) {
   const words = shellWords(command);
   if (words?.length === 3 && /^(?:bash|sh|zsh)$/.test(words[0].split(/[\\/]/).pop()) && /^-l?c$|^-cl$/.test(words[1])) return words[2];
   return powershellScript(command) ?? command;
 }
-// Whether a shell script changes files, builds, tests, installs, runs a
-// project or reaches the web; reads, searches and lists do not.
 function mutating(text) {
-  // Quoted text is one word whose metacharacters do nothing.
   let plain = '';
   let quote = '';
   for (const c of text) {
@@ -127,8 +90,6 @@ function mutating(text) {
 }
 const CLAUDE_WRITES = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 const OPENCODE_WRITES = new Set(['write', 'edit', 'patch', 'multiedit', 'apply_patch']);
-// Whether a tool call stops a session that has not loaded the skill: a write
-// or edit, a web call, or a mutating or long-running command.
 function stops(harness, call) {
   if (harness === 'claude') {
     if (CLAUDE_WRITES.has(call.name)) return true;
@@ -145,8 +106,6 @@ function stops(harness, call) {
   }
   return false;
 }
-// Reads one session's JSONL events as they arrive. `outcome` is set once the
-// firing is known; `pending` holds a stop waiting for the calls issued with it.
 function observer(harness, skill, says) {
   const readName = skill.readName || skill.name;
   const folder = '/skills/' + readName + '/';
@@ -158,37 +117,28 @@ function observer(harness, skill, says) {
   let calls = 0;
   let events = 0;
   const finish = outcome => { state.outcome ||= outcome; };
-  // A tool call's index, or -1 when it was already counted (Codex reports a
-  // call when it starts and again when it completes, under one id).
+  // Codex reports a call when it starts and again when it completes, under one id:
+  // https://github.com/openai/codex/blob/6ff1e1ca3b30fc8b914720681fcf5fe62e95f856/codex-rs/exec/src/event_processor_with_jsonl_output.rs#L327-L341
   const count = id => {
     if (id !== undefined) { if (seen.has(id)) return -1; seen.add(id); }
     return calls++;
   };
-  // A tool call that is not the load stops the session when it is a trigger
-  // or past the budget.
   const other = (index, trigger, batch) => {
     if (index < 0 || says || state.fired || state.pending) return;
     if (trigger || index >= BUDGET) state.pending = {batch};
   };
-  // The batch an event belongs to: the calls a model issues together.
   function batchOf(e) {
     events++;
-    // Claude: parallel calls arrive as one assistant message, possibly split across events.
     if (harness === 'claude') return e.type === 'assistant' && e.message?.id !== undefined ? 'message ' + e.message.id : '#' + events;
-    // OpenCode: a step's calls are all reported before its step_finish.
     if (harness === 'opencode') return e.type === 'step_finish' ? '#' + events : 'step';
-    // Codex: parallel calls start one after another.
     return e.type === 'item.started' ? 'started' : '#' + events;
   }
   function push(e) {
     const batch = batchOf(e);
-    // The first event after the trigger's batch decides the stop.
     if (state.pending && !state.pending.waitFor && state.pending.batch !== batch && settle()) return;
     if (e.type === 'error' || e.type === 'turn.failed' || e.is_error || e.permission_denials?.length || e.type === 'permission_denied') return finish('inconclusive');
     if (harness === 'claude') {
       if (e.type === 'result' && e.subtype === 'success') { state.complete = true; state.answer = e.result || ''; }
-      // An errored Skill call leaves firing unobservable; other tools' errors
-      // (a failed ls of a missing folder) are not evidence either way.
       for (const block of e.message?.content || []) {
         if (block.type === 'tool_use') {
           const index = count(block.id);
@@ -222,7 +172,6 @@ function observer(harness, skill, says) {
         else other(index, stops(harness, item), batch);
         if (e.type === 'item.completed' && item.type === 'command_execution') {
           reading.delete(item.id);
-          // A failed command is evidence only when it names the entry point's folder.
           if (item.status !== 'completed' || item.exit_code !== 0) { if (names) return finish('inconclusive'); }
           else if (plainRead(item.command || '', readName) && outputNames(item.aggregated_output, readName)) {
             state.fired = true;
@@ -234,9 +183,6 @@ function observer(harness, skill, says) {
     if (state.fired) state.pending = null;
     if (state.pending?.waitFor) settle();
   }
-  // Decides a pending stop: it takes effect once the reads of the skill's
-  // folder already running when it was decided (Codex) have ended without
-  // a load. Returns whether the session stopped.
   function settle() {
     if (!state.pending || state.outcome) return false;
     state.pending.waitFor ??= new Set(reading);
@@ -251,7 +197,6 @@ function observer(harness, skill, says) {
     try { e = JSON.parse(text); } catch { return finish('inconclusive'); }
     push(e);
   }
-  // The verdict once the session has ended.
   function result(run) {
     if (state.outcome) return state.outcome;
     if (run.error || run.status !== 0 || !state.complete) return 'inconclusive';
@@ -266,18 +211,11 @@ function outputNames(output, readName) {
   const lines = (output || '').split(/\r?\n/);
   return lines.includes('---') && lines.includes('name: ' + readName);
 }
-// Kills a session's whole process tree: its process group on POSIX (the
-// session is spawned detached, so it leads one), taskkill /T /F on Windows.
 function killTree(child, signal = 'SIGTERM') {
   if (child.pid === undefined) return;
   if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {stdio: 'ignore', windowsHide: true});
-  else try { process.kill(-child.pid, signal); } catch { /* already gone */ }
+  else try { process.kill(-child.pid, signal); } catch {}
 }
-// Runs one session, feeding its stdout to the observer as it arrives. Once the
-// outcome is known (and the query has no `says`), the session is stopped. A
-// wrapper that sets up its own stop (the evidence capture) gets a stop file
-// so it can record and reset before exiting; any other command has its
-// process tree killed. Resolves when the session has exited.
 function runSession(argv, cwd, watch, stoppable) {
   return new Promise(resolve => {
     const control = fs.mkdtempSync(path.join(os.tmpdir(), 'trigger-eval-'));
@@ -290,10 +228,6 @@ function runSession(argv, cwd, watch, stoppable) {
     let closed = false;
     const child = spawn(argv[0], argv.slice(1), {cwd, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true, env: {...process.env, TRIGGER_EVAL_STOP: stopFile}});
     current = () => end();
-    // A wrapper names the process groups it started its command in after its
-    // own pid in `<stop>.wrapper`; on POSIX they are outside the wrapper's
-    // group, so killing the wrapper alone would orphan the harness. Windows'
-    // taskkill /T already follows the tree.
     const groups = () => {
       if (process.platform === 'win32') return [];
       try { return fs.readFileSync(stopFile + '.wrapper', 'utf8').trim().split(/\s+/).slice(1).map(Number).filter(pid => Number.isInteger(pid) && pid > 1); }
@@ -301,7 +235,7 @@ function runSession(argv, cwd, watch, stoppable) {
     };
     const killAll = signal => {
       killTree(child, signal);
-      for (const pid of groups()) try { process.kill(-pid, signal); } catch { /* already gone */ }
+      for (const pid of groups()) try { process.kill(-pid, signal); } catch {}
     };
     const force = () => {
       killAll('SIGTERM');
@@ -345,7 +279,6 @@ function runSession(argv, cwd, watch, stoppable) {
     child.stdin.on('error', () => {});
     child.stdin.end();
     later(TIMEOUT_MS, () => { run.error ??= new Error(`timed out after ${TIMEOUT_MS} ms`); end(); });
-    // Once the leader has exited, kill what is left of its group.
     child.on('exit', () => { if (ending && process.platform !== 'win32') killTree(child, 'SIGKILL'); });
     const done = status => {
       if (closed) return;
@@ -361,7 +294,6 @@ function runSession(argv, cwd, watch, stoppable) {
     child.on('close', status => done(status));
   });
 }
-// The running session's stop, for an interrupt of the evaluator itself.
 let current = null;
 let interrupted = false;
 async function main() {
@@ -432,6 +364,5 @@ async function main() {
   }
   process.exitCode = uncertain ? 2 : failed ? 1 : 0;
 }
-// An interrupted evaluator stops the running session before it exits.
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { interrupted = true; current?.(); setTimeout(() => process.exit(2), STOP_GRACE_MS + KILL_GRACE_MS + 1000).unref(); });
 main().catch(error => { console.error(`ERROR: ${error.message}`); process.exitCode = 2; });

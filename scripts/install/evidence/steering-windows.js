@@ -1,7 +1,4 @@
 'use strict';
-// Manual Windows owner-steering evidence (#119). Real installer, disposable homes
-// and a fixture source; never touches the real home. The copy arm injects EPERM
-// for file symlinks (fixture-injected, not an actual OS refusal).
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -30,12 +27,10 @@ function run(arm, home, args, nodeArgs = []) {
   return r;
 }
 const record = home => JSON.parse(fs.readFileSync(path.join(home, '.hskills/install.json'), 'utf8'));
-// Targets come from the record, so added steering targets are covered unchanged.
 const dests = home => record(home).steering.map(e => e.path);
 const claudeTarget = home => path.join(home, '.claude/CLAUDE.md');
 const linkType = p => spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-Item -LiteralPath $env:STEER).LinkType'], { encoding: 'utf8', env: { ...process.env, STEER: p } }).stdout.trim() || 'File';
 
-// 1. Actual file symlinks (Developer Mode permits them), then a rerun without the flag.
 const linkHome = path.join(root, 'link-home');
 run('link', linkHome, ['install', '--owner-steering']);
 const linked = record(linkHome);
@@ -49,7 +44,6 @@ assert.equal(record(linkHome).ownerSteering, true);
 assert.deepEqual(record(linkHome).steering, linked.steering);
 run('link', linkHome, ['doctor']);
 
-// 2. An unrecorded file is a conflict and survives.
 const conflictHome = path.join(root, 'conflict-home');
 fs.mkdirSync(path.join(conflictHome, '.claude'), { recursive: true });
 fs.writeFileSync(claudeTarget(conflictHome), 'mine\n');
@@ -58,7 +52,6 @@ assert.notEqual(conflict.status, 0);
 assert.match(conflict.stdout, /CONFLICT unrecorded steering target/);
 assert.equal(fs.readFileSync(claudeTarget(conflictHome), 'utf8'), 'mine\n');
 
-// 3. Fixture-injected file-link refusal: exclusive copies, then drift on a copy edit.
 const copyHome = path.join(root, 'copy-home');
 run('copy', copyHome, ['install', '--owner-steering'], ['--require', preload]);
 assert.ok(record(copyHome).steering.length >= 2 && record(copyHome).steering.every(e => e.type === 'copy'));
@@ -67,7 +60,6 @@ for (const p of dests(copyHome)) {
   assert.equal(fs.readFileSync(p, 'utf8'), 'fixture steering\n');
 }
 run('copy', copyHome, ['doctor']);
-// Edit every copy but the first, so each later target reports its own drift.
 const edited = dests(copyHome).slice(1);
 for (const p of edited) fs.writeFileSync(p, 'local edit\n');
 const drift = run('copy', copyHome, ['doctor']);

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Read host plugin hook origin, effective cached path and trust; never approve."""
 import os,json,subprocess,pathlib,threading,sys
 r=pathlib.Path(sys.argv[1]);env={**os.environ,'HOME':str(r/'home'),'CODEX_HOME':str(r/'home/.codex')}
 a=['/home/agent/.npm-global/bin/codex','app-server','--stdio']

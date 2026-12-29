@@ -21,8 +21,6 @@ function block(raw, lines) {
   return text;
 }
 
-// Metadata rejects malformed/non-string scalars; listing text keeps its legacy
-// best-effort fallback so a broken quote does not hide idle cost.
 function read(raw, policy = 'reject') {
   const parsed = scalar(raw);
   if (typeof parsed === 'string' || policy === 'reject') return typeof parsed === 'string' ? parsed : null;

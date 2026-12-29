@@ -1,10 +1,4 @@
 'use strict';
-// Reads the skills at the last release tag from git history, for checks that
-// compare the working tree with the last release (#77, owner answer 4), and
-// the skill names every release tag carried (#112).
-// A release tag is release-please's `v<version>`; the last one is the nearest
-// reachable from HEAD. No tag (before the first release, or a checkout
-// without tags) yields null.
 
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -18,9 +12,6 @@ function git(root, args, input) {
   return spawnSync('git', args, { cwd: root, input, maxBuffer: 1 << 30 });
 }
 
-// Returns null, or { tag, skills: [{ dir, skillMd, id }], paths } for every
-// skill at the tag carrying a valid ID; `paths` is the set of every file under
-// skills/ at the tag.
 function lastRelease(root) {
   const describe = git(root, ['describe', '--tags', '--abbrev=0', '--match', RELEASE_TAG, 'HEAD']);
   if (describe.status !== 0) return null;
@@ -32,7 +23,6 @@ function lastRelease(root) {
   const paths = [...all].filter((f) => /^skills\/(.+\/)?SKILL\.md$/.test(f));
   if (!paths.length) return { tag, skills: [], paths: all };
 
-  // one cat-file process for every SKILL.md: "<oid> <type> <size>\n<content>\n"
   const cat = git(root, ['cat-file', '--batch'], paths.map((p) => tag + ':' + p).join('\n') + '\n');
   if (cat.status !== 0) throw new Error('git cat-file failed at ' + tag + ': ' + cat.stderr.toString('utf8').trim());
   const out = cat.stdout;
@@ -51,9 +41,6 @@ function lastRelease(root) {
   return { tag, skills, paths: all };
 }
 
-// Map of skill folder name to the latest release tag carrying it, over every
-// release tag (not only the last), so a name removed in one release and
-// reintroduced after the next is still known. Names only: one ls-tree per tag.
 function releasedNames(root) {
   const names = new Map();
   const tags = git(root, ['tag', '--list', '--sort=v:refname', RELEASE_TAG]);

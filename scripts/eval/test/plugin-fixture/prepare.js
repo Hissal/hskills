@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Writes only into a new disposable directory. Does not install plugins or auth.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

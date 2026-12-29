@@ -55,9 +55,9 @@ publishReport({ github: matchingPullRequest, report: '', status: 0 });
 assert.equal(matchingPullRequest.writes[0].action, 'create');
 console.log('ok: monthly report preserves every drift class and ignores pull requests');
 
-// The real client against a stand-in gh on PATH: node itself under gh's name,
-// because Windows cannot spawn a script without a shell. The preload answers
-// and exits before node reads gh's arguments.
+// Node cannot start a .cmd file on Windows without a shell, so the stand-in gh
+// is node itself:
+// https://nodejs.org/api/child_process.html#spawning-bat-and-cmd-files-on-windows
 function withGh(preload, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendor-gh-'));
   const saved = { PATH: process.env.PATH, NODE_OPTIONS: process.env.NODE_OPTIONS };

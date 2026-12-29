@@ -1,8 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// The gate writer: node scripts/gates/write-gates.js [--help] [root]
-// Writes each skill's Codex and OpenCode gates from its
-// disable-model-invocation (docs/skill-format.md, "Harness gates").
 
 const fs = require('fs');
 const path = require('path');

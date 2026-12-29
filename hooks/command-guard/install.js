@@ -1,8 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Installs a snapshot of the command guard at ~/.agents/command-guard and
-// registers its hooks at user scope. A human runs this; agents do not.
-// Internal delegate of scripts/install/install.js; see docs/user-install.md.
 
 const fs = require('fs');
 const os = require('os');
@@ -48,7 +45,6 @@ function writeJson(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 }
 
-// Replace our PreToolUse group, leaving every other hook as it is.
 function setGroup(config, group) {
   config.hooks = config.hooks || {};
   const rest = [];
@@ -87,7 +83,6 @@ function probe(adapter, tool, command) {
 function doctor(adapters) {
   let ok = true;
   for (const adapter of adapters) {
-    // harmless probes: outside a repository a push fails on its own
     const block = probe(adapter, 'Bash', 'git push --force origin main');
     const allow = probe(adapter, 'Bash', 'git status');
     const blocked = block.status === 0 && /"permissionDecision":"deny"/.test(block.out) && /HUMAN-REQUIRED/.test(block.out);
@@ -99,7 +94,6 @@ function doctor(adapters) {
   return ok;
 }
 
-// Load an OpenCode plugin file and return the hooks its setup registers.
 async function openCodeHooks(file) {
   const copy = path.join(os.tmpdir(), 'command-guard-doctor-' + process.pid + '.mjs');
   fs.copyFileSync(file, copy);
@@ -156,7 +150,6 @@ function uninstall() {
 async function install() {
   const withOpenCode = !args.has('--no-opencode') && fs.existsSync(OPENCODE_DIR);
   const withCodex = !args.has('--no-codex') && fs.existsSync(CODEX_DIR);
-  // Refuse unrecorded destinations before copying or registering anything.
   function copy(file, dest) {
     const content = fs.readFileSync(file, 'base64');
     const previous = record.files.find(f => f.path === dest);

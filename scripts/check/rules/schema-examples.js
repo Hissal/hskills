@@ -1,9 +1,4 @@
 'use strict';
-// A skill that ships a JSON schema as `<dir>/<stem>.schema.json` keeps its
-// examples in `<dir>/<stem>-examples/*.json` (#246). Every example must
-// validate against the schema, and the schema may use only the keyword subset
-// scripts/check/json-schema.js implements. An examples folder with no schema
-// beside it fails, so renaming a schema cannot silently stop the validation.
 
 const path = require('path');
 const { unsupported, validate } = require('../json-schema');
@@ -38,7 +33,7 @@ module.exports = {
         continue;
       }
       const schema = schemas.get(schemaFile);
-      if (!schema) continue; // the schema's own finding says why
+      if (!schema) continue;
       const parsed = parse(c, file);
       if (parsed.error) { out.push({ file, message: 'example is not valid JSON: ' + parsed.error }); continue; }
       const problems = validate(schema, parsed.value);

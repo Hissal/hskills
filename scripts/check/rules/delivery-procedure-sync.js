@@ -1,8 +1,4 @@
 'use strict';
-// full-stop and full-send run one delivery procedure and each bundles its own
-// copy of it (#88 answer 4, as revised on #347). The two copies must be
-// byte-identical: when they differ, both fail. One delivery skill without its
-// copy fails while the other has one. Silent while neither has a copy.
 
 const SKILLS = ['full-stop', 'full-send'];
 const REFERENCE = 'references/DELIVERY.md';

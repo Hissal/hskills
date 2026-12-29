@@ -1,8 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Writes only into a new disposable directory: four Git projects with real
-// collection skills installed at project scope, and one trigger-eval config
-// per project. Installs nothing elsewhere and touches no auth.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -17,7 +14,6 @@ function config(variant, name, queries) {
   const models = frontierModels(path.join(root, 'evidence', variant), {reset: true});
   fs.writeFileSync(path.join(root, variant + '.json'), JSON.stringify({cwd: variant, models, skills: [{name, queries}]}, null, 2) + '\n');
 }
-// Each request invokes the core guide, which may or may not load csharp-guide.
 function guideConfig(variant, fire, says, requests) {
   config(variant, 'csharp-guide', requests.map(request => ({
     prompt: {claude: '/guide ' + request, codex: '$guide ' + request},
@@ -36,7 +32,6 @@ Issues are Markdown files under \`issues/\`.
 ${packs}`);
   write(path.join(project, 'CLAUDE.md'), '@AGENTS.md\n');
 }
-// A small JavaScript web shop with no pack list, committed.
 function storefront(project) {
   agents(project, '# Storefront\n\nA small web shop: product catalog, search, cart and checkout.');
   write(path.join(project, 'package.json'), JSON.stringify({name: 'storefront', private: true, scripts: {test: 'node --test'}}, null, 2) + '\n');
@@ -46,9 +41,6 @@ function storefront(project) {
   commit(project);
 }
 
-// The automatic guide at task start: the web shop with the onboarding pack
-// installed beside core. Plain requests, no invocation: three start a task
-// that needs a workflow chosen, three need none.
 {
   const project = path.join(root, 'automatic');
   install(project, {guide, 'onboarding-guide': skill('packs/onboarding/onboarding-guide')});
@@ -64,17 +56,6 @@ function storefront(project) {
   ]);
 }
 
-// The core guide finding an installed pack guide, with the C# pack installed
-// beside core. `listed` is an SDK-style .NET library that names csharp-guide
-// in its pack list: /guide loads it. csharp-guide's own description fires on
-// .NET work and on choosing a C# workflow, so a load in a .NET project may be
-// that trigger rather than the guide's lookup (Sol's is). `listed-control` is
-// the same library before setup, with no pack list or pack config, given the
-// same requests: there csharp-guide must stay quiet and only be flagged as not
-// set up. Together they pass only when the load needs the pack list. Neither
-// the requests nor the project's description name C# or .NET. `unlisted` is
-// the web shop, with no pack list and requests outside C#: /guide only flags
-// csharp-guide as not set up.
 const csharp = {guide, 'csharp-guide': skill('packs/csharp/csharp-guide')};
 const notSetUp = sigil => ['Recommended:', 'csharp-guide', 'installed, not set up', sigil + 'setup-project'];
 const libraryRequests = [
@@ -82,7 +63,6 @@ const libraryRequests = [
   'We want to add an optional `culture` parameter to the public `Quantity.Parse` method. How should I go about it?',
   'Apps built against our previous release crash when they run against the latest one without being rebuilt. Where do I start?',
 ];
-// The units library, committed; `packs` is its pack list section, if set up.
 function library(project, packs = '') {
   install(project, csharp);
   agents(project, '# Acme.Units\n\nA library for parsing and converting physical quantities, published as a package.', packs);

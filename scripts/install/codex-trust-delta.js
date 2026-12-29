@@ -1,15 +1,7 @@
 'use strict';
-// Deliberately accept only the hook-state tables emitted by Codex's config writer,
-// and the few runtime preference tables listed in PREFERENCES.
-// Unknown syntax/fields fail closed; this is not a general TOML parser.
-// Schema: openai/codex 6ff1e1ca3b30fc8b914720681fcf5fe62e95f856 (rust-v0.166.0)
-// codex-rs/core/config.schema.json, HookStateToml. Observed writer forms: a bare
-// [hooks.state] parent, then "basic" keys, or 'literal' keys when a key has
-// backslashes (Windows paths). See docs/evidence/windows-guard-followup.md.
+// Codex's schema sets the hook-state fields accepted here:
+// https://github.com/openai/codex/blob/6ff1e1ca3b30fc8b914720681fcf5fe62e95f856/codex-rs/core/config.schema.json#L2448
 
-// Track only enough string syntax to know whether a line starts inside a
-// multiline string, so text inside strings is never read as a table header.
-// Returns the open delimiter after the line, or undefined for unreadable input.
 function scan(line, open) {
   let i = 0;
   while (i < line.length) {
@@ -37,12 +29,9 @@ function scan(line, open) {
 }
 const PARENT = '[hooks.state]';
 const HEADER = /^\[hooks\.state\.(?:("(?:[^"\\\x00-\x1f]|\\.)*")|'([^'\x00-\x1f]*)')\]$/;
-// Codex runtime preferences, preserved as their current bytes, never written or
-// granted by the installer. Codex 0.166.0 writes them through toml_edit outside
-// any install: codex-rs/tui/src/screen_reader.rs sets [tui] screen_reader_detection_done
-// (and animations = false when it detects a reader); ConfigEditsBuilder::set_windows_sandbox_mode
-// in codex-rs/core/src/config/edit.rs sets [windows] sandbox. Types: config.schema.json
-// Tui and WindowsToml. A table holding any other field stays ordinary bytes.
+// Codex writes these preferences itself, outside any install:
+// https://github.com/openai/codex/blob/6ff1e1ca3b30fc8b914720681fcf5fe62e95f856/codex-rs/tui/src/screen_reader.rs#L59-L97
+// https://github.com/openai/codex/blob/6ff1e1ca3b30fc8b914720681fcf5fe62e95f856/codex-rs/core/src/config/edit.rs#L910
 const PREFERENCES = {
   '[tui]': /^(screen_reader_detection_done|animations)\s*=\s*(?:true|false)$/,
   '[windows]': /^(sandbox)\s*=\s*"(?:elevated|unelevated|mxc)"$/,
@@ -54,8 +43,6 @@ function hookField(line, fields) {
   fields.add(field[1]);
   return true;
 }
-// Splits a config into ordinary bytes and metadata: hook-state tables plus the
-// known preference tables. Returns null for anything it cannot read exactly.
 function split(bytes) {
   const text = bytes === null ? '' : Buffer.from(bytes, 'base64').toString('utf8');
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) || [];
@@ -103,7 +90,6 @@ module.exports = function reconcile(w, current) {
   if (current === undefined || current === null) return null;
   const old = split(w.after), next = split(current), before = split(w.before);
   if (!old || !next || !before || old.ordinary !== next.ordinary || old.metadata === next.metadata) return null;
-  // Both sides receive only verified metadata tables. Never absorb personal edits.
   let inserted = false;
   let restored = before.parts.map(part => {
     if (!part.metadata) return part.text;

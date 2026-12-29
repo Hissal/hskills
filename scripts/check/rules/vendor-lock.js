@@ -1,8 +1,4 @@
 'use strict';
-// vendor.lock.json records every copied skill: source, path, full commit SHA,
-// licence and a one-line reason for local changes (#102). Each entry names a
-// skill folder in the collection. While the lock has errors the other
-// vendor-* rules stay silent: fix the lock first.
 
 const { LOCK } = require('../../vendor/lock');
 

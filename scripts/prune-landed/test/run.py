@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Behaviour tests for the prune-landed skill's bundled prune-plan script.
-
-    python3 scripts/prune-landed/test/run.py
-
-Each case builds a scratch repository with a local bare remote, lands work on
-its default branch the ways a forge does (merge commit, squash, squash of a
-later rewrite), runs prune-plan as the agent would, and observes its exit code
-and plan lines. Runs on Linux, macOS and Windows.
-"""
 from __future__ import annotations
 
 import json
@@ -25,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "skills/packs/experimental/prune-landed/scripts/prune-plan.py"
 MONTH = 30 * 86400
 
-# A run from a git hook would aim these at the outer repository.
+# Git exports these to a hook, where they would aim the tests at the outer repository:
+# https://git-scm.com/docs/githooks
 GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
                 "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX")
 
@@ -33,7 +25,6 @@ GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECT
 def run(cwd: Path, *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
     extra = env or {}
     env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION}
-    # No global or system config: a hooksPath or commit signing there would change what the cases see.
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", **extra)
     return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, env=env)
 
@@ -62,8 +53,6 @@ def force_remove(func, path, _exc):
 
 
 class Plan(unittest.TestCase):
-    """origin (bare) holds main; `w` is the user's clone, its main worktree on main."""
-
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="prune-plan-"))
         self.addCleanup(shutil.rmtree, self.tmp, onerror=force_remove)
@@ -79,10 +68,7 @@ class Plan(unittest.TestCase):
         git(self.w, "remote", "set-head", "origin", "main")
         self.prs: list[dict] = []
 
-    # helpers -----------------------------------------------------------
-
     def branch(self, name: str, file: str, text: str) -> str:
-        """A branch off main with one commit writing <file>."""
         git(self.w, "switch", "-q", "-c", name, "main")
         sha = commit(self.w, file, text, name)
         git(self.w, "switch", "-q", "main")
@@ -111,7 +97,6 @@ class Plan(unittest.TestCase):
         return path
 
     def age(self, path: Path) -> None:
-        """Make every file in a worktree, and its index, a month old."""
         old = time.time() - MONTH
         gitdir = Path(git(path, "rev-parse", "--absolute-git-dir"))
         for root, dirs, files in os.walk(path):
@@ -134,7 +119,6 @@ class Plan(unittest.TestCase):
         return res.stdout.splitlines()
 
     def record(self, lines: list[str], kind: str, name: str) -> list[str]:
-        """The fields of the one <kind> record naming <name>: [verdict, check-or-reason, ...]."""
         found = [line.split()[1:] for line in lines if line.startswith(kind + ": ") and name in line.split()]
         self.assertEqual(len(found), 1, f"one {kind} record for {name} in:\n" + "\n".join(lines))
         return found[0]
@@ -151,8 +135,6 @@ class Plan(unittest.TestCase):
                 git(self.w, "stash", "list", "--format=%H %gd"),
                 git(self.w, "status", "--porcelain"))
 
-    # checks 1-4 --------------------------------------------------------
-
     def test_check_1_a_branch_merged_with_a_merge_commit_is_landed_as_an_ancestor(self):
         self.branch("merged", "m.txt", "m\n")
         self.land_merge("merged")
@@ -167,7 +149,7 @@ class Plan(unittest.TestCase):
     def test_check_3_a_branch_at_a_merged_prs_head_is_landed_after_main_moved_on(self):
         tip = self.branch("pr3", "f3.txt", "v1\n")
         self.land_squash("pr3")
-        self.on_main("f3.txt", "v2\n")  # merging pr3 now conflicts, so merge-tree cannot decide
+        self.on_main("f3.txt", "v2\n")
         self.pr(3, "MERGED", "pr3", tip)
         self.assertEqual(self.record(self.plan(), "branch", "pr3")[:2], ["landed", "pr-head:#3"])
 
@@ -196,8 +178,6 @@ class Plan(unittest.TestCase):
     def test_a_branch_with_unlanded_work_and_no_pr_is_unresolved(self):
         self.branch("idea", "idea.txt", "idea\n")
         self.assertEqual(self.record(self.plan(), "branch", "idea")[:2], ["unresolved", "no-pr"])
-
-    # guards ------------------------------------------------------------
 
     def test_the_default_branch_and_an_open_pr_branch_are_kept_though_landed(self):
         self.branch("wip", "wip.txt", "wip\n")
@@ -228,8 +208,6 @@ class Plan(unittest.TestCase):
         git(self.w, "tag", "main")
         self.assertEqual(self.record(self.plan(), "branch", "main")[:2], ["keep", "default-branch"])
 
-    # worktrees ---------------------------------------------------------
-
     def test_a_recent_worktree_is_skipped_and_its_branch_kept(self):
         self.branch("fresh", "fr.txt", "fr\n")
         self.branch("stale", "st.txt", "st\n")
@@ -251,8 +229,8 @@ class Plan(unittest.TestCase):
         self.on_main("notes.txt", "second\n")
         self.on_main("readme.txt", "final\n")
         wt = self.worktree("done")
-        write(wt, "readme.txt", "final\n")  # the target holds this exact version
-        write(wt, "notes.txt", "first\n")  # the target holds a later version
+        write(wt, "readme.txt", "final\n")
+        write(wt, "notes.txt", "first\n")
         self.age(wt)
         lines = self.plan()
         self.assertEqual(self.wt_record(lines, wt)[:2], ["landed", "changes-landed"])
@@ -264,7 +242,7 @@ class Plan(unittest.TestCase):
         wt = self.worktree("half")
         write(wt, "h.txt", "h\nunsaved edit\n")
         write(wt, "new.txt", "untracked\n")
-        (wt / "base.txt").unlink()  # the target still has it
+        (wt / "base.txt").unlink()
         self.age(wt)
         lines = self.plan()
         self.assertEqual(self.wt_record(lines, wt)[:2], ["keep", "changes-unlanded:3"])
@@ -276,7 +254,7 @@ class Plan(unittest.TestCase):
         wt = self.worktree("staged")
         write(wt, "st.txt", "staged only\n")
         git(wt, "add", "st.txt")
-        write(wt, "st.txt", "st\n")  # the disk copy is back to the landed version
+        write(wt, "st.txt", "st\n")
         self.age(wt)
         self.assertEqual(self.wt_record(self.plan(), wt)[:2], ["keep", "changes-unlanded:1"])
 
@@ -308,7 +286,7 @@ class Plan(unittest.TestCase):
         (wt / "out").mkdir()
         write(wt / "out", "log.txt", "old\n")
         self.age(wt)
-        write(wt / "out", "log.txt", "changed today\n")  # rewriting a file leaves the folder's time alone
+        write(wt / "out", "log.txt", "changed today\n")
         old = time.time() - MONTH
         os.utime(wt / "out", (old, old))
         self.assertEqual(self.wt_record(self.plan(), wt)[:2], ["skipped", "recent"])
@@ -351,7 +329,7 @@ class Plan(unittest.TestCase):
         self.on_main("c.txt", "theirs\n")
         wt = self.worktree("rebasing")
         commit(wt, "c.txt", "mine again\n", "conflicting work")
-        self.assertNotEqual(run(wt, "git", "rebase", "origin/main").returncode, 0)  # stops on the conflict
+        self.assertNotEqual(run(wt, "git", "rebase", "origin/main").returncode, 0)
         self.age(wt)
         lines = self.plan()
         self.assertEqual(self.wt_record(lines, wt)[:2], ["keep", "in-progress"])
@@ -366,8 +344,6 @@ class Plan(unittest.TestCase):
         self.age(wt)
         write(wt, ".env", "TOKEN=fresh\n")
         self.assertEqual(self.wt_record(self.plan(), wt)[:2], ["skipped", "recent"])
-
-    # stashes -----------------------------------------------------------
 
     def test_stashes_are_landed_only_when_every_file_landed(self):
         write(self.w, "base.txt", "base\nedited\n")
@@ -385,7 +361,7 @@ class Plan(unittest.TestCase):
     def test_a_stash_whose_only_change_is_staged_is_kept(self):
         write(self.w, "base.txt", "staged\n")
         git(self.w, "add", "base.txt")
-        write(self.w, "base.txt", "base\n")  # the working tree matches HEAD again
+        write(self.w, "base.txt", "base\n")
         git(self.w, "stash", "push", "-q")
         sha = git(self.w, "rev-parse", "stash@{0}")
         self.assertEqual(self.record(self.plan(), "stash", sha)[:2], ["keep", "changes-unlanded:1"])
@@ -400,12 +376,10 @@ class Plan(unittest.TestCase):
     def test_a_stash_restoring_a_version_the_target_left_behind_is_kept(self):
         self.on_main("r.txt", "old\n")
         self.on_main("r.txt", "new\n")
-        write(self.w, "r.txt", "old\n")  # an old version, not one the target received after the stash's base
+        write(self.w, "r.txt", "old\n")
         git(self.w, "stash", "push", "-q")
         sha = git(self.w, "rev-parse", "stash@{0}")
         self.assertEqual(self.record(self.plan(), "stash", sha)[:2], ["keep", "changes-unlanded:1"])
-
-    # read-only ---------------------------------------------------------
 
     def test_a_run_changes_no_ref_worktree_or_stash(self):
         self.branch("merged", "m.txt", "m\n")
@@ -421,10 +395,8 @@ class Plan(unittest.TestCase):
         self.plan()
         self.assertEqual(self.snapshot(), before)
 
-    # bad input ---------------------------------------------------------
-
     def test_bad_input_exits_2(self):
-        self.plan(code=2)  # neither --prs nor --no-prs
+        self.plan(code=2)
         self.plan("--no-prs", "--target", "nowhere", code=2)
         git(self.w, "remote", "set-head", "origin", "--delete")
         self.plan("--no-prs", code=2)

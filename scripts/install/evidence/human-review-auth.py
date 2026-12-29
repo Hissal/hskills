@@ -21,7 +21,6 @@ env = os.environ.copy()
 if args.cached_home:
     env['CODEX_HOME'] = str(cache_home)
 else:
-    # Keep the caller’s normal home and authentication store.
     argv += ['-c', 'marketplaces.hskills.source_type="local"',
              '-c', 'marketplaces.hskills.source=' + json.dumps(source),
              '-c', 'plugins."command-guard@hskills".enabled=true']

@@ -1,22 +1,7 @@
 'use strict';
-// docs/catalog.md keeps its counts by hand: the `## Totals` table and the
-// prose that restates it. They drifted from the catalog's own skill tables
-// more than once (#335). This rule counts each part's skill table, the first
-// table under `## <part>` with an Address column, and compares:
-// - each part's Totals row with its table's model-invoked, user-invoked and
-//   row counts, and every part section with a skill table has a Totals row;
-// - the Collection total row with the sum of the part rows above it;
-// - the prose totals: "the N collection skills", the closing figures of the
-//   "Core reconstruction is" sentence, and "N decided packs, containing N
-//   skills (N model-invoked, N user-invoked)".
-// Silent when the catalog or its Totals section is absent. Once Totals
-// exists, a count that is not a whole number, a part heading used twice, and
-// a prose restatement reworded out of its pattern all fail rather than pass
-// unchecked.
 
 const FILE = 'docs/catalog.md';
 const TOTAL = 'Collection total';
-// A skill's Address in a part table: "core model-invoked", "web pack user-invoked".
 const ADDRESS = /^(?:core|[a-z0-9-]+ pack) (?:model|user)-invoked$/;
 
 const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((s) => s.trim());
@@ -24,7 +9,6 @@ const plain = (s) => s.replace(/[*`]/g, '').trim();
 const isRow = (line) => /^\s*\|/.test(line);
 const isRule = (line) => /^\s*\|[\s:|-]+\|\s*$/.test(line);
 
-// Split the catalog into `## ` sections: { name, lines: [{ text, n }] }.
 function sections(lines) {
   const out = [];
   let cur = null;
@@ -36,7 +20,6 @@ function sections(lines) {
   return out;
 }
 
-// The tables in a section: { header, rows: [{ cells, n }] }.
 function tables(section) {
   const out = [];
   const ls = section.lines;
@@ -75,14 +58,12 @@ module.exports = {
     const findings = [];
     const fail = (line, message) => findings.push({ file: FILE, line, message });
 
-    // The Totals table: the first one in the section with a Part column.
     const table = tables(totalsSection).find((t) => t.header[0] === 'Part');
     if (!table) { fail(totalsSection.lines[0] && totalsSection.lines[0].n - 1, 'the Totals section has no Part table'); return findings; }
     const idx = (name) => table.header.findIndex((h) => h.toLowerCase() === name);
     const cols = { model: idx('model-invoked'), user: idx('user-invoked'), skills: idx('skills') };
     const lacking = Object.keys(cols).filter((k) => cols[k] < 0);
     if (lacking.length) { fail(totalsSection.lines[0] && totalsSection.lines[0].n - 1, 'the Totals table needs Model-invoked, User-invoked and Skills columns'); return findings; }
-    // A row's three counts, or null (with a finding) when one is not a whole number.
     const read = (row) => {
       const raw = Object.fromEntries(Object.keys(cols).map((k) => [k, plain(row.cells[cols[k]] || '')]));
       if (Object.values(raw).every((v) => /^\d+$/.test(v))) return { model: Number(raw.model), user: Number(raw.user), skills: Number(raw.skills) };
@@ -101,10 +82,6 @@ module.exports = {
       parts.push({ name, row, stated: read(row) });
     }
 
-    // Each part row against its own section's skill table. A part is a
-    // section the Totals table names, or one whose table holds only skill
-    // addresses; other tables with an Address column (support, vendor
-    // offers) are not parts.
     const counted = new Map();
     for (const s of all) {
       const counts = skillCounts(s);
@@ -124,7 +101,6 @@ module.exports = {
       }
     }
 
-    // The Collection total against the part rows above it.
     if (!totalRow) fail(table.rows.length ? table.rows[table.rows.length - 1].n : undefined, 'the Totals table has no ' + TOTAL + ' row; add one');
     else {
       const stated = read(totalRow);
@@ -132,7 +108,6 @@ module.exports = {
       if (stated && expected && !same(stated, expected)) fail(totalRow.n, TOTAL + ' says ' + show(stated) + ', but the part rows sum to ' + show(expected) + '; update the total');
     }
 
-    // Prose that restates the counts, compared with the tables themselves.
     const core = counted.get('core');
     const packs = [...counted].filter(([name]) => name !== 'core').map(([, t]) => t);
     const whole = sum([...counted.values()]);
@@ -145,8 +120,6 @@ module.exports = {
         if (Number(m[1]) !== whole.skills) fail(n, '"the ' + m[1] + ' collection skills" disagrees with the skill tables, which hold ' + whole.skills + '; update the figure');
       }
       if (core && /^Core reconstruction is /.test(text)) {
-        // The bold reconstruction's closing figures follow its last "= "; an
-        // earlier fragment never stands in for them.
         const bold = /^Core reconstruction is \*\*(.+?)\*\*/.exec(text);
         const at = bold ? bold[1].lastIndexOf('= ') : -1;
         const tail = at < 0 ? '' : bold[1].slice(at + 2);

@@ -1,11 +1,4 @@
 'use strict';
-// Drift fixture runner: node scripts/vendor/test/run.js
-// Each case in cases.js is a triple: a source git repository (a pinned commit
-// and a later head on its default branch), a baseline and a local copy in a
-// scratch collection. The drift script runs on it as a child process, with
-// --source-base pointing at the scratch sources instead of GitHub, so the
-// tests run offline. Only exit codes, KEY: value lines and the files a merge
-// leaves are compared, never message wording.
 
 const fs = require('fs');
 const os = require('os');
@@ -20,12 +13,10 @@ let failed = 0;
 let passed = 0;
 
 
-// Trees compare by content, not by key order.
 const canon = (t) => JSON.stringify(t && Object.keys(t).sort().map((k) => [k, t[k]]));
 const join = (dir, file) => path.join(dir, ...file.split('/'));
 
 
-// Every file under `dir` as { relative/path: text }, or null when absent.
 function readTree(dir) {
   if (!fs.existsSync(dir)) return null;
   const out = {};
@@ -38,8 +29,6 @@ function readTree(dir) {
   return out;
 }
 
-// The source repository: the pinned folder in one commit, then the head
-// folder plus an unrelated file in the next, so the head always moves.
 function makeSource(dir, c) {
   fs.mkdirSync(dir, { recursive: true });
   git(dir, ['init', '-q']);
@@ -106,7 +95,6 @@ try {
   fs.rmSync(scratch, { recursive: true, force: true });
 }
 
-// Baselines are written LF and BOM-free.
 function normalised(files) {
   return Object.fromEntries(Object.entries(files).map(([f, t]) => [f, t.replace(/^﻿/, '').replace(/\r\n/g, '\n')]));
 }

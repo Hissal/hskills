@@ -1,10 +1,4 @@
 'use strict';
-// Floor-guard case runner (#201): node scripts/floor-guard/test/run.js
-// Runs every case in cases.js against a fresh git repository built from the
-// case, with the guard from the constraints skill folder installed into it
-// the way the skill installs it. The guard is a black box: only its exit
-// code and printed lines are compared. node scripts/check/test/run.js runs
-// this file too; a failed case makes that run fail.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -37,7 +31,6 @@ function apply(dir, files) {
   }
 }
 
-// Fixture tools a case's prepare and after hooks may use.
 const tools = {
   assert,
   git,
@@ -45,21 +38,17 @@ const tools = {
   read: (dir, file) => fs.readFileSync(path.join(dir, file), 'utf8'),
   edit: (dir, file, change) => fs.writeFileSync(path.join(dir, file), change(fs.readFileSync(path.join(dir, file), 'utf8'))),
   removeGit: (dir) => fs.rmSync(path.join(dir, '.git'), { recursive: true, force: true }),
-  // Commit `content` at `file` through the index alone, marked skip-worktree,
-  // so a path no file system can hold (a newline on Windows) still works.
   commitPath(dir, file, content, message) {
     const blob = path.join(scratch, 'blob-' + variants++);
     fs.writeFileSync(blob, content);
     const oid = git(dir, ['hash-object', '-w', blob]);
-    // Git for Windows refuses such a path, in this and the guard's later git
-    // calls, unless the repository turns NTFS protection off.
+    // Git for Windows refuses such a path unless core.protectNTFS is off:
+    // https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreprotectNTFS
     git(dir, ['config', 'core.protectNTFS', 'false']);
     git(dir, ['update-index', '--add', '--cacheinfo', '100644,' + oid + ',' + file]);
     git(dir, ['update-index', '--skip-worktree', file]);
     git(dir, ['commit', '-q', '-m', message]);
   },
-  // Install a guard built from a changed bundled guard, stamped as `version`,
-  // as an older release of the guard would have installed it.
   installVariant(dir, change, version) {
     const folder = path.join(scratch, 'variant-' + variants++);
     fs.mkdirSync(folder);
@@ -68,8 +57,6 @@ const tools = {
     const r = run(dir, path.join(folder, 'floor-guard.mjs'), ['--install', COPY, '--replace']);
     assert.equal(r.status, 0, 'variant install failed: ' + r.stdout + r.stderr);
   },
-  // The guard lists each category's default patterns one per line, as
-  // `  category: [` followed by quoted regex sources.
   dropDefault(source, category, marker) {
     const block = blockOf(source, category);
     const kept = block.split('\n').filter((l) => !l.includes(marker)).join('\n');
@@ -117,7 +104,6 @@ function verify(c, dir) {
   const output = r.stdout + r.stderr;
   const problems = [];
   if (r.status !== c.exit) problems.push('expected exit ' + c.exit + ', got ' + r.status);
-  // A case that lists either kind of line states both: the other has none.
   if (c.violations || c.findings) {
     for (const [prefix, listed] of [['VIOLATION: ', c.violations], ['FINDING: ', c.findings]]) {
       const got = r.stdout.split('\n').filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length)).sort();

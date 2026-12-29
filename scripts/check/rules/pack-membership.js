@@ -1,7 +1,6 @@
 'use strict';
 const { FILE } = require('../manifest');
 
-// Each skill belongs to core or exactly one pack (#77, #110).
 module.exports = {
   id: 'pack-membership',
   level: 'fail',

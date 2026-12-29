@@ -4,16 +4,12 @@ const path = require('path');
 const util = require('util');
 const { spawnSync } = require('child_process');
 
-// The guard is the command-guard plugin in the checkout's own marketplace, so,
-// like linked skills, it follows the checkout it was registered from.
 const MARKETPLACE = 'hskills';
 const NAME = 'command-guard';
 const PLUGIN = NAME + '@' + MARKETPLACE;
 const installed = list => Array.isArray(list) ? list : list.installed;
 const marketplaces = list => Array.isArray(list) ? list : list.marketplaces || [];
 
-// A regular file can still be redirected by a replaced parent directory.
-// The caller-selected home is the boundary; every parent below it must be real.
 function replacedParent(file, home) {
   const relative = path.relative(home, file);
   if (path.isAbsolute(relative) || relative === '..' || relative.startsWith('..' + path.sep)) return true;
@@ -30,7 +26,6 @@ function replacedParent(file, home) {
   return false;
 }
 
-// Every file under a directory by relative path, as base64; a missing one has none.
 function files(dir) {
   const out = {};
   (function walk(d) {
@@ -44,10 +39,6 @@ function files(dir) {
   return out;
 }
 
-// The same directory by identity, not spelling: Codex records the resolved path,
-// which can differ from the checkout's in case or Windows short names. A
-// filesystem without file IDs falls back to resolved links. A missing path is
-// never the same.
 function samePath(a, b) {
   try {
     const [x, y] = [a, b].map(p => fs.statSync(p, { bigint: true }));
@@ -110,7 +101,6 @@ function registration(home, checkout, action = 'install') {
       const ok = restore(data.writes); if (ok) data.hosts = [];
       return ok;
     } finally {
-      // Persist completed removals even when a later filesystem operation fails.
       save();
     }
   }
@@ -121,9 +111,10 @@ function registration(home, checkout, action = 'install') {
     if (r.status !== 0) throw new Error(binary + ' ' + args.join(' ') + '\n' + (r.error || '') + r.stdout + r.stderr);
     return JSON.parse(r.stdout);
   }
-  // Claude reads the plugin folder in place; Codex reports it as the plugin's
-  // local source and runs the copy it made from it at `plugin add`, so a later
-  // checkout change reaches Codex only when the installer reruns.
+  // Claude Code reads a local marketplace's plugin folder in place, and Codex runs
+  // the copy it made at install:
+  // https://code.claude.com/docs/en/plugin-marketplaces#test-an-edit-to-a-plugin
+  // https://developers.openai.com/codex/plugins/build
   function inspect(host, folder) {
     const settings = path.join(home, '.claude/settings.json');
     if (host === 'claude' && fs.existsSync(settings) && JSON.parse(fs.readFileSync(settings)).disableAllHooks) throw new Error('disabled Claude hooks');
@@ -135,12 +126,11 @@ function registration(home, checkout, action = 'install') {
     const copy = path.join(home, '.codex/plugins/cache', MARKETPLACE, NAME, version);
     if (!util.isDeepStrictEqual(files(copy), files(folder))) throw new Error('stale Codex copy of the guard at ' + copy + ': rerun install to refresh it from ' + folder);
   }
-  // The previous installer's record of its own settings handlers, if any.
   const legacyFile = path.join(home, '.hskills/guard.json');
   function legacyRecord() { return fs.existsSync(legacyFile) ? JSON.parse(fs.readFileSync(legacyFile)) : null; }
   let codexGroups = null;
   function ready(host) {
-    if (host === 'claude') return true; // inspect verifies enabled effective registration.
+    if (host === 'claude') return true;
     const r = spawnSync(process.execPath, [path.join(__dirname, 'codex-hook-status.js')], { env, cwd: home, encoding: 'utf8', timeout: 15000 });
     try {
       if (r.status !== 0) throw new Error('Codex hook status unavailable');
@@ -179,7 +169,6 @@ function registration(home, checkout, action = 'install') {
     }
     return !pending;
   }
-  // Validate the complete journal before probes, backups or host commands.
   data.writes = validatedWrites();
   probeGuard(guard);
   for (const host of ['claude', ...(fs.existsSync(path.join(home, '.codex')) ? ['codex'] : [])]) {
@@ -194,13 +183,10 @@ function registration(home, checkout, action = 'install') {
       if (!data.hosts.some(h => h.host === host) && installed(call(host, ['plugin', 'list', '--json'])).some(p => (p.id || p.pluginId) === PLUGIN)) {
         throw new Error('CONFLICT unrecorded plugin: ' + PLUGIN);
       }
-      // Another checkout's marketplace of the same name is not this one: Claude
-      // would re-point it, plugins and all, and Codex refuses to.
       const market = marketplaces(call(host, ['plugin', 'marketplace', 'list', '--json'])).find(m => m.name === MARKETPLACE);
       const at = market && (market.path || market.root || market.installLocation);
       if (market && !(at && samePath(at, checkout))) throw new Error('CONFLICT ' + host + ' marketplace ' + MARKETPLACE + ' is registered from ' + (at || 'another source'));
       call(host, ['plugin', 'marketplace', 'add', checkout, '--json']);
-      // Rerunning `plugin add` also refreshes Codex's copy from the checkout.
       call(host, ['plugin', host === 'claude' ? 'install' : 'add', PLUGIN, '--json']);
       inspect(host, guard);
       data.hosts = data.hosts.filter(h => h.host !== host).concat({ host, source: guard });
@@ -218,7 +204,6 @@ function registration(home, checkout, action = 'install') {
       else data.writes.push({ path: p, before: previous[p] ?? null, after: after[p] ?? null });
     }
     save();
-    // Remove only handlers recorded by the old installer, and only for this host.
     const legacy = legacyRecord();
     if (legacy && ready(host)) {
       const settings = path.join(home, host === 'claude' ? '.claude/settings.json' : '.codex/hooks.json');

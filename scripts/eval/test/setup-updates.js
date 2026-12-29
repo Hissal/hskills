@@ -1,6 +1,4 @@
 'use strict';
-// Tests that the setup-updates check tells a right outcome from each wrong one
-// it is there for. No model runs.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');

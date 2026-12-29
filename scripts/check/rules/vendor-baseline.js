@@ -1,7 +1,4 @@
 'use strict';
-// Every copied skill has a whole-folder baseline at
-// vendor/<owner>/<repo>/<skill>/, outside every skill root and plugin
-// directory, and everything under vendor/ belongs to a lock entry's baseline.
 
 const { LOCK, VENDOR, baselineOf } = require('../../vendor/lock');
 

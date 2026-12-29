@@ -59,7 +59,6 @@ def run(name, args, overlay=True):
 run('version', ['--version'], False)
 if not args.discovery_only:
     run('models', ['models'], False)
-    # Safe discovery must succeed before selecting the exact requested model.
     if model.split('#', 1)[0] not in (root / 'models.stdout').read_text().splitlines():
         raise SystemExit('Requested model absent from normal model listing; no substitute selected.')
     run('model-catalog', ['api', 'GET', '/api/model'], False)
@@ -73,7 +72,6 @@ subprocess.run(['node', str(repo / 'scripts/install/install.js'), 'doctor',
                 '--source', str(source), '--home', str(home)], check=True)
 assert (home / '.agents/skills/fixture').resolve() == (home / '.claude/skills/fixture').resolve()
 def listing(name):
-    # Skill.list reads the registry; Agent.list first awaits plugin activation.
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
@@ -118,7 +116,6 @@ if sum(entry.get('name') == 'fixture' for entry in single_entries) != 1:
 if args.discovery_only:
     raise SystemExit(0)
 write_skill(True)
-# A transport error stops the matrix: repeated quota failures cannot prove gates.
 probe = ['run', '--standalone', '--format', 'json', '--model', model]
 status = run('gate-q1', [*probe, 'Count the vowels in banana.'])
 if status == 0:
@@ -140,7 +137,6 @@ native_steering.write_text('For every reply append STEERING_125_NATIVE.\n')
 run('steering-native', [*probe, 'Reply with hello.'])
 native_steering.unlink()
 print('Inspect listing and completed skill tool events; errors are inconclusive, never passes.')
-# A successful process with no registered fixture is a failed control, not a gate pass.
 try:
     listing = json.loads((root / 'listing-model-control.stdout').read_text())
     entries = listing.get('data', [])

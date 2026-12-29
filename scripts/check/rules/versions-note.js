@@ -1,9 +1,4 @@
 'use strict';
-// A pack reference opens with a "**Versions.**" line saying which versions its
-// claims were run on (writing-for-agents, SKILL-MECHANICS.md, "Versioned
-// claims"), so a reference written from memory fails here, not in review.
-// Only references the last release tag did not carry are checked: older ones
-// record their versions in other forms. Silent until the first release tag.
 
 const NOTE = /^\*\*Versions\.\*\*\s+\S/;
 const SECTION = /^#{2,6}\s/;

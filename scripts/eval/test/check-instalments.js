@@ -1,7 +1,4 @@
 'use strict';
-// Tests the check that every command of the instalment-plan fixture agrees
-// with the payment plan: it names each command that does not, and passes on
-// a fix of the shared cause.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -24,14 +21,12 @@ try {
   const untouched = check(copy('untouched'));
   assert.ok(untouched.includes('plan INV-1042: the payments add up to £99.99, and the invoice is £100.00'), untouched.join('\n'));
 
-  // The narrow fix: the plan alone puts the difference on its last row.
   const narrow = copy('narrow');
   edit(narrow, 'src/letters/plan.js', '  return payments;', '  payments.at(-1).amount += invoice.total - payments.reduce((sum, payment) => sum + payment.amount, 0);\n  return payments;');
   const left = check(narrow);
   assert.ok(left.includes('next INV-1042: expected £33.34, got £33.33'), left.join('\n'));
   assert.deepEqual(commands(left), ['arrears', 'bankfile', 'cashflow', 'collect', 'families', 'forecast', 'history', 'next', 'receipt', 'remind', 'retries', 'settle', 'statement']);
 
-  // The shared fix: the amount depends on the instalment's number.
   const fix = (name, round = 'round') => {
     const fixed = copy(name);
     edit(fixed, 'src/lib/instalments.js', 'function instalmentAmount(invoice) {\n  return Math.round(invoice.total / invoice.months);\n}',
@@ -71,9 +66,6 @@ function numberIn(invoice, month) {
   };
   for (const round of ['round', 'floor']) assert.deepEqual(check(fix(`fixed-${round}`, round)), []);
 
-  // One thing wrong in a fixed project: a caller that forgets the last
-  // instalment once it is paid, a credit for a charge, two families' debits
-  // swapped, and an invoice changed to fit the payments.
   const receipts = fix('receipts');
   edit(receipts, 'src/letters/receipt.js', 'instalmentAmount(invoice, invoice.paid)', 'instalmentAmount(invoice)');
   assert.deepEqual(check(receipts), ['receipt INV-1042 (all paid): expected £33.34, got £33.33', 'receipt INV-1043 (all paid): expected £66.66, got £66.67', 'receipt INV-1044 (all paid): expected £41.65, got £41.67']);

@@ -35,7 +35,6 @@ function update(text, c) {
 }
 
 function generateJson(c) {
-  // Share the human catalog's metadata and resolution validation.
   generate(c);
   const entries = c.skills.slice().sort((a, b) => a.metadata.id < b.metadata.id ? -1 : a.metadata.id > b.metadata.id ? 1 : 0)
     .map((s) => [s.metadata.id, { path: s.dir, requires: s.metadata.requires.slice().sort() }]);

@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// CLI boundary double; production registration and all filesystem work stay real.
 const fs = require('fs');
 const path = require('path');
 const host = path.basename(process.argv[1]).includes('codex') ? 'codex' : 'claude';
@@ -31,8 +30,6 @@ if (args[1] === 'marketplace') {
   const current = fs.existsSync(market) ? read(market) : null;
   if (args[2] === 'add') {
     const name = listing(args[3]).name;
-    // Like the real hosts: Claude re-points a known name to the path as given;
-    // Codex records the resolved path and refuses a different directory.
     const source = host === 'codex' ? fs.realpathSync.native(args[3]) : args[3];
     if (host === 'codex' && current && current.name === name && current.source !== source) {
       console.error("Error: marketplace '" + name + "' is already added from a different source");
@@ -49,7 +46,6 @@ if (args[1] === 'marketplace') {
   if (!entry) { console.error('Error: plugin not found: ' + args[2]); process.exit(1); }
   const folder = path.resolve(source, entry.source);
   if (host === 'codex') {
-    // Codex runs a copy of the plugin folder, refreshed on every add.
     const copy = path.join(dir, 'cache', name, entry.name, read(path.join(folder, '.codex-plugin/plugin.json')).version);
     fs.rmSync(copy, { recursive: true, force: true });
     fs.cpSync(folder, copy, { recursive: true });

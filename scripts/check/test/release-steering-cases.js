@@ -1,11 +1,8 @@
 'use strict';
-// #112: plugin manifest versions against the release tag, and the paths and
-// commands the personal steering source names.
 
 const claude = 'hooks/guard/.claude-plugin/plugin.json';
 const codex = 'hooks/guard/.codex-plugin/plugin.json';
 const plugin = (version, file) => ({ [file || claude]: JSON.stringify({ name: 'guard', version }) + '\n' });
-// release-please's release manifest: the version a release PR is about to tag
 const pending = (version) => ({ '.release-please-manifest.json': JSON.stringify(version ? { '.': version } : {}) + '\n' });
 
 const steering = (text, extra) => Object.assign({ 'steering.md': text }, extra);

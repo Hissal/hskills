@@ -1,13 +1,3 @@
-# Merges three texts by paragraph, for updates.sh:
-#   awk -f merge.awk side=project <file> side=base <file> side=shipped <file>
-# Prints the project's text with what changed from base to shipped. Where both
-# changed a paragraph it prints both, between <<<<<<< project and >>>>>>> shipped,
-# and exits 3. Whichever side is then taken, no paragraph is there twice, or as
-# the project's version beside the shipped one: a conflict grows until that holds.
-#
-# A unit is a paragraph, heading, list item, table row or fenced block. `text` is
-# its lines and `blank` the blank lines after it.
-
 function new_unit(side, line, sort) { units[side]++; text[side, units[side]] = line ""; kind[side, units[side]] = sort }
 function add_line(side, line) { text[side, units[side]] = text[side, units[side]] "\n" line }
 
@@ -45,7 +35,6 @@ FNR == 1 { fence = ""; after_blank = 1 }
 
 function count_words(side,   i, j, n, plain, word) {
   for (i = 1; i <= units[side]; i++) {
-    # The width of a table's columns is no change to a row.
     plain = text[side, i]
     if (kind[side, i] == "row") {
       gsub(/\\\|/, "\001", plain); gsub(/[ \t]*\|[ \t]*/, "|", plain)
@@ -66,8 +55,6 @@ function count_words(side,   i, j, n, plain, word) {
   }
 }
 
-# A row is named by its first cell and its table. A side's table is the base's one
-# that it shares the most rows and first cells with.
 function name_rows(side,   i, n, k, word, common, most, at, now) {
   for (i = 1; i <= units[side]; i++) {
     if (!(n = table[side, i])) continue
@@ -94,7 +81,6 @@ function name_rows(side,   i, n, k, word, common, most, at, now) {
 
 function is_only_row(side, i) { return name[side, i] != "" && names[side, name[side, i]] == 1 }
 
-# How alike two units are, from 0 to 1. Under 0.5 they are different paragraphs.
 function alike(a, i, b, j,   n, k, word, seen, same, small, score) {
   if (key[a, i] == key[b, j]) return 1
   if ((kind[a, i] == "heading") != (kind[b, j] == "heading")) return 0
@@ -104,28 +90,20 @@ function alike(a, i, b, j,   n, k, word, seen, same, small, score) {
   split("", seen)
   for (k = 1; k <= n; k++) if (++seen[word[k]] <= count[b, j, word[k]]) same++
   score = 2 * same / (size[a, i] + size[b, j])
-  # One cut down to a few sentences of the other.
   small = size[a, i] < size[b, j] ? size[a, i] : size[b, j]
-  # A table has one row for a name.
   if (name[a, i] == name[b, j] && is_only_row(a, i) && is_only_row(b, j)) return known[a, i, b, j] = score > 0.75 ? score : 0.75
   if (score < 0.5 && small >= 6 && same >= 0.8 * small) score = 0.5
   if (small >= 10) shared[a, i, b, j] = same / small
-  # Two words in common say little when there are only two.
   return known[a, i, b, j] = score >= (small < 3 ? 0.75 : 0.5) ? score : 0
 }
 
-# The same, for whether one may be a rewrite of the other. Too loose to pair them
-# by, but enough to keep both out of one result.
 function related(a, i, b, j,   score) {
   score = alike(a, i, b, j)
   return score ? score : shared[a, i, b, j] >= 0.55 ? 0.4 : 0
 }
 
-# Whether finding a unit's text elsewhere shows that it is the same unit.
 function has_unique_text(side, i) { return size[side, i] && copies[side, key[side, i]] == 1 }
 
-# Pairs the units of the base with those of a side, in order: pair[side, i] is the
-# side's unit for the base's unit i, and from[side, j] the reverse.
 function align(side,   i, j, best, value, weight) {
   for (i = units["base"]; i >= 1; i--) for (j = units[side]; j >= 1; j--) {
     best[i, j] = best[i + 1, j] + 0
@@ -147,7 +125,6 @@ function align(side,   i, j, best, value, weight) {
 
 function level(side, i) { match(text[side, i], /^#+/); return RLENGTH }
 
-# A heading in new words is the old one when the text under it is still its own.
 function align_headings(side,   j, k, i, old) {
   for (j = 1; j <= units[side]; j++) {
     if (kind[side, j] != "heading" || from[side, j]) continue
@@ -166,8 +143,6 @@ function align_headings(side,   j, k, i, old) {
   }
 }
 
-# source[side, j]: the base unit a side's unit is a version of, moved ones and
-# parts of a split one included.
 function trace(side,   i, j, value, most) {
   for (j = 1; j <= units[side]; j++) {
     source[side, j] = from[side, j] + 0
@@ -188,7 +163,6 @@ function same_text(a, a1, a2, b, b1, b2,   k) {
   return 1
 }
 
-# A chunk is a run of units in each text. take: "project", "shipped" or "both".
 function chunk(p1, p2, b1, b2, s1, s2) {
   if (p1 > p2 && b1 > b2 && s1 > s2) return
   chunks++
@@ -200,14 +174,11 @@ function chunk(p1, p2, b1, b2, s1, s2) {
   else take[chunks] = "both"
 }
 
-# Whether a side still has the base's units b1 to b2 as they were.
 function keeps(side, b1, b2,   i) {
   for (i = b1; i <= b2; i++) if (!pair[side, i] || key[side, pair[side, i]] != key["base", i]) return 0
   return b1 <= b2
 }
 
-# The units between two that all three texts have. Beside passages a side left as
-# they were, its own units are additions, so they replace nothing.
 function between(p1, p2, b1, b2, s1, s2,   top, end) {
   if (keeps("project", b1, b2)) {
     top = pair["project", b1]; end = pair["project", b2]
@@ -222,7 +193,6 @@ function between(p1, p2, b1, b2, s1, s2,   top, end) {
   } else chunk(p1, p2, b1, b2, s1, s2)
 }
 
-# Makes one conflict of the chunks from a to b.
 function join_chunks(a, b,   k, side, n) {
   for (n = 1; n <= 3; n++) {
     side = sides[n]
@@ -234,7 +204,6 @@ function join_chunks(a, b,   k, side, n) {
   chunks -= b - a
 }
 
-# Whether chunk c puts text in the result that is new in one of the sides.
 function adds(c,   side, j) {
   side = take[c]
   if (side == "both") return 1
@@ -242,7 +211,6 @@ function adds(c,   side, j) {
   return 0
 }
 
-# Whether a side's new unit stands where the base's unit i was, whatever its words.
 function in_place_of(side, j, i,   k) {
   for (k = j - 1; k > 0 && !from[side, k]; k--);
   if (k > 0 && from[side, k] >= i) return 0
@@ -250,10 +218,8 @@ function in_place_of(side, j, i,   k) {
   return k > units[side] || from[side, k] > i
 }
 
-# Whether a side added or changed a row that is the only one of its name in its table.
 function is_own_row(side, i) { return is_only_row(side, i) && !(from[side, i] && key[side, i] == key["base", from[side, i]]) }
 
-# Which table is which is a guess, unless the base has both and their headers differ.
 function may_be_one_table(n, k) {
   return header["project", n] == header["shipped", k] || !same_table["project", n] || !same_table["shipped", k] || same_table["project", n] == same_table["shipped", k]
 }
@@ -268,17 +234,13 @@ function versions_of_one(j, k) {
 }
 
 function widen(   c, d, j, k) {
-  # New text right beside a conflict may be part of what replaced the passage.
   for (c = 1; c < chunks; c++) if ((take[c] == "both" || take[c + 1] == "both") && adds(c) && adds(c + 1)) { join_chunks(c, c + 1); return 1 }
-  # Of two versions, the result has one: neither both, nor one that goes with the
-  # side of a conflict that is not taken.
   for (c = 1; c <= chunks; c++) for (d = 1; d <= chunks; d++) if (d != c && (take[c] == "both" || take[d] == "both" || take[c] == "project" && take[d] == "shipped"))
     for (j = first["project", c]; j <= last_of["project", c]; j++) for (k = first["shipped", d]; k <= last_of["shipped", d]; k++)
       if (versions_of_one(j, k)) { if (c < d) join_chunks(c, d); else join_chunks(d, c); return 1 }
   return 0
 }
 
-# At the end of the result the last unit goes without the blank line it was given.
 function print_units(side, c, at_end,   j) {
   for (j = first[side, c]; j <= last_of[side, c]; j++)
     printf "%s%s", (kind[side, j] == "none" ? "" : text[side, j] "\n"), (at_end && j == last_of[side, c] ? "" : blank[side, j])
@@ -286,7 +248,6 @@ function print_units(side, c, at_end,   j) {
 
 END {
   split("project base shipped", sides, " ")
-  # A last line without a blank one after it says nothing about blank lines.
   no_blank_at_end = blank["project", units["project"]] == ""
   for (n = 1; n <= 3; n++) if (blank[sides[n], units[sides[n]]] == "") blank[sides[n], units[sides[n]]] = "\n"
   for (n = 1; n <= 3; n++) count_words(sides[n])
@@ -298,7 +259,6 @@ END {
   p = b = s = 1
   for (i = 1; i <= units["base"]; i++) {
     if (!pair["project", i] || !pair["shipped", i]) continue
-    # A short line that is there more than once says nothing about its place.
     if (size["base", i] < 3 && copies["base", key["base", i]] > 1) continue
     between(p, pair["project", i] - 1, b, i - 1, s, pair["shipped", i] - 1)
     p = pair["project", i]; b = i; s = pair["shipped", i]
@@ -319,7 +279,6 @@ END {
       continue
     }
     p = first["project", c]; b = first["base", c]; s = first["shipped", c]
-    # One unit in all three: blank lines the project left alone follow today's.
     if (p == last_of["project", c] && b == last_of["base", c] && s == last_of["shipped", c])
       blank[take[c], first[take[c], c]] = blank["project", p] == blank["base", b] ? blank["shipped", s] : blank["project", p]
     print_units(take[c], c, at_end)

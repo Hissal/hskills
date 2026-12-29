@@ -1,8 +1,4 @@
 'use strict';
-// Shell lexers for the command guard. They split a command string into
-// pipelines of simple commands for bash, PowerShell and cmd.exe.
-// These are small policy lexers, not interpreters: syntax they do not know
-// degrades to plain words and never throws.
 
 const BASH_KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'fi', 'do', 'done', 'while', 'until', 'time', '!', '{', '}']);
 const BASH_DECL = new Set(['export', 'declare', 'local', 'readonly', 'typeset']);
@@ -16,7 +12,6 @@ function newCmd(shell) {
   return { shell, words: [], redirects: [], stdinText: null, raw: '', pipeline: null, index: 0 };
 }
 
-// Index of the bracket closing the one opened just before `start`.
 function matchClose(src, start, shell, open, close) {
   let depth = 1;
   const esc = shell === 'powershell' ? '`' : shell === 'cmd' ? '^' : '\\';
@@ -41,7 +36,6 @@ function matchClose(src, start, shell, open, close) {
 }
 
 class Lexer {
-  // st: { vars: Map, env(name), home, cwd, tmp, all: [], unq: [] }
   constructor(src, shell, st, top) {
     this.src = src;
     this.shell = shell;
@@ -92,7 +86,9 @@ class Lexer {
       if (name === 'HOME') return { text: st.homeText };
       if (name === 'PWD') return st.cwdText == null ? null : { text: st.cwdText };
       const v = st.env(name);
-      // Git Bash sets TMPDIR itself, so the hook's Windows environment lacks it
+      // Git Bash sets TMPDIR from TMP when it starts without one, so the hook's
+      // environment can lack it:
+      // https://github.com/git-for-windows/git-sdk-64/blob/01d68912007b02059865cfb07b3a7b3a5aacd32c/etc/profile#L94-L97
       if (v == null && name === 'TMPDIR' && st.gitBash) return { text: st.tmpText };
       return v == null ? null : { text: v };
     }
@@ -152,11 +148,10 @@ class Lexer {
   assignments(cmd) {
     const ws = cmd.words;
     if (this.shell === 'bash') {
-      // After `unset NAME` a value tracked earlier may be stale, yet NAME is not
-      // known empty either (a readonly NAME, a subshell), so it becomes unknown.
       if (ws.length > 1 && ws[0].text === 'unset' && !ws.some((w) => /^-[a-z]*f/.test(w.text))) {
         for (const w of ws.slice(1)) {
-          // `unset 'S[0]'` unsets S's value too
+          // Bash reads S as S[0], so `unset 'S[0]'` unsets S's value too:
+          // https://man7.org/linux/man-pages/man1/bash.1.html
           const u = w.text.match(/^([A-Za-z_][A-Za-z0-9_]*)(\[.*\])?$/);
           if (u) this.st.vars.set(u[1], { text: '$' + u[1], dynamic: true, subs: [] });
         }
@@ -183,7 +178,6 @@ class Lexer {
         this.setVar(ws[0].varName, rest[0], rest[0].text);
         cmd.words = [];
       } else {
-        // The right-hand side runs as a command; remember it as the value's source.
         cmd.words = rest;
         this.st.vars.set(ws[0].varName.toLowerCase(), { text: '$' + ws[0].varName, dynamic: true, subs: [[[cmd]]] });
       }
@@ -196,14 +190,11 @@ class Lexer {
       else if (this.shell === 'cmd') this.runCmd();
       else this.runBash();
     } catch (e) {
-      // Keep what was lexed so far.
     }
     this.i = this.src.length;
     this.endPipeline();
     return this.pipelines;
   }
-
-  // ---- bash -------------------------------------------------------------
 
   bashDollar(inQuotes) {
     const s = this.src;
@@ -236,12 +227,8 @@ class Lexer {
       const end = s.indexOf('}', this.i + 2);
       const body = s.slice(this.i + 2, end < 0 ? s.length : end);
       this.i = end < 0 ? s.length : end + 1;
-      // ${NAME:?msg}, ${NAME?msg} and ${NAME:-} expand to NAME's value when it
-      // is set and non-empty; otherwise the run-time value is unknown. A
-      // non-empty :- fallback stays unknown: NAME's tracked value can be stale
-      // (read, a failed mktemp), and bash would then use the fallback. A word
-      // holding $, {, }, a backslash, a quote or a backtick may hide a nested,
-      // escaped or quoted brace that the scan above cut short.
+      // Bash expands ${NAME:?msg} and ${NAME:-} to NAME's value only when it is set
+      // and non-empty: https://man7.org/linux/man-pages/man1/bash.1.html
       const p = body.match(/^([A-Za-z_][A-Za-z0-9_]*)(:?\?[^${}\\"'`]*|:-)?$/);
       let v = p ? this.lookup(p[1]) : null;
       if (v && p[2] !== undefined && !v.text) v = null;
@@ -390,7 +377,6 @@ class Lexer {
         if (s[this.i] === '>' || s[this.i] === '|') { op += s[this.i]; this.i++; }
         if (s[this.i] === '&') {
           this.i++;
-          // fd duplication such as 2>&1: not a file target
           const m = /^[0-9-]+/.exec(s.slice(this.i, this.i + 8));
           if (m) { this.i += m[0].length; this.unq(op); continue; }
         }
@@ -436,8 +422,6 @@ class Lexer {
     }
   }
 
-  // ---- PowerShell -------------------------------------------------------
-
   psDollar(inQuotes) {
     const s = this.src;
     const n = s[this.i + 1];
@@ -468,7 +452,6 @@ class Lexer {
       const val = this.st.env(env[1]);
       v = val == null ? null : { text: val };
     } else if (!/:/.test(name)) v = this.lookup(name);
-    // a member access or index makes the value unknowable here
     const member = !inQuotes && /^(\.[A-Za-z_]|\[)/.test(s.slice(this.i, this.i + 2));
     if (v && !member) { this.addValue(v, name); return; }
     this.add('$' + name, inQuotes);
@@ -553,7 +536,6 @@ class Lexer {
         continue;
       }
       if (c === '=' && this.word && this.word.varName && this.word.parts === 1 && !this.cmd.words.length && s[this.i + 1] !== '=') {
-        // $name=value without spaces is still an assignment
         this.endWord();
         this.add('=', false);
         this.endWord();
@@ -566,7 +548,6 @@ class Lexer {
       if (c === '|') { this.endCmd(); this.i++; this.cmdStart = this.i; this.unq('|'); continue; }
       if (c === ';' || c === ')' || c === '}') { this.endPipeline(); this.i++; this.cmdStart = this.i; this.unq(c); continue; }
       if (c === '&') {
-        // call operator at command start, background operator elsewhere
         if (this.word || this.cmd.words.length) this.endPipeline();
         this.i++;
         continue;
@@ -595,8 +576,6 @@ class Lexer {
       this.i++;
     }
   }
-
-  // ---- cmd.exe ----------------------------------------------------------
 
   runCmd() {
     const s = this.src;
@@ -652,8 +631,6 @@ class Lexer {
   }
 }
 
-// Lex `src`. Returns every pipeline found, nested ones included, in the order
-// they were completed, plus the source text with quoted spans blanked.
 function lex(src, shell, opts) {
   const st = {
     vars: new Map(),

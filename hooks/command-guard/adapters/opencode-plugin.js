@@ -1,7 +1,6 @@
-// OpenCode plugin for the command guard (OpenCode v2 plugin API).
-// The installer copies this file to ~/.config/opencode/plugins/command-guard.js.
-// It stays tiny on purpose: a plugin file OpenCode cannot load is skipped, so
-// everything that can fail lives behind the load below, where failure denies.
+// OpenCode skips a plugin file it cannot load, so everything that can fail is
+// loaded inside the try below, where a failure denies:
+// https://github.com/anomalyco/opencode/blob/df63a72da4b84c9983b6ddca46cd19f10caf4575/packages/core/src/plugin/supervisor.ts#L59-L67
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,16 +23,12 @@ export default {
   id: 'command-guard',
   setup: async (ctx) => {
     const cwd = (ctx.location && ctx.location.directory) || null;
-    // A rejection here stops the tool call and hands the model the reason.
     await ctx.tool.hook('execute.before', async (event) => {
       const command = event.input && event.input.command;
       if (typeof command !== 'string') return;
       const reason = check(event.sessionID, cwd, command);
       if (reason) throw new Error(reason);
     });
-    // Second layer for human-required commands, in case a shell permission is
-    // evaluated on a path the tool hook did not see. It leaves reflection alone
-    // so a cleared pause is not consumed twice.
     await ctx.permission.hook('evaluate', async (event) => {
       if (event.action !== 'shell') return;
       for (const command of event.resources || []) {

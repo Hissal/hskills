@@ -1,5 +1,4 @@
 'use strict';
-// Read-only app-server exchange; stdout contains only the hooks/list response.
 const { spawn } = require('child_process');
 const readline = require('readline');
 const binary = process.env.COMMAND_GUARD_CODEX || 'codex';

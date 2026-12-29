@@ -1,8 +1,4 @@
 'use strict';
-// Gate writer tests: node scripts/gates/test/run.js
-// Each case writes a fixture tree into a scratch git repository, runs
-// write-gates.js on it as a child process, and compares its exit code, its
-// KEY: value output and the files it leaves with the case's expectation.
 
 const fs = require('fs');
 const os = require('os');

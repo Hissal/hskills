@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Codex adapter: PreToolUse on Bash. Codex does not say which shell runs the
-// command, so on Windows it is classified as both PowerShell and bash.
-// Limitation: Codex continues the tool call when a hook itself fails to run.
+// Codex's hook input does not name the shell, so on Windows the command is
+// classified as both PowerShell and bash:
+// https://developers.openai.com/codex/hooks#pretooluse
 require('./hook').run('codex');

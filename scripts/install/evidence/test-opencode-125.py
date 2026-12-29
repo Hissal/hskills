@@ -1,4 +1,3 @@
-"""CLI seam: explicit selection must never fall back to a paid model."""
 import os
 from pathlib import Path
 import subprocess

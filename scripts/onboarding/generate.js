@@ -1,8 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// The automatic guide writer: node scripts/onboarding/generate.js [root]
-// Writes skills/packs/onboarding/onboarding-guide from skills/core/guide
-// (docs/skill-format.md, "Automatic guide"). See guide.js for what changes.
 
 const fs = require('fs');
 const path = require('path');

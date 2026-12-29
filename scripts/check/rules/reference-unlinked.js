@@ -1,6 +1,4 @@
 'use strict';
-// Every reference is linked straight from SKILL.md, so no file is reachable
-// only through another reference. A code span naming the file is not a link.
 
 module.exports = {
   id: 'reference-unlinked',

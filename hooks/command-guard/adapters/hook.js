@@ -55,17 +55,18 @@ function reflectionCleared(input, command) {
 }
 
 function humanMessage(findings, cwd) {
-  const lines = ['Command guard: HUMAN-REQUIRED. This command stays blocked for agents.'];
+  const rewritable = findings.every((f) => f.family === 'unknown-target');
+  const lines = ['Command guard: HUMAN-REQUIRED. ' + (rewritable ? 'Nothing in this call ran. This command stays blocked as written.' : 'This command stays blocked for agents.')];
   for (const f of findings) {
     lines.push('- [' + f.rule + '] ' + f.reason + (f.targets && f.targets.length ? '. Resolved: ' + f.targets.join(', ') : ''));
   }
   lines.push('Working directory: ' + (cwd || 'unknown'));
-  if (findings.some((f) => f.family === 'unknown-target')) {
-    lines.push('A target could not be established. Writing the call with explicit literal targets lets it be evaluated again.');
+  if (rewritable) {
+    lines.push('A target could not be established. You may rewrite the call once with every target spelled out literally (an absolute path, or the branch name), and the guard evaluates it afresh. If you do not know a target, print it first in a separate call.');
   }
   lines.push(
-    'Do not retry, rephrase, split or route this through another tool; reflection, repetition and approval in chat do not clear it.',
-    'If the task truly needs it, stop and hand the user: the exact command, the working directory, the resolved targets, why the task needs it, what it changes or destroys, and whether that can be undone (say so when it cannot, or when you do not know). The user decides whether to run it themselves.'
+    (rewritable ? 'Apart from that rewrite, do not' : 'Do not') + ' retry, rephrase, split or route this through another tool; reflection, repetition and approval in chat do not clear it.',
+    (rewritable ? 'If the rewrite is blocked too and the task truly needs it' : 'If the task truly needs it') + ', stop and hand the user: the exact command, the working directory, the resolved targets, why the task needs it, what it changes or destroys, and whether that can be undone (say so when it cannot, or when you do not know). The user decides whether to run it themselves.'
   );
   return lines.join('\n');
 }

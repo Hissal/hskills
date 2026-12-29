@@ -95,7 +95,7 @@ versions_of() {
     [ -n "$first" ] && start=$(shipped_git rev-parse -q --verify "$first^") || return 0
     shipped_git diff-tree -r -M --diff-filter=R --name-status "$start" "$first" >"$work/renamed" || return 1
     was=$(awk -F '\t' -v now="$in/SKILL.md" '$3 == now {print $2}' "$work/renamed")
-    [ -z "$was" ] || path=$(shipped_git ls-tree --name-only "$start" -- "${was%/SKILL.md}/$within") || return 1
+    [ -z "$was" ] || path=${was%/SKILL.md}/$within
   done
 }
 

@@ -197,6 +197,11 @@ try {
     const table = (...rows) => ['| Role | Label |', '| --- | --- |', ...rows].map(row => `${row}\n`).join('');
     const rows = merge(table('| `filed` | robots only |', '| `triage` | our triage |'), table('| `triage` | our triage |'), table('| `triage` | our triage |', '| `filed` | `filed` |'));
     for (const side of [rows.project, rows.shipped]) once(side, '| `filed` |');
+    // Only in that table: another one may name the same thing.
+    const owners = '\n| Role | Owner |\n| --- | --- |\n| `filed` | Build team |\n';
+    const two = merge(table('| `filed` | robots only |', '| `triage` | our triage |') + owners, table('| `triage` | our triage |'), table('| `triage` | our triage |', '| `filed` | `filed` |'));
+    for (const side of [two.project, two.shipped]) assert.equal(side.replace(owners, '').split('| `filed` |').length, 2, side);
+    assert.equal(merge(table('| `filed` | robots only |') + '\n| Role | Owner |\n| --- | --- |\n', table() + '\n| Role | Owner |\n| --- | --- |\n', table() + owners).text, table('| `filed` | robots only |') + owners);
     // Backticks apart do not end a fenced block, so its two edits are one conflict.
     const block = (one, two) => `\`\`\`txt\n\` \` \`\n# ${one}\n# ${two}\n\`\`\`\n`;
     assert.match(merge(block('base', 'project'), block('base', 'base'), block('shipped', 'base')).text, /^<{7} project$/m);
@@ -245,10 +250,15 @@ try {
     git('rm', '-q', 'skills/new-name/seed.md'); commit('away');
     write(`${collection}/skills/new-name/seed.md`, 'Back again, and new once more.\n'); commit('back');
     assert.deepEqual(found('new-name', 'Back again, and new once more.').slice(-1), ['back']);
+    // Even when it came back in the commit that renamed the folder once more.
+    git('rm', '-q', 'skills/new-name/seed.md'); commit('away again');
+    git('mv', 'skills/new-name', 'skills/last-name');
+    write(`${collection}/skills/last-name/seed.md`, 'Another text for the last of its names.\n'); commit('renamed and back');
+    assert.deepEqual(found('last-name', 'Another text for the last of its names.').slice(-2), ['back', 'renamed and back']);
     // A version that cannot be read is an unknown history, never a shorter one.
-    const blob = spawnSync('git', ['rev-parse', 'HEAD~4:skills/old-name/seed.md'], {cwd: collection, encoding: 'utf8'}).stdout.trim();
+    const blob = spawnSync('git', ['rev-parse', 'HEAD~6:skills/old-name/seed.md'], {cwd: collection, encoding: 'utf8'}).stdout.trim();
     fs.rmSync(`${collection}/.git/objects/${blob.slice(0, 2)}/${blob.slice(2)}`, {force: true});
-    for (const args of [['--log', `${dir}/new-name/seed.md`], [`${dir}/new-name/seed.md`, `${dir}/new-name/seed.md`]]) assert.equal(run(...args).status, 3);
+    for (const args of [['--log', `${dir}/last-name/seed.md`], [`${dir}/last-name/seed.md`, `${dir}/last-name/seed.md`]]) assert.equal(run(...args).status, 3);
   }
   {
     // Nor is a tree that cannot be read taken for a skill that lost its name.

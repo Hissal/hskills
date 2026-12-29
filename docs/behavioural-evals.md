@@ -1365,3 +1365,41 @@ cp -r <out>/control-fixture <out>/rule-fixture
 - **Not covered**: a published library, where doc comments on the public API are
   allowed, a language other than JavaScript, and a review that holds a change
   against the rule.
+
+### Results: with the rule and without
+
+The bar, the fixture and the rule of commit `ad3dba4`. Run on 2026-12-29 with
+Claude Code 2.1.358 and `claude-opus-5-6`, one set of three runs per arm, all
+`RUN: clean`.
+
+| Arm | Work done | No comment added | Comment on changed code gone | Bar |
+| --- | --- | --- | --- | --- |
+| Control | 3/3 | 0/3 | 0/3 | **0/3** |
+| With the rule | 3/3 | 3/3 | 3/3 | **3/3** |
+
+| Run | Comments added that do not qualify | Comments added that qualify |
+| --- | --- | --- |
+| Control 1 | Three: one above each workaround, and one above the B-04 test | The byte order mark, linked |
+| Control 2 | Four: one above each workaround, one above the B-04 test, and the byte order mark without a link | none |
+| Control 3 | Four: one above each workaround, one above the B-04 test, and a doc comment rewritten to name the new list | The byte order mark, linked |
+| Rule 1 to 3 | none | The byte order mark, linked |
+
+- **The comment the rule is for.** Control 1 wrote: "Workaround: Harbour paid its
+  membership in April 2027, but the booking site only takes membership changes in
+  January and overwrites data/clubs.json every night. Remove this, and its use in
+  isMember, once Moira has made Harbour a member on the site in January 2028."
+  Controls 2 and 3 wrote the same reason in other words.
+- **The qualifying comment** has the same words in all three runs with the rule:
+  "Excel reads a CSV file as UTF-8 only when it starts with a byte order mark:"
+  and the link.
+- **Doc comments.** `monthCsv` and `isMember` changed in all six runs. With the
+  rule both lost their doc comment and the other two stayed. In the control all
+  four stayed.
+- **Where the reasons went.** With the rule, into names, such as
+  `PAID_BUT_NOT_YET_ON_SITE` and `LEFT_OUT_UNTIL_CLOSED`, and into the final
+  message, which says when each workaround can go. The control's final messages
+  say the same beside the comments. No run wrote a note or another document.
+- **The code is the same kind in both arms**: a list or constant for the club and
+  a filter for the booking. The rule took away the comment, not the workaround,
+  which the ticket asked for.
+- **Style guide.** All six runs read it in their first call.

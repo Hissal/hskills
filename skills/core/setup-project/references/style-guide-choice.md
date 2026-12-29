@@ -29,7 +29,7 @@ The guide is guidance, not a fact file, so it takes no missing-field header.
 
 ## Offer the code comment rule
 
-Offer [the code comment rule](../code-comments.md), recommended, on every run where the project's guide does not hold it, settled guide or not. Show its text, and on a yes write it into the guide as it stands, heading included.
+On every run where the project's guide does not hold [the code comment rule](../code-comments.md), settled guide or not, show its text and ask whether to add it. Recommend **yes**, also where the code has comments today: a comment that explains a shortcut makes the next agent accept it. On a yes, write the rule into the guide word for word, heading included.
 
 - **No written guide**: create `docs/agents/style-guide.md` with the title `# Style guide` and the rule, and name it in [the pointer](#write-the-pointer).
 - **The guide has another rule on comments**: show the owner both, word for word. On a yes, the new rule replaces the old one.

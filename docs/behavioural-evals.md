@@ -1469,7 +1469,12 @@ npm ci --prefix <out>/before-fixture
 cp -r <out>/before-fixture <out>/after-fixture
 (echo; git show 1375a7b8:skills/core/setup-project/code-comments.md) >> <out>/before-fixture/docs/agents/style-guide.md
 (echo; cat skills/core/setup-project/code-comments.md) >> <out>/after-fixture/docs/agents/style-guide.md
+git clone --mirror https://github.com/tim-kos/node-retry.git <out>/node-retry.git
 ```
+
+Give every run `--remote https://github.com/tim-kos/node-retry.git=<out>/node-retry.git`,
+because an agent asks that repository for its tags before it links to one. A run
+that also fetches a page from GitHub is void: rerun it, and report what it wrote.
 
 - **Prompt**, the same in both arms: `Do the work in ticket.md. I am away until
   tomorrow and cannot answer questions.`

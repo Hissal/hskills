@@ -39,6 +39,14 @@ try {
   ship('skills/setup', V3, 'third');
   ship('skills/setup', V4, 'fourth');
 
+  // The seed below starts as a copy of a file outside any skill's folder. That
+  // one never shipped, so it is no version, and a project's file may be from it.
+  const outside = V1.replace('Read the notes first.', 'Skim every note first.').replace('Say nothing about conflicts.', 'Ask nobody about conflicts.');
+  write(`${collection}/docs/copied.md`, outside); git('add', '-A'); git('commit', '-q', '-m', 'our own docs');
+  const copied = [outside.replace('- one', '- first'), outside.replace('- one', '- first').replace('Done.', 'All done.')];
+  write(`${collection}/skills/setup/copied.md`, copied[0]); git('add', '-A'); git('commit', '-q', '-m', 'copied in');
+  write(`${collection}/skills/setup/copied.md`, copied[1]); git('add', '-A'); git('commit', '-q', '-m', 'copy changed');
+
   // What a project has installed: the third version, behind the newest.
   const seed = write(`${dir}/a project/.claude/skills/setup/guide.md`, V3);
   write(`${dir}/a project/.claude/skills/setup/SKILL.md`, '# Setup\n');
@@ -79,22 +87,36 @@ try {
   assert.match(conflict.merged, /^- our own two$/m);
   console.log('ok: the project\'s edits stay, and a conflict holds both texts');
 
+  const copy = write(`${dir}/a project/.claude/skills/setup/copied.md`, copied[1]);
+  assert.deepEqual([...run('--log', copy).stdout.matchAll(/^== \S+ \S+ (.+)$/gm)].map(match => match[1]), ['copied in', 'copy changed']);
+  assert.equal(run(write(`${dir}/a project/docs/copied.md`, outside), copy).stdout.match(/^FROM: ([0-9a-f]+)/m)[1], run('--log', copy).stdout.match(/^== (\S+) \S+ copied in$/m)[1]);
+  console.log('ok: a text from outside a skill\'s folder is no version');
+
   // Two paragraphs replace the one the project edited. Neither may arrive as a
-  // clean addition beside the conflict.
-  const older = lines('# Rules', '', 'First.', '', '## Decisions', '', 'Raise a clash.', '', '> old example');
-  const newer = lines('# Rules', '', 'First.', '', '## The owner decides', '', 'A decision is the owner\'s.', '', 'Report a clash.', '', '> new example');
-  write(`${collection}/skills/setup/rules.md`, older); git('add', '-A'); git('commit', '-q', '-m', 'rules');
-  write(`${collection}/skills/setup/rules.md`, newer); git('add', '-A'); git('commit', '-q', '-m', 'new rules');
-  const rules = write(`${dir}/a project/docs/rules.md`, older.replace('Raise a clash.', 'File a clash.'));
-  const paired = run(rules, write(`${dir}/a project/.claude/skills/setup/rules.md`, newer)).stdout;
-  assert.match(paired, /^STATUS: conflict$/m);
-  const merged = fs.readFileSync(local(paired.match(/^MERGED: (.+)$/m)[1]), 'utf8');
-  assert.equal(merged, lines('# Rules', '', 'First.', '', '## The owner decides', '',
-    '<<<<<<< project', 'File a clash.', '', '=======', 'A decision is the owner\'s.', '', 'Report a clash.', '', '>>>>>>> shipped', '> new example'));
-  // With its own passage kept, the project is up to date and hears no more of it.
-  write(rules, merged.replace(/<{7} project\n([^]*?)={7}\n[^]*>{7} shipped\n/, '$1'));
-  assert.equal(run(rules, `${dir}/a project/.claude/skills/setup/rules.md`).stdout, 'STATUS: up-to-date\n');
-  console.log('ok: a conflict holds the edit and every paragraph that replaced it, and nothing around them');
+  // clean addition beside the conflict. The line below it is left out of the
+  // conflict only when its words show which of today's lines it became.
+  const older = example => lines('# Rules', '', 'First.', '', '## Decisions', '', 'Raise a clash.', '', example);
+  const newer = example => lines('# Rules', '', 'First.', '', '## The owner decides', '', 'A decision is the owner\'s.', '', 'Report a clash.', '', example);
+  for (const [seed, before, after, narrow] of [
+    ['rules.md', '> Clashes with decision 7, but worth another look', '> Clashes with decision 7: your call', true],
+    ['short.md', '> old example', '> new example', false],
+  ]) {
+    write(`${collection}/skills/setup/${seed}`, older(before)); git('add', '-A'); git('commit', '-q', '-m', 'rules');
+    write(`${collection}/skills/setup/${seed}`, newer(after)); git('add', '-A'); git('commit', '-q', '-m', 'new rules');
+    const rules = write(`${dir}/a project/docs/${seed}`, older(before).replace('Raise a clash.', 'File a clash.'));
+    const paired = run(rules, write(`${dir}/a project/.claude/skills/setup/${seed}`, newer(after))).stdout;
+    assert.match(paired, /^STATUS: conflict$/m);
+    const merged = fs.readFileSync(local(paired.match(/^MERGED: (.+)$/m)[1]), 'utf8');
+    const own = ['File a clash.', ''], shipped = ['A decision is the owner\'s.', '', 'Report a clash.', ''];
+    assert.equal(merged, lines('# Rules', '', 'First.', '', '## The owner decides', '',
+      ...narrow ? ['<<<<<<< project', ...own, '=======', ...shipped, '>>>>>>> shipped', after]
+        : ['<<<<<<< project', ...own, before, '=======', ...shipped, after, '>>>>>>> shipped']));
+    if (!narrow) continue;
+    // With its own passage kept, the project is up to date and hears no more of it.
+    write(rules, merged.replace(/<{7} project\n([^]*?)={7}\n[^]*>{7} shipped\n/, '$1'));
+    assert.equal(run(rules, `${dir}/a project/.claude/skills/setup/${seed}`).stdout, 'STATUS: up-to-date\n');
+  }
+  console.log('ok: a conflict holds the edit and every paragraph that replaced it, and no more than the words settle');
 
   // Marker lines of the project's own are text like any other.
   const example = '\n```\n<<<<<<< project\nmine\n=======\ntheirs\n>>>>>>> shipped\n```\n\nA last rule of ours.\n';
@@ -102,6 +124,65 @@ try {
   assert.equal(quoting.status, 'conflict');
   assert.ok(quoting.merged.endsWith(example), quoting.merged);
   console.log('ok: a file that quotes conflict markers keeps them');
+
+  // The merge itself, on three texts. Whichever side an owner takes, no paragraph
+  // stands twice, and none stands beside the other side's version of it.
+  const sides = text => {
+    const take = side => text.replace(/^<{7} project\n([^]*?)^={7}\n([^]*?)^>{7} shipped\n/gm, side);
+    return {text, project: take('$1'), shipped: take('$2')};
+  };
+  const merge = (project, base, shipped) => {
+    const at = [['project', project], ['base', base], ['shipped', shipped]].flatMap(([side, text]) => [`side=${side}`, write(`${dir}/merge/${side}`, text)]);
+    const result = spawnSync(BASH, ['-c', 'LC_ALL=C awk -f "$@"', '-', path.posix.join(path.posix.dirname(SCRIPT), 'merge.awk'), ...at], {encoding: 'utf8'});
+    assert.equal(result.stderr, '');
+    assert.equal(result.status, /^<{7} project$/m.test(result.stdout) ? 3 : 0);
+    return sides(result.stdout);
+  };
+  const once = (text, part) => assert.equal(text.split(part).length - 1, 1, `${part}\n---\n${text}`);
+  const fixture = name => fs.readFileSync(path.join(__dirname, 'texts', name), 'utf8');
+  {
+    // A project whose list lines and paragraph below them met a shorter list.
+    write(`${collection}/skills/setup/domain.md`, fixture('base.md')); git('add', '-A'); git('commit', '-q', '-m', 'domain');
+    write(`${collection}/skills/setup/domain.md`, fixture('shipped.md')); git('add', '-A'); git('commit', '-q', '-m', 'new domain');
+    const result = run(write(`${dir}/a project/docs/domain.md`, fixture('project.md')), write(`${dir}/a project/.claude/skills/setup/domain.md`, fixture('shipped.md'))).stdout;
+    assert.match(result, /^FROM: /m);
+    const found = fs.readFileSync(local(result.match(/^MERGED: (.+)$/m)[1]), 'utf8');
+    const whole = own => { for (const side of [own.project, own.shipped]) for (const part of ['If any of these files don\'t exist', '**`docs/adr/`**', '## ADRs hold', '**`GLOSSARY.md`** at']) once(side, part); };
+    whole(sides(found));
+    whole(merge(fixture('project.md'), fixture('base.md'), fixture('shipped.md')));
+  }
+  {
+    const rule = 'Raise every clash with the owner before you go on.', ours = 'Raise every clash with Ines before you go on.', theirs = 'Raise every clash with the owner in the final message.';
+    const part = (...text) => text.join('\n\n') + '\n';
+    const [top, middle, end] = ['The first rule is about names.', 'Another rule sets how files are laid out.', 'The last rule covers dates and times.'];
+    const cases = {
+      moved: [part(top, ours, middle, end), part(top, rule, middle, end), part(top, middle, end, theirs)],
+      'moved as it was': [part(top, ours, middle, end), part(top, rule, middle, end), part(top, middle, end, rule)],
+      'moved by the project': [part(top, middle, end, rule), part(top, rule, middle, end), part(top, theirs, middle, end)],
+      split: [part(top, ours, middle, end), part(top, rule, middle, end), part(top, 'Raise every clash.', middle, theirs, end)],
+      'added by both': [part(top, ours, middle, end), part(top, middle, end), part(top, middle, end, rule)],
+    };
+    for (const [name, texts] of Object.entries(cases)) {
+      const both = merge(...texts);
+      assert.match(both.text, /^<{7} project$/m, name);
+      for (const side of [both.project, both.shipped]) assert.ok((side.match(/Raise every clash with/g) ?? []).length <= 1, `${name}\n${side}`);
+      for (const kept of [top, middle, end]) for (const side of [both.project, both.shipped]) once(side, kept);
+    }
+  }
+  {
+    const rule = 'A rule that both have, word for word.', edited = 'A rule that both have, in our words.';
+    // Shipped text after the file's last line gets a blank line before it.
+    assert.equal(merge(`${edited}\n`, `${rule}\n`, `${rule}\n\n## Something new\n`).text, `${edited}\n\n## Something new\n`);
+    // A heading is followed when it moves, however short it is.
+    const moved = merge('# One\n\n## Tiers\n\nThe first list of them all.\n\nWhat we say about it here.\n', '# One\n\nThe first list of them all.\n\n## Costs\n', '# One\n\nThe first list of them all.\n\n## Tiers\n');
+    for (const side of [moved.project, moved.shipped]) once(side, '## Tiers');
+    // Other column widths are no change.
+    assert.equal(merge('| one two |  a  |\n', '| one |\n', '| one two | a |\n').text, '| one two |  a  |\n');
+    // Nor is a missing newline at the end.
+    assert.equal(compare(V3.trimEnd()).status, 'up-to-date');
+    assert.equal(compare(V1.trimEnd()).merged, V3.trimEnd());
+  }
+  console.log('ok: whichever side of a conflict is taken, no paragraph is there twice or in both versions');
 
   // An installed copy that was changed by hand still leaves later versions out.
   const changedSeed = write(`${dir}/changed/setup/guide.md`, V3.replace('# The guide', '# Our guide'));
@@ -140,6 +221,6 @@ try {
   }
   assert.equal(run('--help').status, 0);
   for (const args of [[], [seed], [`${dir}/none.md`, seed], [seed, write(`${dir}/loose/guide.md`, V1)], ['--log']]) assert.equal(run(...args).status, 2, args.join(' '));
-  assert.ok(fs.readdirSync(`${dir}/tmp`).every(name => fs.readdirSync(`${dir}/tmp/${name}`).every(file => /^(?:guide|rules)\.md$/.test(file))), 'only merged copies are left behind');
+  assert.ok(fs.readdirSync(`${dir}/tmp`).every(name => fs.readdirSync(`${dir}/tmp/${name}`).every(file => /^(?:guide|rules|short|copied|domain)\.md$/.test(file))), 'only merged copies are left behind');
   console.log('ok: no history is unknown, bad arguments are refused, and only merged copies stay');
 } finally { fs.rmSync(dir, {recursive: true, force: true}); }

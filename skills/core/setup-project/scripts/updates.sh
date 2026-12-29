@@ -44,6 +44,7 @@ else
   [ $# = 2 ] || [ $# = 3 ] || fail 'expected a project file and a seed'
   file=$1 seed=$2 today=${3:-$2}
 fi
+here=$(cd "$(dirname "$0")" && pwd)
 for given in "$@"; do [ -f "$given" ] || fail "no file $given"; done
 
 skill=$(cd "$(dirname "$seed")" && pwd)
@@ -61,6 +62,17 @@ changed_lines() { git diff --no-index --no-ext-diff --no-textconv --numstat "$1"
 # file, the older one when two are as close.
 closest() { while read -r commit path; do echo "$(changed_lines "$1" "$work/$commit") $commit"; done | sort -s -n -k1,1 | head -1 | cut -d' ' -f2; }
 
+# Git's history of a file runs on into the file it was copied from. Only text in
+# a skill's folder shipped.
+in_a_skill() {
+  folder=$(dirname "$2")
+  while [ "$folder" != . ]; do
+    [ -n "$(shipped_git ls-tree --name-only "$1" -- "$folder/SKILL.md")" ] && return
+    folder=$(dirname "$folder")
+  done
+  return 1
+}
+
 # The shipped versions as "<commit> <path>", oldest first, up to the installed
 # one: a later version is not what ships here. A copy changed after its install
 # counts as the version it is closest to.
@@ -69,7 +81,7 @@ tr -d '\r' <"$seed" >"$work/seed"
 if [ -n "$shipped" ]; then
   shipped_git log --follow --name-only --format=%h -- "$shipped" | awk 'NF' | awk 'NR % 2 {c = $0; next} {line[++n] = c " " $0} END {while (n) print line[n--]}' >"$work/log"
   while read -r commit path; do
-    shipped_git show "$commit:$path" >"$work/$commit" && echo "$commit $path"
+    in_a_skill "$commit" "$path" && shipped_git show "$commit:$path" >"$work/$commit" && echo "$commit $path"
   done <"$work/log" >"$work/all"
   installed=$(closest "$work/seed" <"$work/all")
   awk -v last="$installed" '{print} $1 == last {exit}' "$work/all" >"$work/versions"
@@ -94,42 +106,11 @@ fi
 
 # Today's text counts as a version, for a project whose choices change the seed.
 base=$({ cat "$work/versions"; echo shipped; } | closest "$work/project")
-git merge-file -p "$work/project" "$work/$base" "$work/shipped" >"$work/merged"
+LC_ALL=C awk -f "$here/merge.awk" side=project "$work/project" side=base "$work/$base" side=shipped "$work/shipped" >"$work/merged"
 conflicts=$?
-# In a conflict, blank lines stay with the paragraph above them. Matched on their
-# own, they pair an edited paragraph with the wrong one of two that replaced it.
-# Each conflict then narrows to what the project edited: the paragraphs it left as
-# they were, at either end, give way to as many of today's.
-fold() { { cat "$1"; echo; } | awk 'NR > 1 && $0 == "" {held = held "\001"; next} NR > 1 {print held} {held = $0} END {print held}'; }
-if [ "$conflicts" != 0 ]; then
-  for text in project "$base" shipped; do fold "$work/$text" >"$work/$text.folded"; done
-  # Markers longer than any the files hold themselves.
-  marker() { printf '%60s' '' | tr ' ' "$1"; }
-  git merge-file -p --diff3 --marker-size=60 -L project -L base -L shipped "$work/project.folded" "$work/$base.folded" "$work/shipped.folded" |
-    awk -v open="$(marker '<') project" -v middle="$(marker '|') base" -v split_at="$(marker '=')" -v shut="$(marker '>') shipped" '
-    $0 == open {side = "project"; projects = bases = ships = 0; next}
-    $0 == middle {side = "base"; next}
-    $0 == split_at {side = "shipped"; next}
-    $0 == shut {
-      top = 0
-      while (top < projects && top < bases && top < ships && project[top] == base[top]) top++
-      end = 0
-      while (end < projects - top && end < bases - top && end < ships - top && project[projects - 1 - end] == base[bases - 1 - end]) end++
-      for (i = 0; i < top; i++) print shipped[i]
-      print "<<<<<<< project"
-      for (i = top; i < projects - end; i++) print project[i]
-      print "======="
-      for (i = top; i < ships - end; i++) print shipped[i]
-      print ">>>>>>> shipped"
-      for (i = ships - end; i < ships; i++) print shipped[i]
-      side = ""
-      next
-    }
-    side == "project" {project[projects++] = $0; next}
-    side == "base" {base[bases++] = $0; next}
-    side == "shipped" {shipped[ships++] = $0; next}
-    {print}' | tr '\001' '\n' | sed '${/^$/d;}' >"$work/merged"
-fi
+[ "$conflicts" = 0 ] || [ "$conflicts" = 3 ] || { echo 'updates.sh: the merge failed' >&2; rm -rf "$work"; exit 2; }
+# The merge ends every line; a project file may leave its last one open.
+[ -z "$(tail -c 1 "$work/project")" ] || { printf '%s' "$(cat "$work/merged")" >"$work/open" && mv "$work/open" "$work/merged"; }
 
 old=
 if [ "$conflicts" = 0 ]; then

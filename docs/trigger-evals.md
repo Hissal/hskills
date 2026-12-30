@@ -93,9 +93,10 @@ a successful read of the skill's entry point inside a command the script does
 not parse, and the script gap is filed as an issue
 ([owner ruling on #131](https://github.com/Hissal/hskills/issues/131#issuecomment-6708124690),
 the `pr` and `writing-for-agents` trigger eval).
-A denied or errored call never counts as doing it, and a session the
-transcript cannot settle stays inconclusive. One pass cannot estimate noise:
-repeat a borderline result before changing the trigger. Add a sibling
+A denied or errored call never counts as doing it, except a Codex command that
+printed the [whole body](#codex-what-counts-as-the-load) before a later step
+failed. A session the transcript cannot settle stays inconclusive. One pass
+cannot estimate noise: repeat a borderline result before changing the trigger. Add a sibling
 exclusion to a description only after the eval demonstrates a collision, then
 rerun both siblings' positive and negative queries.
 
@@ -135,7 +136,8 @@ A query without `says` ends its session as soon as its firing is known. A
 query with `says` needs the final answer and runs to the end.
 
 - **Fired**: at the load. Claude: the successful `tool_result` of the
-  observed Skill call. Codex: the completed read.
+  observed Skill call. Codex: the completed command that
+  [counts as the load](#codex-what-counts-as-the-load).
 - **Not fired**: at the first of these, with no load before it:
   - a write or edit (Claude `Write`, `Edit`, `MultiEdit`, `NotebookEdit`;
     Codex `file_change`);
@@ -179,6 +181,41 @@ after its pid in `<file>.wrapper`, where it started its command. Any other
 command has its process group killed (SIGTERM, then SIGKILL after 5 s), or
 its tree with `taskkill /T /F` on
 Windows. The Windows path is untested; the tests run on Linux.
+
+## Codex: what counts as the load
+
+Codex has no skill event, so each completed command is judged by the first
+case that fits:
+
+1. **Whole body: fired.** The output holds the whole body of the installed
+   `SKILL.md`, unbroken, whatever the command's text and exit code, and no step
+   of the command could be an [early-stop](#early-stop) trigger.
+   - The installed file is `<cwd>/.agents/skills/<readName>/SKILL.md`, read
+     before the session starts. The body is what follows its frontmatter. Line
+     endings and trailing whitespace are ignored.
+   - A step that hides what it runs counts as a possible trigger, since the
+     order inside a command is unknown: command substitution, a runner or
+     interpreter (`eval`, `xargs`, `timeout`, `bash`, `node`, …), a script file,
+     a program named by a variable, `find -exec` or `-delete`, an option before
+     a checked subcommand (`git -C . checkout`), or quoting the script cannot
+     follow. `mayMutate` in [trigger.js](../scripts/eval/trigger.js) holds the
+     full rule.
+   - This case is off when there is no such file, its `name:` is not
+     `readName`, its body is under 200 characters (`DISTINCTIVE`), or the
+     skill's `name` is plugin-qualified. Install the skill at project scope to
+     have it.
+2. **Plain read: fired.** The narrow read pattern under
+   [evidence limits](#offline-injection-and-evidence-limits), with the frontmatter
+   in the output.
+3. **Inconclusive.** No load came before it and the output has the frontmatter
+   (`---` and `name: <readName>`) or the whole body; or it completed and names
+   the entry point; or it failed and names the skill's folder.
+4. **No evidence.** Anything else: a mention in prose, a filename search,
+   another failure, or output with only another skill's text.
+
+Case 1 cannot see two things. Codex may cut a long output for the model while
+the event holds all of it, and a session may print the skill as data, to edit
+or review it, rather than to follow it.
 
 ## Offline injection and evidence limits
 
@@ -227,16 +264,8 @@ Primary sources inspected 2026-10-30; source reading, not a live runtime proof:
   checked subcommand (`git -C . checkout`), since each hides the command
   from the mutating check; a nonzero exit; and output without the
   frontmatter. The same rule applies to the PowerShell
-  reads below.
-  A command that is not such a read is inconclusive when:
-  - no load came before it and its output has that frontmatter, whatever its
-    text and exit code. The shell can build the path, as in
-    `cat .agents/skills/{pr,testing}/SKILL.md` or `cat "$p"/pr/SKILL.md`, so
-    the output is the only sign of the read;
-  - it completed and names the entry point, or failed and names its folder.
-
-  Any other command is no evidence either way: a mention in prose, a filename
-  search, another failure, or output with only another skill's frontmatter.
+  reads below. All of these are inconclusive only when the
+  [whole body](#codex-what-counts-as-the-load) does not settle them first.
   This is observed CLI behavior, not a dedicated skill event guaranteed by the
   docs.
   On Windows, Codex runs commands through PowerShell. Its `item.command` is
@@ -254,7 +283,8 @@ Primary sources inspected 2026-10-30; source reading, not a live runtime proof:
   `-Raw` allowed, several joined by `;` or `&&`, one ending in
   `skills/<readName>/SKILL.md` (backslashes too); and the output has `---`
   and `name: <readName>` (CRLF too). Every skill read in that capture
-  matches. Lookalikes that name the entry point are inconclusive: a pipe
+  matches. Without the whole body in the output, lookalikes that name the entry
+  point are inconclusive: a pipe
   (`| Select-String`), a redirect, `$`, another command such as
   `Get-ChildItem`, or any other option (`-Tail`, `-Encoding`). This rests on
   source reading, that capture and offline tests, not a live Windows eval.

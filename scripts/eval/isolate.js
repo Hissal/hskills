@@ -333,5 +333,5 @@ async function main() {
   process.exitCode = {clean: 0, void: 1, failed: 2}[verdict];
 }
 
-module.exports = {buildProject, buildHome};
+module.exports = {buildProject, buildHome, unavailable, quote};
 if (require.main === module) main().catch(error => { console.error(`ERROR: ${error.message}\nNo finished run to grade.`); process.exitCode = 2; });

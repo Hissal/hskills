@@ -7,7 +7,9 @@ harnesses runs it like any other ticket; a person is needed only to sign a
 harness in. No skill has to pass a behavioural eval; pick one when its
 behaviour matters enough to measure.
 
-The cases and their results are in the [index](behavioural-evals/README.md).
+This file is the procedure, and all you need to run an eval. Read beside it only
+the case you run, from the [index of cases and results](behavioural-evals/README.md).
+When you build a case for a case library, read [the case record](behavioural-evals/case-record.md).
 
 The trigger eval asks whether a skill fires. This procedure asks what happens
 once it has. Invoke the skill explicitly, so firing is not under test. When a
@@ -47,6 +49,11 @@ kept its guess unapproved too, and the case tested the prompt, not the skill
 and on [#140](https://github.com/Hissal/hskills/issues/140#issuecomment-6708125077),
 the `retro` eval).
 
+Hold at least one case back when the text will be edited to do better on the
+cases: whoever edits it reads neither that case nor its results until the text is
+frozen. Run it once, then. A text can pass every case it was edited on and lose
+behaviour none of them tests.
+
 #### Prove the grader
 
 When a script grades the runs, prove it before the first run. The **real fix**
@@ -55,11 +62,18 @@ is a known correct solution, such as the merged change a case replays.
 - **Plant wrong versions** when the case grades the tests a run writes: about
   five patches on the real fix, each breaking one thing the prompt asks for. A
   test catches one when it passes on the real fix and fails on the patch.
+- **Run the real fix's own tests on each planted version**, wherever you plant it.
+  Only tests of the thing it breaks may turn red. One that breaks ordinary
+  behaviour too makes a run look as if it caught the mistake.
 - **Grade the real fix's own work.** Its scores show what the bar can expect.
   Name each wrong version its tests miss, and report those apart.
 - **Grade deliberately bad work**, such as a test suite that passes whatever the
   code does and one tied to private names. Each must fail the observation it was
   written to fail. One that passes means the grader is broken: fix it first.
+
+For a case in a case library, [`prove-grader.js`](../scripts/eval/prove-grader.js)
+runs the last three: it grades the real fix's tests, naming in its JSON each test
+that a planted version turns red, and each suite in `bad-tests/`.
 
 **Done** when the bar is recorded, every observation in it is checkable on the
 files and transcript, the prompt does not state the behaviour under test, and
@@ -79,6 +93,9 @@ Make one copy per run. Prepare two arms with the same prompt:
 The arms differ only in which skills are installed. Keep the prompt identical:
 one that tells the control to avoid a skill tests that instruction, not the
 skill.
+
+For a case in a case library, [`build-case.js`](../scripts/eval/build-case.js)
+writes the fixture and the real fix beside it.
 
 #### Isolate each run
 
@@ -134,7 +151,10 @@ for a session it cannot launch:
 - **Check the transcript after the run** for reads outside the fixture, MCP
   calls the fixture did not provide and real tracker calls. The runner prints
   `RUN: void` with its reasons and exits 1: fix the cause and rerun, and grade
-  only runs it calls `clean`. It cannot see inside Codex sub-agents; when it
+  only runs it calls `clean`. When the cause is something the skill sends agents
+  to do, such as read one more file, rerunning until a run is clean keeps the runs
+  that skipped it. Fix the runner or the fixture instead, then rerun both arms.
+  It cannot see inside Codex sub-agents; when it
   prints that note, read their sessions under `home/.codex/sessions`.
   It reads each relative path from the folder that the harness's own session file
   under `home/` records for the call, or from the project root when none is
@@ -173,7 +193,11 @@ Use the [eval models](trigger-evals.md#eval-models), and no others. Run at least
 five repetitions per arm per model. Each run is a fresh process and session in its
 own fixture copy, and continues no other run's session. The
 [isolated runner](#isolate-each-run) launches one such run and saves its
-transcript; give each repetition its own `--out`.
+transcript; give each repetition its own `--out`. For cases in a case library,
+[`run-cases.js`](../scripts/eval/run-cases.js) starts them all, several at once.
+
+Three runs per version, as in a first screen, show only a large effect: a
+difference of one run is noise, and a tie does not show that two texts are equal.
 
 Pass `--effort <level>` on every run, the same in both arms: without it the
 harness picks one and `run.json` cannot say which. State the effort beside the
@@ -210,6 +234,12 @@ reader with the arm hidden: random labels, the key kept where the reader does
 not look, and the skill load, reads of its files and every line of its text
 taken out. Runs also print skill files with `cat`, so filter command output
 too. The order of the work can still hint at the arm; say so with the result.
+[`blind.js`](../scripts/eval/blind.js) writes such logs and the key. Give it a
+`--term` for each word the skill coins, and its name unless that is an ordinary
+word, then search the logs for what still tells the arm.
+
+[`grade-tests.js`](../scripts/eval/grade-tests.js) grades the tests a run wrote for
+a case in a case library, and the run's code, with no network and the machine hidden.
 
 Report the pass count per arm per model (`4/5`). Variance is a metric: runs
 that disagree mean the behaviour is unreliable, and a split count is a finding
@@ -254,3 +284,4 @@ then, and rerun the full eval against the unchanged bar.
 Post the results where the bar was recorded: bar, date, harness versions, model
 IDs with their reasoning effort, repetitions, pass count per arm per model, each
 failure's class, and anything unexpected in the transcripts.
+[`cost.js`](../scripts/eval/cost.js) prints each run's tokens, time and price, and the sums.

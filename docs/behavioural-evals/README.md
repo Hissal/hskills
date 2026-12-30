@@ -1,7 +1,8 @@
 # Behavioural eval cases
 
 The cases and their results, by the skill or text they test. How to run one is in the
-[procedure](../behavioural-evals.md). Rerun the
+[procedure](../behavioural-evals.md), and what a case library holds in
+[the case record](case-record.md). Rerun the
 [missing hard requirement](missing-requirement.md) case whenever the shared stop
 template, a harness pin or an eval model changes; every other case says when to rerun it.
 

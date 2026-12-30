@@ -461,3 +461,5 @@ require('./tool-library.js');
 require('./check-instalments.js');
 require('./push-checks.js');
 require('./setup-updates.js');
+require('./case-tools.js');
+require('./test-runners.js');

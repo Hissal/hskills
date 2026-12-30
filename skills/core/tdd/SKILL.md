@@ -1,72 +1,60 @@
 ---
 name: tdd
-description: Use when writing, changing or fixing any test, including building features or fixing bugs test-first (red-green-refactor). Not for reviewing a test suite's quality.
+description: Use when writing, changing or fixing any test, including the tests that come with a feature or a bug fix. Not for reviewing a test suite's quality.
 metadata:
   agent-skills-sync.schema: "1"
   agent-skills-sync.id: "hissal.hskills/tdd"
   opencode/autoinvoke: "true"
 ---
 
-# Test-Driven Development
+# Tests worth having
 
-TDD is the red → green loop, and this skill governs all test work, test-first or not: every test you write, change or fix earns its place, goes red for the right reason, and is shown able to fail. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
+Which tests to write, and which to leave out. The order you build in is yours; when the user asks for test-first work, do that.
 
-When exploring the codebase, read `GLOSSARY.md` (if it exists; follow `GLOSSARY-MAP.md` to the right one when the repo has several) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
+**Get to green by changing the code under test: never weaken, skip or delete a test to get there.** When the behaviour a test covers changes, the test changes with it.
 
-**Ask for the stack's test rules before the first test.** Before you write or change the first test of the task, ask the pack guides this project lists for *writing, setting up and running tests for this stack*, and apply the answer to every test in the task: code review holds tests to the same stack rules, so a test written without them comes back as findings. When none answers, carry on silently. A pack lookup never starts authoring: a review that consults this stack's test idioms stays a review.
+## Before the first test
 
-The calls below to `codebase-design` and `refactoring` are process calls, not requirements: when one is not installed, say so once and carry on with this skill's own rules.
+- **Ask for the stack's test rules, once.** Ask the pack guides this project lists for *writing, setting up and running tests for this stack*, and apply the answer to every test in the task: code review holds tests to the same rules. When none answers, carry on silently. A pack lookup never starts authoring: a review that consults these rules stays a review.
+- **Read the project's rules.** Tests follow the same architecture, naming and standards as production code: read the coding guidance and tooling configuration (linter, formatter, compiler, analyzers) that the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md` points to. Take test names from `GLOSSARY.md` (or the one `GLOSSARY-MAP.md` names for this area) and respect the ADRs there.
+- **Choose where to test.** Test at a **seam**: a public boundary where you observe behaviour without reaching inside. Spend tests on the critical paths, the complex logic and these two, and leave the rest untested:
+  - What the change puts at risk: behaviour that already worked and runs through the code you changed, at its boundary inputs too (nothing, empty, the edge of a range).
+  - Each rule that can be read two ways: a test that fails under the reading you did not choose.
 
-## Tests are code
-
-Tests follow the same architecture, naming and standards as production code. Project facts come from project configuration: the files linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`. Read the project's selected coding guidance and its applicable tooling configuration (linter, formatter, compiler and analyzer settings) through the guidance pointer there, and apply them to test files exactly as to production files. When the behaviour a test covers changes, the test changes with it.
-
-Reach green by changing the code under test: never weaken, skip or delete a test to get there. Add a test to protect a behaviour, never only to show green.
+  In your final message, list the seams you chose, each with what it catches and what it misses.
+  When the shape of the interface is itself in question, call the Skill tool with "codebase-design" and consult it for the vocabulary; it starts no design session. When it is not installed, say so once and carry on.
 
 ## What a good test is
 
-Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
+A good test protects one behaviour and reads like a specification ("user can checkout with valid cart"). It breaks when behaviour changes, not when code is refactored: mock no internal collaborator, test no private method, and check results through the interface, not a side channel such as a database query.
 
-See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines. When a test generates its inputs (property-based or model-based), read [generated-inputs.md](generated-inputs.md) before writing it.
+Before writing one, name the mistake in the code that would make it fail. With no such mistake to name, leave the test out. When an existing test catches that mistake, extend it or drop the new one. When the test needs a production seam that no production caller needs, test at the real boundary instead.
 
-## Seams: where tests go
+**Test the logic with the test's own inputs, never the values an instance ships with.** A discount test sets its own price of 200 and its own 25% and expects 150; it never asserts that the summer sale is 25%. A value or setting someone may retune is not behaviour, even when the ticket or spec states it and it was settled on purpose: a test that pins it breaks on the next retune and catches no fault. So:
 
-A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
+- Build the object with numbers the test chooses, and check what the logic does with them.
+- Where only a shipped instance will do, check a relation that holds for any sensible value (a slowed player is slower than a normal one).
+- Set the stated value in the code, leave it out of the tests, and say so in your final message.
+- Pin a number only when something else depends on it: an exit code, a file format version, a tax rate.
 
-**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
-
-Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
-
-When you may decide without the user (they are away, or the work runs unattended), choose the seams yourself, then list each one and what it catches and misses in your final message, so the user sees the choice that was theirs.
-
-When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), call the Skill tool with "codebase-design" for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
-
-**Authoring gate.** Before writing any test, answer four questions in your reasoning (a gate to pass, not a card to fill in per test):
-
-1. Which behaviour or contract does it protect?
-2. Which credible regression makes it fail?
-3. Why does existing coverage not catch that regression? If it does, extend the existing test or drop this one.
-4. Does it need a production seam that no production caller needs? Then test at the real boundary instead.
+Examples: [tests.md](tests.md). What to mock, and how: [mocking.md](mocking.md). When a test generates its inputs (property-based or model-based), read [generated-inputs.md](generated-inputs.md) before writing it.
 
 ## Anti-patterns
 
-- **Implementation-coupled**: mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor but behavior hasn't changed.
-- **Tautological**: the assertion recomputes the expected value the way the code does (`expect(add(a, b)).toBe(a + b)`, a snapshot derived by hand the same way, a constant asserted equal to itself), so it passes by construction and can never disagree with the code. Expected values must come from an independent source of truth: a known-good literal, a worked example, the spec.
-- **Fixture-supplied result**: a mock or fixture supplies the very result the code under test should produce, so the test checks its own setup. The code under test must compute what the assertion checks.
-- **Vacuous**: a guard, filter or loop in the test excludes the case the test claims to cover, so the assertion never sees it. Make sure the named case reaches the assertion.
-- **New absence assertion**: a new assertion that something is absent (a field, a call, an output, a feature) records a behaviour removal. It needs a spec line that authorises the removal.
-- **Horizontal slicing**: writing all tests first, then all implementation. Bulk tests verify _imagined_ behavior: you test the _shape_ of things rather than user-facing behavior, the tests go insensitive to real changes, and you commit to test structure before understanding the implementation. Work in **vertical slices** instead: one test → one implementation → repeat, each test a **tracer bullet** that responds to what the last cycle taught you.
+- **Tautological**: the expected value is computed the way the code computes it, or a constant is asserted equal to itself. Take it from an independent source: a result worked out by hand from the test's own inputs, or a rule the spec states.
+- **Fixture-supplied result**: a mock or fixture supplies the very result the code under test should compute.
+- **Vacuous**: a guard, filter or loop in the test excludes the case it claims to cover, so the assertion never sees it.
+- **New absence assertion**: a new assertion that something is absent (a field, a call, an output, a feature) records a removal, and needs a spec line that authorises it.
 
-## Rules of the loop
+## Prove a test can fail
 
-- **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
-- **Red for the right reason.** Red is the test's own assertion failing. A compile, import, fixture or environment failure is not red: get past it with a stub (the signature, no logic) and nothing more, then run again until the failure is the assertion.
-- **Prove the test can fail.** After green, name one plausible wrong implementation the test rejects (wrong constant, wrong branch, missing side effect, default return). When the test looks suspect (you struggle to name one, it went green sooner than expected, or it was never red in its own assertion), apply that wrong implementation, re-run to see red, then revert it.
-- **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactoring is not part of the loop.** It happens after green, under the `refactoring` skill's rules, not inside the red → green implementation cycle.
+- **A fixed bug**: its tests must be seen to fail on the unfixed code, in any order. Writing them before the fix is a good way to get that proof; putting the old code back for one run, covering the whole batch, gives it too. A test that passes there does not guard the fix.
+- **Any other test**: only when it looks suspect, such as one that passed where you expected it to fail. Plant the mistake it should catch, see it fail, then restore the code.
+
+Only the test's own assertion failing is proof. A compile, import, fixture or environment error is not: get past it with a stub (the signature, no logic) and run again.
 
 ## Suggest at handback
 
-Offer `/test-review` only on evidence of a broader test-quality problem outside the current task, naming the area and an example. Touching tests, adding a regression test or low coverage alone is not that evidence, and a test problem inside the current task is handled directly. The offer runs nothing; with no such evidence, offer nothing.
+Offer `/test-review` only on evidence of a broader test-quality problem outside the current task, naming the area and an example. Touching tests, adding a regression test or low coverage alone is not that evidence, and a test problem inside the task is handled directly. The offer runs nothing.
 
-When you run for a parent agent, make no offer: return the observed follow-up need, and the parent decides what to offer the user.
+When you run for a parent agent, make no offer: return the need, and the parent decides what to offer the user.

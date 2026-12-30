@@ -50,7 +50,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
    Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
-   - calls the Skill tool with `tdd` to build the ticket;
+   - builds the ticket, calling the Skill tool with `tdd` for its tests;
    - merges the integration branch tip into its own branch before reporting done;
    - returns a **run record** for each check's last run: the command, the commit it ran on and whether the tree was clean, the exit code, and the run's whole output saved to a file outside the repo.
 

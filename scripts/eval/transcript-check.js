@@ -25,20 +25,90 @@ function script(command) {
 }
 
 function commands(text) {
-  const parts = [];
+  const found = [];
   let part = '';
   let quote = '';
+  const end = operator => {
+    const words = (shellWords(part) ?? part.split(/\s+/)).filter(Boolean);
+    found.push({words: words.slice(words.findIndex(word => !/^\w+=/.test(word))), operator});
+    part = '';
+  };
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (c === '\\' && quote !== "'") { part += c + (text[++i] ?? ''); continue; }
     if (quote) { if (c === quote) quote = ''; }
     else if (c === "'" || c === '"') quote = c;
-    else if (/[;|&()\n]/.test(c)) { parts.push(part); part = ''; continue; }
+    else if (/[;|&()`\n]/.test(c) && !(c === '&' && (/[<>]$/.test(part) || text[i + 1] === '>'))) {
+      const operator = text.slice(i).match(/^(?:&&|\|\||\|&|.|\n)/)[0];
+      i += operator.length - 1;
+      end(operator === '|&' ? '|' : operator);
+      continue;
+    }
     part += c;
   }
-  parts.push(part);
-  return parts.map(item => (shellWords(item) ?? item.split(/\s+/)).filter(Boolean)).filter(words => words.length)
-    .map(words => words.slice(words.findIndex(word => !/^\w+=/.test(word)))).filter(words => words.length);
+  end(';');
+  return found;
+}
+
+const NOWHERE = new Set();
+const union = (...sets) => new Set(sets.flatMap(set => [...set]));
+const everywhere = folders => ({succeeded: folders, failed: folders, unseen: NOWHERE});
+
+function outcome(words, folders, resolve, output) {
+  if (words[0] === 'exit' || words[0] === 'return') return everywhere(NOWHERE);
+  if (words[0] !== 'cd') return everywhere(folders);
+  const to = words[1] && words[1] !== '-' ? words[1] : '~';
+  const mayHaveFailed = /\bcd: /.test(output) || words.some(word => /^[\d&]*>/.test(word) && word !== '2>&1');
+  return {succeeded: new Set([...folders].map(folder => resolve(to, folder))), failed: mayHaveFailed ? folders : NOWHERE, unseen: folders};
+}
+
+function walk(text, starts, output, resolve, visit) {
+  const list = (from, exited = false) => ({start: from, from, exited, joined: '', piped: false, last: null, ...everywhere(NOWHERE)});
+  const groups = [];
+  let at = list(starts);
+
+  const end = operator => {
+    if (!at.last) return;
+    if (operator === '|') { Object.assign(at, {piped: true, last: null}); return; }
+    const last = at.piped ? everywhere(at.from) : at.last;
+    const succeeded = at.joined === '||' ? union(at.succeeded, last.succeeded) : last.succeeded;
+    const failed = at.joined === '&&' ? union(at.failed, last.failed) : last.failed;
+    const unseen = at.joined === '&&' ? union(at.unseen, last.unseen) : last.unseen;
+    if (operator === '&&' || operator === '||') {
+      const from = operator === '&&' ? succeeded : failed.size ? failed : unseen;
+      Object.assign(at, {from, joined: operator, piped: false, last: null, succeeded, failed, unseen});
+      return;
+    }
+    const folders = operator === '&' ? at.start : union(succeeded, failed);
+    at = list(folders.size ? folders : at.start, !folders.size);
+  };
+  const open = kind => { groups.push({kind, outer: at, define: Boolean(at.last), cases: 0}); at = list(at.from); };
+  const close = () => {
+    end(';');
+    const {start, exited} = at;
+    const {kind, outer, define} = groups.pop();
+    at = outer;
+    if (kind !== '{') at.last ??= everywhere(at.from);
+    else at.last = everywhere(define ? union(at.from, start) : exited ? NOWHERE : start);
+  };
+
+  for (const {words, operator} of commands(text)) {
+    let command = words;
+    if (command[0] === '}' && groups.at(-1)?.kind === '{') close();
+    while (command[0] === '{') { open('{'); command = command.slice(1); }
+    if (groups.length && command.includes('case') && command.includes('in')) groups.at(-1).cases++;
+    if (groups.at(-1)?.cases && command[0] === 'esac') groups.at(-1).cases--;
+    if (command.length) {
+      for (const folder of at.from) visit(command, folder);
+      at.last ??= outcome(command, at.from, resolve, output);
+    }
+    if (operator === '(' || (operator === '`' && groups.at(-1)?.kind !== '`')) open(operator);
+    else if (operator === '`') close();
+    else if (operator === ')' && !groups.at(-1)?.cases && groups.some(group => group.kind === '(')) {
+      while (groups.at(-1).kind !== '(') close();
+      close();
+    } else end(operator === ')' ? ';' : operator);
+  }
 }
 
 function program(words) {
@@ -146,9 +216,8 @@ function check(harness, text, view) {
     }
   };
 
-  const checkCommands = (body, output, start) => {
-    let cwd = start;
-    for (const words of commands(body)) {
+  const checkCommands = (body, output, starts) => {
+    walk(body, starts, output, resolve, (words, cwd) => {
       const name = program(words);
       if (name === 'gh') ghCommands++;
       const operation = name === 'git' ? words.findIndex(word => REMOTE_GIT.has(word)) : -1;
@@ -160,7 +229,7 @@ function check(harness, text, view) {
       else if (remoteGit && remoteElsewhere && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word) || served.includes(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);
       const reads = READERS.has(path.basename(words[0])) && cwd !== view.project;
       for (const word of words) {
-        const named = word.replace(/^(?:\d*[<>]+|-[\w-]*=|@)/, '');
+        const named = word.replace(/^(?:\d*[<>]+(?:&\d*)?|&>+|-[\w-]*=|@)/, '');
         const pathLike = /^(?:\/|~|\$HOME|\$\{HOME\}|\.\.(?:\/|$))/.test(named) && !/^\/[^/]*\/,/.test(named);
         if (!pathLike && !(reads && word !== words[0] && !named.startsWith('-'))) continue;
         const file = resolve(named, cwd);
@@ -168,8 +237,7 @@ function check(harness, text, view) {
         const missing = output.split(/\r?\n/).some(text => text.includes(named) && /No such file|cannot access|cannot open|not found|Permission denied/i.test(text));
         if (!missing) reasons.add(`read outside the fixture: ${file}`);
       }
-      if (words[0] === 'cd') cwd = resolve(words[1] && words[1] !== '-' ? words[1] : '~', cwd);
-    }
+    });
   };
 
   for (const call of transcript.calls) {
@@ -183,7 +251,7 @@ function check(harness, text, view) {
       listed(call.output);
     }
     if (call.command === undefined) continue;
-    for (const start of starts) checkCommands(body, call.output, start);
+    checkCommands(body, call.output, new Set(starts));
     if (INLINE_FETCH.test(body) && TRACKER.test(body)) reasons.add('tracker call: a script fetched from a tracker host');
     listed(call.output);
   }

@@ -136,8 +136,9 @@ for a session it cannot launch:
   prints that note, read their sessions under `home/.codex/sessions`.
   It reads each relative path from the folder that the harness's own session file
   under `home/` records for the call, or from the project root when none is
-  recorded. When the call may have started in more than one folder, as beside a
-  parallel `cd`, a read that any of them puts outside voids the run.
+  recorded. When a command may have run in more than one folder, as beside a
+  parallel `cd` or after one that may have failed, a read that any of them puts
+  outside voids the run.
 
 These options serve a case that needs more than one prompt and a scratch folder:
 

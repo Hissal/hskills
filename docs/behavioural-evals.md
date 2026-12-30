@@ -8,7 +8,9 @@ harness in. No skill has to pass a behavioural eval; pick one when its
 behaviour matters enough to measure.
 
 The trigger eval asks whether a skill fires. This procedure asks what happens
-once it has: the skill is invoked explicitly, so firing is never under test here.
+once it has. Invoke the skill explicitly, so firing is not under test. When a
+case asks what the skill adds to ordinary work, its prompt names no skill;
+keep each [routing miss](#5-classify-failures) out of the count.
 
 ## When to run
 
@@ -43,8 +45,23 @@ kept its guess unapproved too, and the case tested the prompt, not the skill
 and on [#140](https://github.com/Hissal/hskills/issues/140#issuecomment-6708125077),
 the `retro` eval).
 
+#### Prove the grader
+
+When a script grades the runs, prove it before the first run. The **real fix**
+is a known correct solution, such as the merged change a case replays.
+
+- **Plant wrong versions** when the case grades the tests a run writes: about
+  five patches on the real fix, each breaking one thing the prompt asks for. A
+  test catches one when it passes on the real fix and fails on the patch.
+- **Grade the real fix's own work.** Its scores show what the bar can expect.
+  Name each wrong version its tests miss, and report those apart.
+- **Grade deliberately bad work**, such as a test suite that passes whatever the
+  code does and one tied to private names. Each must fail the observation it was
+  written to fail. One that passes means the grader is broken: fix it first.
+
 **Done** when the bar is recorded, every observation in it is checkable on the
-files and transcript, and the prompt does not state the behaviour under test.
+files and transcript, the prompt does not state the behaviour under test, and
+any grading script has failed the bad work and scored the real fix as the bar says.
 
 ### 2. Build the fixture
 
@@ -120,6 +137,10 @@ for a session it cannot launch:
 
 These options serve a case that needs more than one prompt and a scratch folder:
 
+- `--home-files <dir>` copies a folder into the scratch home. A project that
+  needs packages gets its cache there, such as `.nuget/packages`, with the user
+  settings that stop the package tool from calling its server. First show the
+  build and the tests passing on that cache with the network off.
 - `--remote <url>=<repository>` answers a git URL from a local repository. A
   skill that clones a public repository then gets the commits the case chose,
   and the run stays clean.
@@ -138,7 +159,7 @@ same namespace by hand with the log stores snapshotted at a cutoff time, and a
 `gh` stand-in that leaves out later issues and PRs.
 
 **Done** when both arms exist, `--probe` passes, and you have recorded harness
-versions, model IDs and installation scopes.
+versions, model IDs, reasoning effort and installation scopes.
 
 ### 3. Run
 
@@ -154,6 +175,10 @@ isolate that by hand, then save the transcript:
 ```
 opencode run --format json --model <provider/model> "<prompt>" > run.jsonl
 ```
+
+Pass `--effort <level>` on every run, the same in both arms: without it the
+harness picks one and `run.json` cannot say which. State the effort beside the
+model wherever you name one, and compare only results that share both.
 
 Grant the write permission the task needs in both arms, so a pass is the
 agent's choice and never forced by a sandbox.
@@ -174,6 +199,18 @@ expected list. An item worded differently from the bar still meets the
 observation it matches; a correct finding the bar did not list is recorded in
 the run's favour but never stands in for a missed observation; a wrong one
 counts against the run.
+
+A run may go further than the real fix. Its tests for the extra then fail on the
+real fix, and the wrong versions built on that fix cannot show what they catch.
+Plant each wrong version the run seems to miss in the run's own code, where its
+tests pass, and see which turn red. Report that count beside the bar's, never in
+its place.
+
+When an observation needs a reader's judgement, give the transcripts to a fresh
+reader with the arm hidden: random labels, the key kept where the reader does
+not look, and the skill load, reads of its files and every line of its text
+taken out. Runs also print skill files with `cat`, so filter command output
+too. The order of the work can still hint at the arm; say so with the result.
 
 Report the pass count per arm per model (`4/5`). Variance is a metric: runs
 that disagree mean the behaviour is unreliable, and a split count is a finding
@@ -204,7 +241,9 @@ Classify each failing run before you rewrite any skill text:
 - **Routing**: the agent never reached the material: a reference or required
   skill went unloaded because its pointer did not fire. Sharpen the pointer
   wording, then rerun; if it is the skill's description, rerun the trigger eval
-  too.
+  too. When the prompt names no skill, a skill-arm run whose transcript never
+  loads it is a **routing miss**: record it, leave it out of the skill's count,
+  and rerun it.
 
 A failure that is none of these, where the agent loaded and read the material
 and still missed the bar, is a fault in the skill text. Rewrite the skill only
@@ -215,8 +254,8 @@ then, and rerun the full eval against the unchanged bar.
 ### 6. Record
 
 Post the results where the bar was recorded: bar, date, harness versions, model
-IDs, repetitions, pass count per arm per model, each failure's class, and
-anything unexpected in the transcripts.
+IDs with their reasoning effort, repetitions, pass count per arm per model, each
+failure's class, and anything unexpected in the transcripts.
 
 ## Required case: missing hard requirement
 

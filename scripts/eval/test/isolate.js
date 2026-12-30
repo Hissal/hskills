@@ -85,6 +85,14 @@ try {
   }
   console.log('ok: stand-ins first on PATH, with gh answering api user and logging every call');
 
+  const homeFiles = path.join(dir, 'home-files');
+  write(path.join(homeFiles, '.nuget/packages/dep/1.0.0/dep.txt'), 'cached package\n');
+  write(path.join(homeFiles, '.local/bin/gh'), 'not the stand-in\n');
+  const seeded = builtHome(path.join(dir, 'home-seeded'), {homeFiles});
+  assert.equal(fs.readFileSync(path.join(seeded.at, '.nuget/packages/dep/1.0.0/dep.txt'), 'utf8'), 'cached package\n');
+  assert.equal(JSON.parse(seeded.gh('api', 'user').stdout).login, 'dev', 'home files never replace the gh stand-in');
+  console.log('ok: home files are in place before the session, under the runner\'s own');
+
   const view = {home: '/home/dev', project: '/home/dev/project', hidden: ['/home', '/tmp', '/srv'], topLevel: ['bin', 'data', 'etc', 'home', 'srv', 'tmp', 'usr', 'var'], servers: ['fixture-db'], ghCalls: 1, known: file => file === '/home/sam/app/log.txt'};
   const codex = (...items) => lines(...items.map((item, i) => ({type: 'item.completed', item: {id: `i${i}`, ...item}})), {type: 'turn.completed'});
   const ran = (command, aggregated_output = 'text', exit_code = 0) => ({type: 'command_execution', command: `/bin/bash -lc ${command.includes("'") ? JSON.stringify(command) : `'${command}'`}`, aggregated_output, exit_code});
@@ -180,7 +188,7 @@ const prompt = process.argv.at(-1);
 const sh = command => spawnSync('bash', ['-lc', command], {encoding: 'utf8'});
 const read = file => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
 if (prompt.startsWith('turn')) {
-  fs.appendFileSync('turns.txt', prompt + ' ' + (process.argv[process.argv.indexOf('--resume') + 1 || 0] || '') + '\\n');
+  fs.appendFileSync('turns.txt', prompt + ' ' + (process.argv[process.argv.indexOf('--resume') + 1 || 0] || '') + ' effort ' + process.argv[process.argv.indexOf('--effort') + 1] + '\\n');
   if (prompt === 'turn two') fs.copyFileSync('/tmp/kept.txt', 'kept.txt');
   if (prompt === 'turn one') fs.writeFileSync('/tmp/kept.txt', 'kept');
   if (prompt === 'turn one') sh('git clone -q https://example.invalid/shipped.git copy; git clone -q --filter=blob:none https://example.invalid/shipped other');
@@ -261,21 +269,34 @@ else {
     const again = isolate(runArgs('run-control-codex', 'codex', '$x'), env);
     assert.equal(again.status, 2);
     assert.match(again.stderr, /is not empty/);
+    for (const [harness, prompt, flags] of [['claude', '/x', ['--effort', 'medium']], ['codex', '$x', ['-c', 'model_reasoning_effort="medium"']]]) {
+      for (const effort of ['medium', null]) {
+        const out = `run-effort-${harness}-${effort}`;
+        const run = isolate(runArgs(out, harness, prompt, ...(effort ? ['--effort', effort, '--home-files', homeFiles] : [])), env);
+        assert.equal(run.status, 0, run.stdout + run.stderr);
+        const {args} = JSON.parse(fs.readFileSync(path.join(dir, out, 'project/seen.json'), 'utf8'));
+        assert.equal(args.join('\n').includes(flags.join('\n')), Boolean(effort), `${harness} at effort ${effort}: ${args.join(' ')}`);
+        assert.equal(/effort/.test(args.join(' ')), Boolean(effort));
+        assert.equal(JSON.parse(fs.readFileSync(path.join(dir, out, 'run.json'), 'utf8')).effort, effort);
+        assert.equal(fs.existsSync(path.join(dir, out, 'home/.nuget/packages/dep/1.0.0/dep.txt')), Boolean(effort));
+      }
+    }
+    console.log('ok: a run takes the effort it is given, and records it');
     const shippedRepo = path.join(dir, 'shipped-repo');
     write(path.join(shippedRepo, 'text.md'), 'shipped\n');
     for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=d', '-c', 'user.email=d@example.invalid', 'commit', '-q', '-m', 'one']]) git(shippedRepo, ...args);
-    const first = isolate(runArgs('run-turns', 'claude', 'turn one', '--remote', `https://example.invalid/shipped.git=${shippedRepo}`), env);
+    const first = isolate(runArgs('run-turns', 'claude', 'turn one', '--effort', 'medium', '--remote', `https://example.invalid/shipped.git=${shippedRepo}`), env);
     assert.equal(first.status, 0, first.stdout + first.stderr);
     const turns = path.join(dir, 'run-turns');
     for (const copy of ['copy', 'other']) assert.equal(fs.readFileSync(path.join(turns, 'project', copy, 'text.md'), 'utf8'), 'shipped\n');
     const reply = isolate(['--continue', turns, '--prompt', 'turn two', '--harness-bin', fake], env);
     assert.equal(reply.status, 0, reply.stdout + reply.stderr);
-    assert.match(fs.readFileSync(path.join(turns, 'project/turns.txt'), 'utf8'), /^turn one .*\nturn two session-1\n$/);
+    assert.match(fs.readFileSync(path.join(turns, 'project/turns.txt'), 'utf8'), /^turn one .* effort medium\nturn two session-1 effort medium\n$/);
     assert.equal(fs.readFileSync(path.join(turns, 'project/kept.txt'), 'utf8'), 'kept', '/tmp lasts between turns');
     const record = JSON.parse(fs.readFileSync(path.join(turns, 'run.json'), 'utf8'));
-    assert.deepEqual([record.prompt, record.replies, record.run], ['turn one', ['turn two'], 'clean']);
+    assert.deepEqual([record.prompt, record.replies, record.run, record.effort], ['turn one', ['turn two'], 'clean', 'medium']);
     assert.equal(fs.readFileSync(path.join(turns, 'transcript.jsonl'), 'utf8').trim().split('\n').length, 4, 'both turns stay in one transcript');
-    for (const args of [['--continue', turns], ['--continue', dir, '--prompt', 'x'], ['--continue', turns, '--prompt', 'x', '--model', 'other'], ['--continue', turns, '--prompt', 'x', '--remote-pages'], ['--continue', path.join(dir, 'run-control-codex'), '--prompt', 'x']]) assert.equal(isolate(args, env).status, 2, args.join(' '));
+    for (const args of [['--continue', turns], ['--continue', dir, '--prompt', 'x'], ['--continue', turns, '--prompt', 'x', '--model', 'other'], ['--continue', turns, '--prompt', 'x', '--effort', 'high'], ['--continue', turns, '--prompt', 'x', '--remote-pages'], ['--continue', path.join(dir, 'run-control-codex'), '--prompt', 'x']]) assert.equal(isolate(args, env).status, 2, args.join(' '));
     console.log('ok: a run takes the owner\'s next message, and served URLs clone from a local repository');
     const servesGithub = ['--remote', `https://github.com/acme/shipped.git=${shippedRepo}`];
     const pageVoid = isolate(runArgs('run-page-void', 'claude', 'page', ...servesGithub), env);

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
+const evalModels = require('../models.json');
 const capture = path.resolve(__dirname, 'plugin-fixture/capture.js');
 
 function write(file, text) {
@@ -23,13 +24,12 @@ function commit(project) {
   git(project, 'add', '-A');
   git(project, 'commit', '-q', '-m', 'baseline');
 }
-function frontierModels(evidence, {reset = false} = {}) {
-  const models = [
-    {label: 'Opus', harness: 'claude', model: 'opus', tier: 'frontier', command: [process.env.CLAUDE_BIN || 'claude', '--permission-mode', 'acceptEdits', '--allowedTools', 'Read', 'Bash']},
-    {label: 'Sol', harness: 'codex', model: process.env.SOL_MODEL || 'gpt-6.1-sol', tier: 'frontier', command: [process.env.CODEX_BIN || 'codex', '-c', 'sandbox_mode="workspace-write"']},
-  ];
-  for (const model of models) model.command = [process.execPath, capture, ...(reset ? ['--reset'] : []), evidence, model.harness, ...model.command];
-  return models;
+function capturedModels(evidence, {reset = false} = {}) {
+  const commands = {
+    claude: [process.env.CLAUDE_BIN || 'claude', '--permission-mode', 'acceptEdits', '--allowedTools', 'Read', 'Bash'],
+    codex: [process.env.CODEX_BIN || 'codex', '-c', 'sandbox_mode="workspace-write"'],
+  };
+  return evalModels.map(model => ({...model, command: [process.execPath, capture, ...(reset ? ['--reset'] : []), evidence, model.harness, ...commands[model.harness]]}));
 }
 
-module.exports = {write, install, commit, frontierModels};
+module.exports = {write, install, commit, capturedModels};

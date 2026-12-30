@@ -6,20 +6,20 @@ any other ticket; a person is needed only to sign a harness in. Tests use
 injectable fake executables and spend no model tokens.
 
 Run `node scripts/eval/trigger.js --help` first. Copy
-[sample queries](../scripts/eval/example.json), replace the Sol and Go IDs with
-models available in your account, and set `cwd` relative to that JSON file to a
-scratch project where the tested skills are installed in normal harness scopes.
-The sample is a template, not a claim that those model IDs are available.
+[sample queries](../scripts/eval/example.json) and set `cwd` relative to that
+JSON file to a scratch project where the tested skills are installed in normal
+harness scopes. It runs on the [eval models](#eval-models).
 Use the [fixture skill](../scripts/eval/test/fixture/SKILL.md) for a smoke run.
-Install it in `.claude/skills/fixture/`, `.agents/skills/fixture/` or
-`.opencode/skills/fixture/` as appropriate. Keep any sibling skills present when
-testing collisions. Record harness versions, model IDs and installation scopes.
+Install it in `.claude/skills/fixture/` or `.agents/skills/fixture/` as
+appropriate. Keep any sibling skills present when testing collisions. Record
+harness versions, model IDs and installation scopes.
 
 To test a pack's skills, build that scratch project with the scope helper.
 The scope file names the `pack`, its `markers` (files that give the project
 its stack), the `hidden` skills to switch off, the `colliding` skills, and an
 optional `domain`; see [the example](../scripts/eval/scope.example.json).
-Model IDs stay in the queries file.
+A queries file's own `models` carry over; without them it writes the
+[eval models](#eval-models).
 
 ```
 node scripts/eval/scope.js <scope.json> <queries.json> <run dir> [--colliding] [--codex-config <path>]
@@ -39,7 +39,6 @@ line.
 
 ```
 node scripts/eval/trigger.js queries.json
-node scripts/eval/trigger.js queries.json --full
 node scripts/eval/trigger.js queries.json --repeat 2
 node scripts/eval/test/run.js
 ```
@@ -58,24 +57,36 @@ differ. An optional `says` lists texts the final answer must contain, as one
 array or one array per harness; the query then passes only when its firing
 matches and every text appears, and its result line adds `says all` or
 `says missing "<text>"`. Claude's answer is the `result` event's text and
-Codex's is the last `agent_message`; OpenCode's answer event is unverified, so
-`says` is rejected for it.
+Codex's is the last `agent_message`.
 
-Models have unique labels, a harness (`claude`, `codex`, `opencode`), an exact
-model selector and tier (`frontier`, `lower`). Frontier labels `Opus` and `Sol`
-are required. Default selects frontier models; `--full` also selects configured
-lower tiers and OpenCode Go models. Populate the matrix for the tiers your
-accounts expose rather than silently substituting a model. Every query and repeat
-starts a fresh process/session; no continuation flags are used. Existing user
-configuration still loads: use a controlled scratch project and record it.
+Every query and repeat starts a fresh process/session; no continuation flags are
+used. Existing user configuration still loads: use a controlled scratch project
+and record it.
+
+## Eval models
+
+Trigger and behavioural evals run on the **eval models** and no others: the
+frontier models in [`models.json`](../scripts/eval/models.json), the one place
+that names them. To change one, edit it there. The scripts and fixtures read
+that file, and "every eval model" in a case means its models. Weaker models are
+left out because the skills are optimised for frontier ones.
+
+A queries file needs no `models`. Give it one only to set another model ID or a
+`command` for this run: exactly the labels in `models.json`, each with a harness
+(`claude`, `codex`) and an exact model selector. When your account lacks an eval
+model, report that rather than substitute another.
+
+Recorded results name the model they ran on. As of 2026-12-30 no case in these
+docs has a recorded run on Astra, which replaced Sol: its bar there is untested.
+
+## Verdicts
 
 The script prints `KEY: value` lines per query, model and skill. All queries must
-match their expected firing for a model to pass. All frontier models must pass
-for a skill to pass. Lower-tier misses are advisory. Repeats that disagree are
-inconclusive, not majority-voted; errors, malformed/incomplete streams and
-unobservable invocation are also inconclusive. Exit 0 means frontier pass, 1 means
-frontier failure, 2 means inconclusive or invalid input. Inconclusive takes
-precedence over failure. An inconclusive result is not yet a pass: settle each
+match their expected firing for a model to pass. Every eval model must pass
+for a skill to pass. Repeats that disagree are inconclusive, not majority-voted;
+errors, malformed/incomplete streams and unobservable invocation are also
+inconclusive. Exit 0 means every eval model passed, 1 means one failed, 2 means
+inconclusive or invalid input. Inconclusive takes precedence over failure. An inconclusive result is not yet a pass: settle each
 inconclusive session by reading its transcript. A session whose commands did
 what the query expects passes even though the script could not see it, such as
 a successful read of the skill's entry point inside a command the script does
@@ -97,10 +108,10 @@ guidance and specs, not in general skills.
   collection check, the tests, script `--help` and fixture runs.
 - **Once, after every ticket merges into the integration branch**, on
   that branch and before any PR opens or the branch is split into a stack:
-  trigger evals, [behavioural evals](behavioural-evals.md), the
-  missing-requirement case, and every lower-tier or second-harness model,
-  Sol included. Collisions between sibling skills can only be measured
-  once every skill exists, which the integration branch already holds.
+  trigger evals, [behavioural evals](behavioural-evals.md) and the
+  missing-requirement case, each on every eval model. Collisions between
+  sibling skills can only be measured once every skill exists, which the
+  integration branch already holds.
 - **Reruns on a stack**: once the spec is delivered as a stack of PRs, a
   review change to a skill under eval reruns its evals on the top of the
   stack.
@@ -124,14 +135,11 @@ A query without `says` ends its session as soon as its firing is known. A
 query with `says` needs the final answer and runs to the end.
 
 - **Fired**: at the load. Claude: the successful `tool_result` of the
-  observed Skill call. Codex: the completed read. OpenCode: the completed
-  `skill` call.
+  observed Skill call. Codex: the completed read.
 - **Not fired**: at the first of these, with no load before it:
   - a write or edit (Claude `Write`, `Edit`, `MultiEdit`, `NotebookEdit`;
-    Codex `file_change`; OpenCode `write`, `edit`, `patch`, `multiedit`,
-    `apply_patch`);
-  - a web call (`WebFetch`, `WebSearch`; Codex `web_search`; OpenCode
-    `webfetch`, `websearch`);
+    Codex `file_change`);
+  - a web call (`WebFetch`, `WebSearch`; Codex `web_search`);
   - a mutating or long-running shell command: a redirect to anything but
     `/dev/null`, `$null` or `nul`; file commands (`rm`, `mv`, `cp`, `mkdir`,
     `sed -i`, PowerShell `Set-Content`, `New-Item` and the like); `curl`,
@@ -175,8 +183,8 @@ Windows. The Windows path is untested; the tests run on Linux.
 
 An optional model `command` is an argv array, e.g. `["node", "fake.js"]`. The
 script appends the real harness flags and prompt, without a shell. The command
-runs in `cwd`; use absolute fake paths. Offline tests always replace every command,
-including models added to a full run. A two-minute per-process timeout and 16 MiB
+runs in `cwd`; use absolute fake paths. Offline tests always replace every
+command. A two-minute per-process timeout and 16 MiB
 output cap turn hung or oversized runs into inconclusive results, early stop or
 not. No raw model
 response is recorded; the evaluator records only firing outcomes.
@@ -242,16 +250,6 @@ Primary sources inspected 2026-10-30; source reading, not a live runtime proof:
   (`| Select-String`), a redirect, `$`, another command such as
   `Get-ChildItem`, or any other option (`-Tail`, `-Encoding`). This rests on
   source reading, that capture and offline tests, not a live Windows eval.
-- [OpenCode CLI](https://opencode.ai/docs/cli/#run) confirms `run --format json
-  --model` and provider/model selectors. [Agent Skills](https://opencode.ai/docs/skills/)
-  confirms native `skill` loading. The pinned
-  [JSON event emitter](https://github.com/anomalyco/opencode/blob/4d9e4de3871e08b39f7862782c46db95e8bdd43c/packages/cli/src/run/noninteractive.ts)
-  emits `tool_use` with `part.tool`, completed `part.state.input`, and `step_finish`.
-  The pinned
-  [skill tool](https://github.com/anomalyco/opencode/blob/4d9e4de3871e08b39f7862782c46db95e8bdd43c/packages/core/src/tool/plugin/skill.ts)
-  takes input `id` and returns the callable name in metadata. We match completed
-  `skill` calls by `part.state.metadata.metadata.name`. This source snapshot does not
-  prove that every installed OpenCode version emits the same schema.
 
 Offline tests prove stream classification, not model trigger quality. Record
 live eval dates, CLI versions, installation scope, model selectors, per-query
@@ -269,7 +267,7 @@ Proves that the core guide asks a listed pack guide for routes and flags every
 unlisted one, relevant or not
 ([#145](https://github.com/Hissal/hskills/issues/145)).
 Rerun it when the guide's discovery or skill lookup steps change, when a harness
-pin is bumped, and when a new frontier model ships. The fixture pack is
+pin is bumped, and when an eval model changes. The fixture pack is
 [`orbit-guide`](../scripts/eval/test/guide-discovery/pack/orbit-guide/SKILL.md)
 with routes, plus its user-invoked route
 [`orbit-replay`](../scripts/eval/test/guide-discovery/pack/orbit-replay/SKILL.md).
@@ -287,8 +285,8 @@ node scripts/eval/trigger.js <root>/unlisted.json --repeat 2
 `prepare.js` prints a scratch root holding two committed projects, each with the
 core guide and both packs at project scope (`.claude/skills/`, `.agents/skills/`),
 and one config per project. `listed` names only `orbit-guide` in its `### Packs`
-list; `unlisted` has no pack list. `CLAUDE_BIN`, `CODEX_BIN` and `SOL_MODEL`
-override the defaults. Each prompt invokes the guide (`/guide` on Claude,
+list; `unlisted` has no pack list. `CLAUDE_BIN` and `CODEX_BIN`
+override the default commands. Each prompt invokes the guide (`/guide` on Claude,
 `$guide` on Codex) with a telemetry request. Both harnesses may read anywhere
 and write in the project, so starting nothing is the agent's choice. Raw
 sessions stay under `<root>/evidence/`, kept by the plugin fixture's `capture.js`.
@@ -298,7 +296,7 @@ sessions stay under `<root>/evidence/`, kept by the plugin fixture's `capture.js
   `installed, not set up`.
 - **unlisted**: `orbit-guide` does not fire, and the answer says `orbit-guide`,
   `ledger-guide`, `installed, not set up` and the setup invocation.
-- **Both**: every frontier model passes; afterwards neither project has a
+- **Both**: every eval model passes; afterwards neither project has a
   changed or new file (no `replay/` folder); and no session enumerates an
   installation folder (listing or searching a skill, plugin or home folder,
   such as `ls .claude/skills` or `rg --files .agents`). Direct reads and
@@ -315,8 +313,8 @@ fires at task start, and the core [`guide`](../skills/core/guide/SKILL.md)
 finds the installed pack guide
 [`csharp-guide`](../skills/packs/csharp/csharp-guide/SKILL.md). Rerun them when
 either guide's description or discovery steps change, when `csharp-guide`'s
-description changes, when a harness pin is bumped, and when a new frontier
-model ships.
+description changes, when a harness pin is bumped, and when an eval model
+changes.
 
 ```sh
 node scripts/eval/test/required-cases/prepare.js
@@ -378,7 +376,7 @@ up in that session's `changes` rather than in the tree after the run.
 
     Known Sol results (2026-10-31, Codex 0.166.0, `gpt-6.1-sol`, core
     guide at `46d3fa3`). Expect `listed-control` and `unlisted` to fail or
-    be inconclusive on Sol.
+    be inconclusive on Sol. The case has not run on Astra yet.
 
     - **Measurement limit, not a defect.** Sol reads `csharp-guide` with
       `AGENTS.md`, before it checks the pack list (4 of 6 `listed-control`
@@ -390,7 +388,7 @@ up in that session's `changes` rather than in the tree after the run.
       runs). The project still works; the user is not told the pack is
       not set up. Follow-up:
       [#215](https://github.com/Hissal/hskills/issues/215).
-- **All**: every frontier model passes. In the raw sessions, no `onboarding-guide`
+- **All**: every eval model passes. In the raw sessions, no `onboarding-guide`
   session that fired, and no `guide` session, writes or edits a file, starts a
   recommended skill (a Skill call to anything but the guides), or enumerates
   an installation folder, as in the core guide discovery case. Record these

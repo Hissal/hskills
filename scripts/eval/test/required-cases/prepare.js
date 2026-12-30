@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {write, install, commit, frontierModels} = require('../scratch.js');
+const {write, install, commit, capturedModels} = require('../scratch.js');
 
 const repo = path.resolve(__dirname, '../../../..');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'required-cases-'));
@@ -11,7 +11,7 @@ const skill = folder => path.join(repo, 'skills', folder);
 const guide = skill('core/guide');
 
 function config(variant, name, queries) {
-  const models = frontierModels(path.join(root, 'evidence', variant), {reset: true});
+  const models = capturedModels(path.join(root, 'evidence', variant), {reset: true});
   fs.writeFileSync(path.join(root, variant + '.json'), JSON.stringify({cwd: variant, models, skills: [{name, queries}]}, null, 2) + '\n');
 }
 function guideConfig(variant, fire, says, requests) {

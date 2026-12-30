@@ -6,6 +6,7 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
 const cli = path.resolve(__dirname, '../scope.js');
+const evalModels = require('../models.json');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-scope-'));
 const scope = (...args) => spawnSync(process.execPath, [cli, ...args], {encoding: 'utf8'});
 try {
@@ -68,9 +69,8 @@ enabled = true
   const queriesFile = path.join(dir, 'queries.json');
   const skills = [{name: 'fake-guide', queries: [{prompt: 'Fix the fake engine build.', fire: true}]}];
   fs.writeFileSync(queriesFile, JSON.stringify({cwd: '.', models: [
-    {label: 'Opus', harness: 'claude', model: 'opus-id', tier: 'frontier'},
-    {label: 'Sol', harness: 'codex', model: 'sol-id', tier: 'frontier', command: ['/opt/codex']},
-    {label: 'Go', harness: 'opencode', model: 'go-id', tier: 'lower'},
+    {label: 'One', harness: 'claude', model: 'one-id'},
+    {label: 'Two', harness: 'codex', model: 'two-id', command: ['/opt/codex']},
   ], skills}));
   const build = (run, ...extra) => scope(scopeFile, queriesFile, run, '--root', root, '--codex-config', codexConfig, ...extra);
 
@@ -98,14 +98,12 @@ enabled = true
   const out = JSON.parse(fs.readFileSync(path.join(run, 'queries.json'), 'utf8'));
   assert.equal(out.cwd, project);
   assert.deepEqual(out.skills, skills);
-  assert.deepEqual(out.models.map(m => [m.label, m.harness, m.model, m.tier]),
-    [['Opus', 'claude', 'opus-id', 'frontier'], ['Sol', 'codex', 'sol-id', 'frontier'], ['Go', 'opencode', 'go-id', 'lower']]);
+  assert.deepEqual(out.models.map(m => [m.label, m.harness, m.model]), [['One', 'claude', 'one-id'], ['Two', 'codex', 'two-id']]);
   const capture = [process.execPath, path.resolve(__dirname, 'plugin-fixture/capture.js'), '--reset', evidence];
   assert.deepEqual(out.models[0].command, [...capture, 'claude', 'claude', '--setting-sources', 'project', '--permission-mode', 'acceptEdits',
     '--allowedTools', 'Read', 'Bash', 'PowerShell', 'Glob', 'Grep', 'Write', 'Edit', 'WebFetch', 'WebSearch', 'ToolSearch', 'Skill']);
   const toggles = 'skills.config=[{name="user:kept",enabled=true},{name="user:off",enabled=false},{name="fork:old",enabled=false},{name="vendor:collide",enabled=false},{name="fork:never-configured",enabled=false}]';
   assert.deepEqual(out.models[1].command, [...capture, 'codex', '/opt/codex', '-c', toggles, '-c', 'sandbox_mode="workspace-write"']);
-  assert.deepEqual(out.models[2].command, [...capture, 'opencode', 'opencode']);
   assert.match(built.stdout, /--check/);
   const next = built.stdout.split('\n').filter(line => / -- "/.test(line));
   assert.equal(next.length, 2, built.stdout);
@@ -148,7 +146,14 @@ enabled = true
     assert.match(invalid.stderr, /^ERROR: /);
     assert.equal(fs.existsSync(path.join(dir, 'invalid')), false);
   }
-  console.log('ok: scope helper refuses a non-empty run directory and invalid scopes');
+  fs.writeFileSync(scopeFile, JSON.stringify({pack: 'fake'}));
+  const otherHarness = path.join(dir, 'other-harness.json');
+  fs.writeFileSync(otherHarness, JSON.stringify({models: [{label: 'One', harness: 'opencode', model: 'one-id'}], skills}));
+  const unknown = scope(scopeFile, otherHarness, path.join(dir, 'invalid'), '--root', root, '--codex-config', codexConfig);
+  assert.equal(unknown.status, 2, unknown.stdout);
+  assert.match(unknown.stderr, /^ERROR: One: harness must be claude or codex/);
+  assert.equal(fs.existsSync(path.join(dir, 'invalid')), false);
+  console.log('ok: scope helper refuses a non-empty run directory, invalid scopes and other harnesses');
 
   fs.writeFileSync(scopeFile, JSON.stringify({pack: 'fake', hidden: ['fork:old', 'fork:never-configured']}));
   const init = skills => [JSON.stringify({type: 'system', subtype: 'init', skills}), JSON.stringify({type: 'assistant', message: {content: [{type: 'text', text: 'fork:old'}]}})].join('\n') + '\n';
@@ -175,6 +180,7 @@ enabled = true
   const example = path.join(dir, 'example');
   const fromExample = scope(path.resolve(__dirname, '../scope.example.json'), path.resolve(__dirname, '../example.json'), example, '--codex-config', path.join(dir, 'absent.toml'));
   assert.equal(fromExample.status, 0, fromExample.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(example, 'queries.json'), 'utf8')).models.map(({label, harness, model}) => ({label, harness, model})), evalModels);
   assert.match(fs.readFileSync(path.join(example, 'project/AGENTS.md'), 'utf8'), /^- `unity-guide`: Unity projects and UPM packages\. See `docs\/agents\/unity\.md`\.$/m);
   assert.ok(fs.existsSync(path.join(example, 'project/ProjectSettings/ProjectVersion.txt')));
   console.log('ok: scope helper example builds');

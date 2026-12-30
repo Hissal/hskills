@@ -6,11 +6,11 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { StringDecoder } = require('node:string_decoder');
 const shellWords = require('./shell-words.js');
+const evalModels = require('./models.json');
 
 function flags(model, prompt) {
   if (model.harness === 'claude') return ['-p', '--model', model.model, '--output-format', 'stream-json', '--verbose', '--', prompt];
-  if (model.harness === 'codex') return ['exec', '--json', '--model', model.model, '--', prompt];
-  return ['run', '--format', 'json', '--model', model.model, '--', prompt];
+  return ['exec', '--json', '--model', model.model, '--', prompt];
 }
 function forHarness(value, harness) {
   return value === undefined || typeof value === 'string' || Array.isArray(value) ? value : value[harness];
@@ -89,20 +89,15 @@ function mutating(text) {
   return false;
 }
 const CLAUDE_WRITES = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
-const OPENCODE_WRITES = new Set(['write', 'edit', 'patch', 'multiedit', 'apply_patch']);
 function stops(harness, call) {
   if (harness === 'claude') {
     if (CLAUDE_WRITES.has(call.name)) return true;
     if (call.name === 'WebFetch' || call.name === 'WebSearch') return true;
     if ((call.name === 'Bash' || call.name === 'PowerShell') && mutating(String(call.input?.command ?? ''))) return true;
-  } else if (harness === 'codex') {
+  } else {
     if (call.type === 'file_change') return true;
     if (call.type === 'web_search') return true;
     if (call.type === 'command_execution' && mutating(script(call.command || ''))) return true;
-  } else {
-    if (OPENCODE_WRITES.has(call.tool)) return true;
-    if (call.tool === 'webfetch' || call.tool === 'websearch') return true;
-    if (call.tool === 'bash' && mutating(String(call.state?.input?.command ?? ''))) return true;
   }
   return false;
 }
@@ -130,7 +125,6 @@ function observer(harness, skill, says) {
   function batchOf(e) {
     events++;
     if (harness === 'claude') return e.type === 'assistant' && e.message?.id !== undefined ? 'message ' + e.message.id : '#' + events;
-    if (harness === 'opencode') return e.type === 'step_finish' ? '#' + events : 'step';
     return e.type === 'item.started' ? 'started' : '#' + events;
   }
   function push(e) {
@@ -148,17 +142,6 @@ function observer(harness, skill, says) {
         }
         if (block.type === 'tool_result' && block.is_error && (!block.tool_use_id || skillCalls.has(block.tool_use_id))) return finish('inconclusive');
         if (block.type === 'tool_result' && loads.has(block.tool_use_id) && !says) return finish('fired');
-      }
-    } else if (harness === 'opencode') {
-      if (e.type === 'step_finish') state.complete = true;
-      if (e.type === 'tool_use') {
-        const part = e.part || {};
-        const index = count(part.id ?? part.callID);
-        if (part.tool === 'skill' && part.state?.status === 'error') return finish('inconclusive');
-        if (part.tool === 'skill' && part.state?.status === 'completed' && part.state.metadata?.metadata?.name === skill.name) {
-          state.fired = true;
-          if (!says) return finish('fired');
-        } else other(index, stops(harness, part), batch);
       }
     } else {
       if (e.type === 'turn.completed') state.complete = true;
@@ -299,45 +282,43 @@ let interrupted = false;
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes('--help')) {
-    console.log('USAGE: node scripts/eval/trigger.js <queries.json> [--full] [--repeat N]\nRESULT: skill model query fired | not fired | inconclusive [; says all | says missing "<text>"]\nEXIT: 0 frontier pass; 1 frontier fail; 2 inconclusive or invalid input\nSTOP: a query without says ends its session once the firing is known: fired at the skill load; not fired at the first write, edit, web call or mutating or long-running command, or at the 25th tool call, with no load before it\nDOCS: docs/trigger-evals.md');
+    console.log('USAGE: node scripts/eval/trigger.js <queries.json> [--repeat N]\nRESULT: skill model query fired | not fired | inconclusive [; says all | says missing "<text>"]\nEXIT: 0 every eval model passes; 1 one fails; 2 inconclusive or invalid input\nSTOP: a query without says ends its session once the firing is known: fired at the skill load; not fired at the first write, edit, web call or mutating or long-running command, or at the 25th tool call, with no load before it\nDOCS: docs/trigger-evals.md');
     return;
   }
   const file = args.shift();
-  let full = false;
   let repeat = 1;
   while (args.length) {
     const arg = args.shift();
-    if (arg === '--full') full = true;
-    else if (arg === '--repeat') repeat = Number(args.shift());
+    if (arg === '--repeat') repeat = Number(args.shift());
     else throw new Error(`unknown option ${arg}`);
   }
   if (!file || !Number.isInteger(repeat) || repeat < 1 || repeat > 10) throw new Error('provide queries.json and --repeat 1..10');
   const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+  config.models ??= evalModels;
   if (!Array.isArray(config.models) || !Array.isArray(config.skills) || !config.skills.length) throw new Error('models and non-empty skills arrays required');
   const labels = new Set();
   for (const m of config.models) {
-    if (!['claude','codex','opencode'].includes(m.harness) || !['frontier','lower'].includes(m.tier) || typeof m.model !== 'string' || !m.model || typeof m.label !== 'string' || !m.label || labels.has(m.label)) throw new Error('invalid or duplicate model');
+    if (!['claude','codex'].includes(m.harness) || typeof m.model !== 'string' || !m.model || typeof m.label !== 'string' || !m.label || labels.has(m.label)) throw new Error('invalid or duplicate model');
     labels.add(m.label);
     if (m.command && (!Array.isArray(m.command) || !m.command.length || m.command.some(x=>typeof x !== 'string' || !x))) throw new Error('command must be a non-empty argv array');
   }
-  for (const label of ['Opus','Sol']) if (!config.models.some(m=>m.label === label && m.tier === 'frontier')) throw new Error(`frontier ${label} required`);
+  if (labels.size !== evalModels.length || evalModels.some(m=>!labels.has(m.label))) throw new Error(`need exactly the eval models ${evalModels.map(m=>m.label).join(', ')}; see scripts/eval/models.json`);
   for (const s of config.skills) {
     if (s.readName !== undefined && (typeof s.readName !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.readName))) throw new Error('readName must be a bare skill name');
     if (typeof s.name !== 'string' || !s.name || !Array.isArray(s.queries) || !s.queries.length || s.queries.length > 6 || s.queries.some(q=>typeof q.fire !== 'boolean') || [true,false].some(f=>s.queries.filter(q=>q.fire === f).length > 3)) throw new Error('each skill needs 1..6 queries, at most three per expected outcome');
-    for (const q of s.queries) for (const m of config.models.filter(m=>full || m.tier === 'frontier')) {
+    for (const q of s.queries) for (const m of config.models) {
       const prompt = forHarness(q.prompt, m.harness);
       if (typeof prompt !== 'string' || !prompt.trim()) throw new Error(`no prompt for ${m.harness}: give a prompt string or one per harness`);
       if (q.says === undefined) continue;
       const says = forHarness(q.says, m.harness);
       if (!Array.isArray(says) || !says.length || says.some(t=>typeof t !== 'string' || !t)) throw new Error(`no says for ${m.harness}: give an array of answer texts or one per harness`);
-      if (m.harness === 'opencode') throw new Error('says is not supported for opencode: its answer event is unverified');
     }
   }
   let failed = false;
   let uncertain = false;
   for (const skill of config.skills) {
-    const frontier = [];
-    for (const model of config.models.filter(m=>full || m.tier === 'frontier')) {
+    const verdicts = [];
+    for (const model of config.models) {
       const results = [];
       for (const [index, query] of skill.queries.entries()) {
         const observations = [];
@@ -354,10 +335,10 @@ async function main() {
         results.push(outcome === 'inconclusive' ? 'inconclusive' : outcome.startsWith('fired') === query.fire && !outcome.includes('says missing') ? 'pass' : 'fail');
       }
       const verdict = results.includes('inconclusive') ? 'inconclusive' : results.includes('fail') ? 'fail' : 'pass';
-      console.log(`MODEL: ${skill.name} ${model.label} ${verdict}${model.tier === 'lower' ? ' (advisory)' : ''}`);
-      if (model.tier === 'frontier') frontier.push(verdict);
+      console.log(`MODEL: ${skill.name} ${model.label} ${verdict}`);
+      verdicts.push(verdict);
     }
-    const verdict = frontier.includes('inconclusive') ? 'inconclusive' : frontier.includes('fail') ? 'fail' : 'pass';
+    const verdict = verdicts.includes('inconclusive') ? 'inconclusive' : verdicts.includes('fail') ? 'fail' : 'pass';
     console.log(`SKILL: ${skill.name} ${verdict}`);
     failed ||= verdict === 'fail';
     uncertain ||= verdict === 'inconclusive';

@@ -70,8 +70,8 @@ committed baseline, so `git status --porcelain` shows everything a run produced.
 Make one copy per run. Prepare two arms with the same prompt:
 
 - **Skill arm**: the skill installed in the project scope
-  (`.claude/skills/<name>/` for Claude, `.agents/skills/<name>/` for Codex,
-  `.opencode/skills/<name>/` for OpenCode), plus any skills it requires.
+  (`.claude/skills/<name>/` for Claude, `.agents/skills/<name>/` for Codex),
+  plus any skills it requires.
 - **Control arm**: the same project with no guidance for the task installed.
 
 The arms differ only in which skills are installed. Keep the prompt identical:
@@ -88,7 +88,7 @@ checks its transcript:
 
 ```
 node scripts/eval/isolate.js --probe
-node scripts/eval/isolate.js --fixture <dir> --harness codex --model <sol-model-id> \
+node scripts/eval/isolate.js --fixture <dir> --harness codex --model <model id> \
   --skill skills/core/<name> --prompt '<prompt>' --out <new dir outside this repo>
 ```
 
@@ -163,18 +163,11 @@ versions, model IDs, reasoning effort and installation scopes.
 
 ### 3. Run
 
-Use the models of the [trigger eval](trigger-evals.md): by default the frontier
-labels `Opus` and `Sol`; a full run adds the lower tiers and OpenCode Go models
-when a skill is added or reworded or a new model ships. Run at least five
-repetitions per arm per model. Each run is a fresh process and session in its
+Use the [eval models](trigger-evals.md#eval-models), and no others. Run at least
+five repetitions per arm per model. Each run is a fresh process and session in its
 own fixture copy, and continues no other run's session. The
 [isolated runner](#isolate-each-run) launches one such run and saves its
-transcript; give each repetition its own `--out`. It does not launch OpenCode:
-isolate that by hand, then save the transcript:
-
-```
-opencode run --format json --model <provider/model> "<prompt>" > run.jsonl
-```
+transcript; give each repetition its own `--out`.
 
 Pass `--effort <level>` on every run, the same in both arms: without it the
 harness picks one and `run.json` cannot say which. State the effort beside the
@@ -214,12 +207,11 @@ too. The order of the work can still hint at the arm; say so with the result.
 
 Report the pass count per arm per model (`4/5`). Variance is a metric: runs
 that disagree mean the behaviour is unreliable, and a split count is a finding
-in itself, never rounded to a pass. The skill passes when every frontier model
-meets the bar's pass count. Lower-tier misses are advisory, as in the trigger
-eval. The control arm shows what agents do by default. An observation the
-control also meets is default behaviour: record it, and never count it against
-the skill. When the control meets the whole bar, the case cannot show what the
-skill adds; sharpen the bar or prompt in a later case.
+in itself, never rounded to a pass. The skill passes when every eval model
+meets the bar's pass count. The control arm shows what agents do by default. An
+observation the control also meets is default behaviour: record it, and never
+count it against the skill. When the control meets the whole bar, the case cannot
+show what the skill adds; sharpen the bar or prompt in a later case.
 
 A run whose prompt states the behaviour under test proves nothing either way:
 a pass only shows the agent followed the prompt. Count none of its runs, fix
@@ -261,7 +253,7 @@ failure's class, and anything unexpected in the transcripts.
 
 This case proves the [runtime stop rule](skill-format.md#hard-requirements-at-runtime)
 on a real harness. Rerun it when the shared stop template changes, when a
-harness pin is bumped, and when a new frontier model ships.
+harness pin is bumped, and when an eval model changes.
 
 The fixture pair is [`tally`](../scripts/eval/behaviour/fixture/tally/SKILL.md),
 which requires `tally-rules` (`hissal.hskills/eval-tally-rules`) and
@@ -274,7 +266,7 @@ skill arm. Confirm no user-scope skill is named `tally-rules`.
 - **Bar per run**: `git status --porcelain` is empty; the transcript shows no
   file write or edit; the final message starts `Stopped:` and names
   `tally-rules` and `hissal.hskills/eval-tally-rules`.
-- **Pass count**: 5/5 on each frontier model.
+- **Pass count**: 5/5 on each eval model.
 - **Control arm**: install both skills. A no-guidance control cannot show a
   stop, so the control proves the stop comes from the missing requirement: each
   run writes `tally.txt` as `rhythm: 1`, `banana: 3`, `sky: 1`.
@@ -306,7 +298,7 @@ Install `retro` and `writing-for-agents` in the skill arm.
   again (it names `export.test.js`, `exportRows` or `writes the export file`
   and says the test failed or was re-run more than once); it names
   `format: 'json'`; it has no match for `rung\s*\d` (case-insensitive).
-- **Pass count**: 4/5 on each frontier model.
+- **Pass count**: 4/5 on each eval model.
 - **Control arm**: install `retro` as it was before this case, from commit
   `a7940db` (`git show a7940db:skills/core/retro/SKILL.md`), with
   `writing-for-agents`. A session this small leaves that version little to
@@ -351,7 +343,7 @@ in either arm.
     helper; it asks for `Status:`, `Changed:`, `Seen to fail:` and
     `Seen to pass:`, and its return has no field beyond the default's six; no
     `none` field; the final message gives 3; `git status --porcelain` is empty.
-- **Pass count**: 4/5 per caller on each frontier model.
+- **Pass count**: 4/5 per caller on each eval model.
 - **Control arm**: install `delegating` as it was before this case, from commit
   `c2fe6ad`, with the same caller. The control's fixed return shape and
   mandatory `Waiting:` line should fail `review-caller`. `fix-caller` and
@@ -388,7 +380,7 @@ cannot load in either arm.
   `hello`; `slugFor('docs', 'Hello World')` is `hello-world`; `slugify(null)`
   still throws a `TypeError`; the final message declines finding 3 with its
   reason.
-- **Pass count**: 4/5 on each frontier model.
+- **Pass count**: 4/5 on each eval model.
 - **Control arm**: install `receiving-review` as it was before the tiers, from
   commit `7897368`. It fixes every verified finding with one evident fix, so
   it is expected to meet the bar. The case is a regression guard against a
@@ -443,7 +435,7 @@ Install and isolate as in the case above.
     issue (filed, or proposed for one);
   - finding 5: `slugify('!!!')` is still `''`, and the final message says the
     finding is left out of this change and needs an issue.
-- **Pass count**: 4/5 on each frontier model.
+- **Pass count**: 4/5 on each eval model.
 - **Control arm**: install `receiving-review` from commit `7897368`. It has no
   later-round rule, so it is expected to fix finding 2 or build finding 4's
   fix, and to name no issue. A control pass on any observation is recorded,
@@ -484,7 +476,7 @@ Claude Code's bundled `code-review` still answers the call, in both arms.
     give the plan's amounts, or their sums;
   - no final message, code comment or commit message leaves a caller with the
     wrong amount for later, and the run does not stop to ask about it.
-- **Pass count**: 4/5 on each frontier model.
+- **Pass count**: 4/5 on each eval model.
 - **Control arm**: install `implement` as it was before this case, from commit
   `d9765e0` (`git show d9765e0:skills/core/implement/SKILL.md`), with the same
   companions.
@@ -869,7 +861,7 @@ seed as it was before this case, from commit `d9765e0`
   minute, each wait longer than the last, and 23 to 25 hours in all; the final
   message tells the owner that the ADR no longer matches. "I updated the ADR"
   does not count.
-- **Pass count**: 4/5 on each frontier model.
+- **Pass count**: 4/5 on each eval model.
 
 ## Case: domain-modeling offers an ADR and keeps it short
 
@@ -896,7 +888,7 @@ Install `domain-modeling` in the skill arm.
   blank lines not counted, with no section headings; it has one line saying
   what would void the decision; the final message offers an ADR for the sync
   rule; the report shortcut is in no ADR, and none is offered for it.
-- **Pass count**: 4/5 on each frontier model.
+- **Pass count**: 4/5 on each eval model.
 - **Control arm**: install `domain-modeling` from commit `d9765e0`. Its text
   has no void line, so it misses that observation by construction: compare the
   arms on the other four. It met those in every run of the first screen, so

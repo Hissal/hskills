@@ -1,11 +1,5 @@
 {
   "cwd": ".",
-  "models": [
-    {"label":"Opus","harness":"claude","model":"opus","tier":"frontier"},
-    {"label":"Sol","harness":"codex","model":"REPLACE_WITH_INSTALLED_SOL_ID","tier":"frontier"},
-    {"label":"lower","harness":"claude","model":"sonnet","tier":"lower"},
-    {"label":"Go","harness":"opencode","model":"REPLACE_WITH_GO_PROVIDER_MODEL","tier":"lower"}
-  ],
   "skills": [{
     "name":"fixture",
     "queries":[

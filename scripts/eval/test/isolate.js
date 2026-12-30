@@ -189,11 +189,45 @@ try {
   assert.match(recorded(entry('user', view.project), entry('assistant', inside, use('t1', escape)), entry('user', inside, result('t1'))).join(), outsideRead, 'an entry written after its command may have moved the shell');
   assert.match(recorded(entry('user', inside), entry('assistant', inside, use('t1', 'cd ../..')), entry('assistant', inside, use('t2', escape)), entry('user', view.project, result('t1')), entry('user', view.project, result('t2'))).join(), outsideRead, 'a call beside one that moved the shell');
   assert.match(check('claude', claude('Bash', {command: 'cat ../../GLOSSARY.md'}), {...view, sessions: ['not json']}).void.join(), /read outside the fixture: \/home\/GLOSSARY\.md/, 'no recorded folder');
-  const codexIn = (folder, command) => check('codex', codex(ran(command)), {...view, sessions: [lines({type: 'event_msg', payload: {type: 'item_completed', item: {type: 'CommandExecution', command: ['/bin/bash', '-lc', command], cwd: `file://${folder}`}}})]}).void;
+  const codexIn = (folder, command, output) => check('codex', codex(ran(command, output)), {...view, sessions: [lines({type: 'event_msg', payload: {type: 'item_completed', item: {type: 'CommandExecution', command: ['/bin/bash', '-lc', command], cwd: `file://${folder}`}}})]}).void;
   assert.deepEqual(codexIn(inside, 'cat ../../GLOSSARY.md'), []);
   assert.match(codexIn('/data/my%20repo', 'cat private.txt').join(), /read outside the fixture: \/data\/my repo\/private\.txt/, 'a codex call that names a folder outside');
   assert.match(codexIn(view.project, escape).join(), outsideRead);
   console.log('ok: transcript check reads a command from the folder the session recorded');
+
+  const good = 'cat ../../GLOSSARY.md';
+  for (const [command, output] of [
+    [`(cd pkg/core && ls); ${escape}`],
+    [`(cd pkg/core; case x in x) ls;; esac); ${escape}`],
+    [`echo $(cd pkg/core && pwd); ${escape}`],
+    [`echo \`true; cd pkg/core\`; ${escape}`],
+    [`cd pkg/core | cat; ${escape}`],
+    [`ls | cd pkg/core; ${escape}`],
+    [`{ true; cd pkg/core; } | cat\n${escape}`],
+    [`cd pkg/core & ${escape}`],
+    [`true && cd pkg/core & ${escape}`],
+    [`cd pkg/core || ${escape}`],
+    [`cd pkg/core || true; ${escape}`],
+    [`test -f go.mod && cd pkg/core; ${escape}`],
+    [`cd pkg/core 2>/dev/null; ${escape}`],
+    [`cd pkg/core; ${escape}`, '/bin/bash: line 1: cd: pkg/core: No such file or directory\ntext'],
+    [`enter() {\ncd pkg/core\n}\n${escape}`],
+  ]) assert.match(codexIn(view.project, command, output).join(), outsideRead, command);
+  for (const command of [
+    `(cd pkg/core && ${good})`,
+    `(cd pkg/core; case x in x) ${good};; esac)`,
+    `echo $(cd pkg/core && ${good})`,
+    `{ cd pkg/core && ${good}; }`,
+    `cd pkg/core; ${good}`,
+    `cd pkg/core &&\n${good}`,
+    `cd pkg/core && (cd ../.. && ls); ${good}`,
+    `cd pkg/core && ls 2>&1 | head; ${good}`,
+    `cd pkg/core && ls &>/dev/null || true; ${good}`,
+    `cd pkg/core || exit 1; ${good}`,
+    `cd pkg/core || { echo missing; exit 1; }\n${good}`,
+    '(cd / && ls); cat data/notes.txt',
+  ]) assert.deepEqual(codexIn(view.project, command), [], command);
+  console.log('ok: transcript check follows only the cd that lasts inside one command');
 
   const ownerHome = path.join(dir, 'owner');
   const token = exp => `x.${Buffer.from(JSON.stringify({exp})).toString('base64url')}.x`;

@@ -53,7 +53,7 @@ Decided in [Diagnosis and performance](https://github.com/Hissal/hskills/issues/
 - `diagnosing-bugs`: building a feedback loop, instrumenting or profiling for this stack.
 - `verifying`: measuring performance for this stack.
 - `hillclimb`: measuring performance for this stack, the same need as `verifying`.
-- `tdd`: writing, setting up and running tests for this stack.
+- `testing`: writing, setting up and running tests for this stack.
 - `test-review`: this stack's test idioms, including skip markers, assertion forms and cheat patterns; collecting test coverage for this stack.
 
 Added by the [contextual suggestions decision](https://github.com/Hissal/hskills/issues/73#issuecomment-6443641717):

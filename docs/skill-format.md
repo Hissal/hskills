@@ -550,7 +550,7 @@ name packs by design.
 ### Pack skills
 
 A pack skill that layers its domain on a core skill, as `unity-testing` does on
-`tdd`, adds to that skill and never replaces it: the core skill owns the
+`testing`, adds to that skill and never replaces it: the core skill owns the
 process, the pack skill holds what differs in its domain.
 
 - **Asked for knowledge**, it answers within the caller's job and does not start

@@ -71,7 +71,7 @@ Write the invocation as installed in this harness: `/setup-project` on Claude Co
 | Reproduction tools and environment, and required human participation (`triage`) | `skill: unity-debugging` |
 | Measuring a change against real data for this stack: what wrote a value in the run, and measurement (`risky-changes`) | `skill: unity-debugging` |
 | Measuring performance for this stack: choosing the method, and what a number supports (`verifying`, `hillclimb`) | `skill: unity-debugging` |
-| Test seams, authoring, setup, cadence, test-review idioms or coverage (`tdd`, `test-review`, `to-spec`, `implement`, part of `codebase-design`); a lookup during a review supplies knowledge and starts no test authoring | `skill: unity-testing` |
+| Test seams, authoring, setup, cadence, test-review idioms or coverage (`testing`, `test-review`, `to-spec`, `implement`, part of `codebase-design`); a lookup during a review supplies knowledge and starts no test authoring | `skill: unity-testing` |
 | Knowledge from an official Unity skill or vendor source this project selected | vendor-guidance: the sources in the project's `### Vendor docs` and `docs/agents/vendor-sources.md`; reading one grants no workflow authority |
 | Static state, a singleton or a static event, initialization, code reloads, entering or leaving Play mode, destruction and unload, or pooled reuse; `code-review`, `blast-radius`, `migrating` and `architecture-review` lookups where lifecycle is relevant | [Code-lifecycle rules](references/LIFECYCLE.md) |
 | Serialized fields, asset/script moves, prefab overrides, saved-data compatibility or GUIDs; Unity asset merge conflicts; `blast-radius`, `migrating`, `refactoring`, `code-review` and `to-tickets` lookups where serialized data is relevant; what a change to this stack's files can hide (`pr`); what `architecture-review` and `reviewing`'s hotspot survey leave out of the scan | [Serialization rules](references/SERIALIZATION.md) |
@@ -111,7 +111,7 @@ Asked by anyone else which workflow fits, say the same sentence, then return one
 |---|---|
 | Checking a change compiles, works or is ready to ship | `/verifying` |
 | Finding the cause of a bug, failure or regression | `/diagnosing-bugs` |
-| Writing or fixing tests | `/tdd` |
+| Writing or fixing tests | `/testing` |
 | Reviewing a change | `/code-review` |
 | Reshaping code while its behaviour stays the same | `/refactoring` |
 | Trying an idea with something throwaway | `/prototype` |

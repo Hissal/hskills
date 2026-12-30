@@ -13,7 +13,7 @@ Design **deep modules**: a lot of behaviour behind a small interface, placed at 
 
 When exploring the codebase, read `GLOSSARY.md` (if it exists; follow `GLOSSARY-MAP.md` to the right one when the repo has several) so module names match the project's domain language, and check ADRs in the area you're touching.
 
-Another workflow (`tdd`, `architecture-review`, `migrating` and the like) may read this skill for its vocabulary and principles. That is reading a reference inside the caller's job: apply what fits and carry on with the caller's steps, without starting a design session.
+Another workflow (`testing`, `architecture-review`, `migrating` and the like) may read this skill for its vocabulary and principles. That is reading a reference inside the caller's job: apply what fits and carry on with the caller's steps, without starting a design session.
 
 ## Glossary
 

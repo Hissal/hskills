@@ -1,6 +1,6 @@
 # Unity test examples
 
-NUnit counterparts to `tdd`'s good and bad tests and its mocking guidance. The principles are `tdd`'s; these show only the Unity shapes.
+NUnit counterparts to `testing`'s good and bad tests and its mocking guidance. The principles are `testing`'s; these show only the Unity shapes.
 
 - [Behaviour through a plain class](#behaviour-through-a-plain-class)
 - [The lifecycle in EditMode](#the-lifecycle-in-editmode)

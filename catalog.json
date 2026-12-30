@@ -187,7 +187,7 @@
     "requires": []
   },
   "hissal.hskills/tdd": {
-    "path": "skills/core/tdd",
+    "path": "skills/core/testing",
     "requires": []
   },
   "hissal.hskills/test-review": {

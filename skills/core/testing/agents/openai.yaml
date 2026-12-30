@@ -1,5 +1,5 @@
 interface:
-  display_name: "TDD"
+  display_name: "Testing"
   short_description: "Write, change or fix tests worth having"
 policy:
   allow_implicit_invocation: true

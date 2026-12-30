@@ -1,5 +1,5 @@
 ---
-name: tdd
+name: testing
 description: Use when writing, changing or fixing any test, including the tests that come with a feature or a bug fix. Not for reviewing a test suite's quality.
 metadata:
   agent-skills-sync.schema: "1"

@@ -71,7 +71,7 @@ The larger route, for an effort that starts unclear: `/wayfinder` or `/grill-wit
 | A change needs reviewing against the project's standards and its spec | `/code-review` |
 | A question needs answering from primary external sources | `/research` |
 | Code should change shape while its behaviour stays the same | `/refactoring` |
-| Tests need writing, changing or fixing | `/tdd` |
+| Tests need writing, changing or fixing | `/testing` |
 | Review findings need judging before anyone acts on them | `/receiving-review` |
 | A change needs evidence that it compiles, works or is ready to ship | `/verifying` |
 | A module's interface, seams or boundaries need designing | `/codebase-design` |

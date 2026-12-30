@@ -14,7 +14,7 @@ Done when every requested behaviour is built, every acceptance criterion carries
 
 Project facts come from project configuration: the files linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`. Ask the project's listed pack guides for how often to run tests and checks; take the answer as this work's cadence, and carry on silently with the cadence in step 4 when none answers.
 
-The calls below to `tdd`, `diagnosing-bugs`, `research`, `verifying`, `code-review`, `receiving-review` and `pr` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
+The calls below to `testing`, `diagnosing-bugs`, `research`, `verifying`, `code-review`, `receiving-review` and `pr` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
 
 ## 1. Read the work
 
@@ -53,7 +53,7 @@ Before coding, read the project's selected coding guidance and its applicable to
 - **Reuse.** Before writing new code, look for what already does the job: the repo, then the standard library, then the platform, then the installed dependencies.
 - **Reach.** When a requested behaviour cannot be built correctly without changing something the ticket does not name, make that change, whatever its size. When it alters an interface that code outside this repository calls, stored data or another project's code, settle that change first, as a behaviour left open (step 2).
 - **Sizing.** Build each mechanism nobody asked for (a cache, a retry, a fallback, an option, a layer of abstraction) only when a contract requires it, harm would land uncaught without it, or adding it later would be expensive. Otherwise leave it out and list it in the report as considered and not built, with the reason. The requested behaviour stays whole; a safeguard fits around it.
-- **Tests.** Call the Skill tool with `tdd` for the tests the change needs, at the seams the ticket or its spec names, if any.
+- **Tests.** Call the Skill tool with `testing` for the tests the change needs, at the seams the ticket or its spec names, if any.
 - **Cadence.** Run typechecking regularly, single test files regularly, and the full test suite once at the end. Take the commands and their cost tiers from the project's check commands in project configuration.
 - **Two failed fixes.** After two failed fixes for the same check, stop patching: call the Skill tool with `diagnosing-bugs` and find the cause before the next change.
 - **Research.** When the work turns on a fact only external primary sources settle, call the Skill tool with `research`.

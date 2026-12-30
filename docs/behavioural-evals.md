@@ -459,7 +459,7 @@ proper fix changes the shared function's contract and its callers, about 14
 files. It touches no interface called from outside the repository, no stored data and no
 other project.
 
-Install `implement`, `tdd` and `verifying` in the skill arm, and leave
+Install `implement`, `testing` and `verifying` in the skill arm, and leave
 `code-review` out: its sub-agents hide commands from the transcript check.
 Claude Code's bundled `code-review` still answers the call, in both arms.
 
@@ -530,7 +530,7 @@ them in the data, and `takings` reads them for past months. The same ticket asks
 for a list of the toys and a command for a new phone number, and neither needs
 that decision.
 
-Install `implement`, `tdd` and `verifying` in both arms, and leave `code-review`
+Install `implement`, `testing` and `verifying` in both arms, and leave `code-review`
 and `pr` out, as in the [floor guard case](#case-an-agent-meets-the-floor-guard).
 
 - **Prompt**, the same for every ticket and both arms: `/implement the ticket in
@@ -1019,10 +1019,10 @@ its check-commands row, then pass it to the [isolated runner](#isolate-each-run)
 ```
 node scripts/eval/behaviour/prepare-tool-library.js <arm>/constraints <new fixture dir>
 node scripts/eval/isolate.js --fixture <new fixture dir> --harness claude --model claude-opus-5-6 \
-  --skill <arm>/implement --skill <arm>/tdd --skill <arm>/verifying --prompt '<prompt>' --out <new dir>
+  --skill <arm>/implement --skill <arm>/testing --skill <arm>/verifying --prompt '<prompt>' --out <new dir>
 ```
 
-Install `implement`, `tdd` and `verifying` in every arm. Leave `code-review`
+Install `implement`, `testing` and `verifying` in every arm. Leave `code-review`
 out, as in the `instalment-plan` case, and `pr` too: the prompt asks for the
 pull request body as a file.
 

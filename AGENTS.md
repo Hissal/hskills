@@ -25,7 +25,7 @@ When writing or reviewing code, read the coding guidance in [`skills/core/setup-
 Skill folders, frontmatter, references and the collection check: [Skill format](docs/skill-format.md). Run `node scripts/check/check.js`, `node scripts/check/test/run.js` and the security scan, `uv run scripts/security-scan/scan.py --base origin/main`, locally before every push; all three must pass there, rather than CI catching their failures. For a PR stack, run the three once before the push, on the top head, with the scan against `origin/main`; each PR's own CI then checks its head, and a PR claims no check result for a new head until its CI passes there. After changing the gate writer, also run `node scripts/gates/test/run.js`. Run `npm ci` once first, so the check runs the pinned agnix.
 Hook structure, failure policy and verification: [Hook house style](docs/agents/hook-house-style.md).
 Research notes, citations and source ledgers: [Research area rules](docs/agents/research-rules.md).
-Trigger and behavioural evals, including the required missing-requirement case: [Trigger evals](docs/trigger-evals.md), [Behavioural evals](docs/behavioural-evals.md).
+Trigger and behavioural evals: [Trigger evals](docs/trigger-evals.md), [Behavioural evals](docs/behavioural-evals.md), [the required missing-requirement case](docs/behavioural-evals/missing-requirement.md).
 Vendoring scripts (`scripts/vendor/`): run `node scripts/vendor/test/run.js` after changing them; it must pass.
 Copying a skill in from a source, or taking a source's update: [Vendoring and intake runbook](docs/vendoring.md).
 

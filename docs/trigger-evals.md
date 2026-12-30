@@ -153,11 +153,12 @@ query with `says` needs the final answer and runs to the end.
   go on and count toward the 25 calls.
 
 Calls issued in one batch are judged together, so a load sent alongside a
-write still counts. On Codex, a read of the skill's folder already running is
-waited for. The stop takes effect at the first event after the trigger's
-batch, or 2 s later if nothing follows. A deliberate stop is a complete
-observation. An error before it is inconclusive, and an inconclusive is also
-known early and stops the session. Result lines are unchanged.
+write still counts. On Codex, a running command that may be the load (its text
+names the skill's folder, `skills` or `SKILL.md`) is waited for, even when it
+is itself the trigger. The stop takes effect at the first event after the
+trigger's batch, or 2 s later if nothing follows. A deliberate stop is a
+complete observation. An error before it is inconclusive, and an inconclusive
+is also known early and stops the session. Result lines are unchanged.
 
 Why these triggers: on spec [#85](https://github.com/Hissal/hskills/issues/85)
 (453 trigger sessions), models made 202 WebFetch, 90 WebSearch and 121 Write
@@ -227,10 +228,17 @@ Primary sources inspected 2026-10-30; source reading, not a live runtime proof:
   from the mutating check; a nonzero exit; and output without the
   frontmatter. The same rule applies to the PowerShell
   reads below.
-  Mentions in prose or filename searches do not count; other commands naming
-  that entry point, and failed commands naming its folder, are inconclusive.
-  Other failed commands are ignored. This is observed CLI behavior, not a
-  dedicated skill event guaranteed by the docs.
+  A command that is not such a read is inconclusive when:
+  - no load came before it and its output has that frontmatter, whatever its
+    text and exit code. The shell can build the path, as in
+    `cat .agents/skills/{pr,testing}/SKILL.md` or `cat "$p"/pr/SKILL.md`, so
+    the output is the only sign of the read;
+  - it completed and names the entry point, or failed and names its folder.
+
+  Any other command is no evidence either way: a mention in prose, a filename
+  search, another failure, or output with only another skill's frontmatter.
+  This is observed CLI behavior, not a dedicated skill event guaranteed by the
+  docs.
   On Windows, Codex runs commands through PowerShell. Its `item.command` is
   then one string: the quoted argv `[shell, -NoProfile?, -Command, script]`
   (codex-rs tag `rust-v0.166.0`: `core/src/shell.rs`,

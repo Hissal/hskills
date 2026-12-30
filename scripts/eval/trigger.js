@@ -101,6 +101,8 @@ function stops(harness, call) {
   }
   return false;
 }
+// A running command that may read the skill without spelling its folder.
+const MAY_READ = /\bskills\b|SKILL\.md/i;
 function observer(harness, skill, says) {
   const readName = skill.readName || skill.name;
   const folder = '/skills/' + readName + '/';
@@ -151,12 +153,15 @@ function observer(harness, skill, says) {
         const index = count(item.id);
         const mentions = item.type === 'command_execution' ? slashed(item.command || '') : '';
         const names = mentions.includes(folder);
-        if (names) reading.add(item.id);
-        else other(index, stops(harness, item), batch);
+        if (names || MAY_READ.test(mentions)) reading.add(item.id);
+        if (!names) other(index, stops(harness, item), batch);
         if (e.type === 'item.completed' && item.type === 'command_execution') {
           reading.delete(item.id);
+          const shown = outputNames(item.aggregated_output, readName);
+          // The shell can build the path (braces, a variable), so the output alone may show the read.
+          if (!names && shown && !state.fired) return finish('inconclusive');
           if (item.status !== 'completed' || item.exit_code !== 0) { if (names) return finish('inconclusive'); }
-          else if (plainRead(item.command || '', readName) && outputNames(item.aggregated_output, readName)) {
+          else if (plainRead(item.command || '', readName) && shown) {
             state.fired = true;
             if (!says) return finish('fired');
           } else if (mentions.includes(folder + 'SKILL.md')) return finish('inconclusive');

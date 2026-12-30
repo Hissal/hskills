@@ -51,8 +51,8 @@ the `retro` eval).
 
 Hold at least one case back when the text will be edited to do better on the
 cases: whoever edits it reads neither that case nor its results until the text is
-frozen. Run it once, then. A text can pass every case it was edited on and lose
-behaviour none of them tests.
+frozen. Then run its repetitions, once and never again after an edit. A text can
+pass every case it was edited on and lose behaviour none of them tests.
 
 #### Prove the grader
 
@@ -92,7 +92,9 @@ Make one copy per run. Prepare two arms with the same prompt:
 
 The arms differ only in which skills are installed. Keep the prompt identical:
 one that tells the control to avoid a skill tests that instruction, not the
-skill.
+skill. The one exception is the call to a skill that loads only when the user
+names it, which `run-cases.js --invoke <skill>` puts before the prompt in every
+arm that has the skill.
 
 For a case in a case library, [`build-case.js`](../scripts/eval/build-case.js)
 writes the fixture and the real fix beside it.
@@ -190,15 +192,21 @@ versions, model IDs, reasoning effort and installation scopes.
 
 ### 3. Run
 
-Use the [eval models](trigger-evals.md#eval-models), and no others. Run at least
-five repetitions per arm per model. Each run is a fresh process and session in its
-own fixture copy, and continues no other run's session. The
-[isolated runner](#isolate-each-run) launches one such run and saves its
-transcript; give each repetition its own `--out`. For cases in a case library,
-[`run-cases.js`](../scripts/eval/run-cases.js) starts them all, several at once.
+Use the [eval models](trigger-evals.md#eval-models), and no others. How many
+repetitions each arm gets per model depends on what the eval must show:
 
-Three runs per version, as in a first screen, show only a large effect: a
-difference of one run is noise, and a tie does not show that two texts are equal.
+- **Five or more** when it judges one skill or case by itself, as most here do:
+  the pass count is the result, and a split must show.
+- **Three** when it compares versions of a skill's text over several cases, as
+  [`skill-eval`](../.claude/skills/skill-eval/SKILL.md) does. The cases together
+  carry the result. In one case only a large effect shows: a difference of one run
+  is noise, and a tie does not show that two texts are equal. That skill's own
+  table sets the runs for each model.
+
+Each run is a fresh process and session in its own fixture copy, and continues no
+other run's session. The [isolated runner](#isolate-each-run) launches one such
+run and saves its transcript; give each repetition its own `--out`. For cases in a case library,
+[`run-cases.js`](../scripts/eval/run-cases.js) starts them all, several at once.
 
 Pass `--effort <level>` on every run, the same in both arms: without it the
 harness picks one and `run.json` cannot say which. State the effort beside the
@@ -237,7 +245,9 @@ taken out. Runs also print skill files with `cat`, so filter command output
 too. The order of the work can still hint at the arm; say so with the result.
 [`blind.js`](../scripts/eval/blind.js) writes such logs and the key. Give it a
 `--term` for each word the skill coins, and its name unless that is an ordinary
-word, then search the logs for what still tells the arm.
+word, then search the logs for what still tells the arm. Pass `--answer` when the
+skill's product is what the agent says, such as a review: the logs leave out the
+agent's messages otherwise.
 
 [`grade-tests.js`](../scripts/eval/grade-tests.js) grades the tests a run wrote for
 a case in a case library, and the run's code, with no network and the machine hidden.

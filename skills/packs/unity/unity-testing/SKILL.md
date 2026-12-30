@@ -10,7 +10,7 @@ metadata:
 
 # Unity testing
 
-Unity's rules on top of core `tdd`, whose loop, test quality and seam agreement hold unchanged. When a workflow asks, you supply knowledge for its job: a review stays a review, and writes and runs no test.
+Unity's rules on top of core `tdd`, whose rules on what to test and what makes a test good hold unchanged. When a workflow asks, you supply knowledge for its job: a review stays a review, and writes and runs no test.
 
 Before doing any work, load unity-guide (hissal.hskills/unity-guide) and its needed
 reference files through the installed skill listing. Begin work only after all
@@ -57,7 +57,7 @@ Find useful seams in the design that is there, and impose no architecture. Good 
 - a ScriptableObject or other data the logic reads;
 - an event or observable state the code already exposes.
 
-Where logic is stuck in a MonoBehaviour and no seam exists, extracting a plain class is often the smallest move, and a component that only forwards to it needs no test of its own. An interface around an engine service earns its place only when production code gains from it or several reads make a passed value unwieldy; `tdd`'s question about a seam no production caller needs applies. What only the engine can show (a collision, a frame's ordering, a scene's wiring) goes to a PlayMode test against the real engine.
+Where logic is stuck in a MonoBehaviour and no seam exists, extracting a plain class is often the smallest move, and a component that only forwards to it needs no test of its own. An interface around an engine service earns its place only when production code gains from it or several reads make a passed value unwieldy; `tdd`'s rule on a seam no production caller needs applies. What only the engine can show (a collision, a frame's ordering, a scene's wiring) goes to a PlayMode test against the real engine.
 
 **Mocking** uses the project's library, else hand-written fakes. Put the repo's own interface at the seam and fake that. A UnityEngine type (`Transform`, `Rigidbody`, `Time`) is the engine: test it in PlayMode.
 
@@ -84,13 +84,13 @@ Write tests as if domain reload is off, with no setting to say otherwise: reset 
 
 ## What tests cannot judge
 
-Feel, visuals, audio and perceived timing are out of a test's reach. Test the logic under them (the jump curve's numbers, the state that picks the sound), and hand the rest to the verification report as concrete manual checks: what to open, what to do, what to look or listen for.
+Feel, visuals, audio and perceived timing are out of a test's reach. Test the logic under them (how much damage a hit does, the state that picks the sound) with numbers the test sets, never the ones an asset ships with: a damage test builds its own weapon with 10 damage and its own 50% armour and expects 5; it never loads the shipped sword to assert that it deals 12. Hand the rest to the verification report as concrete manual checks: what to open, what to do, what to look or listen for.
 
 ## Choosing tests
 
 Select by the contracts the change affects and their risk.
 
-- **During the loop:** the test assemblies of the module being changed.
+- **While building:** the test assemblies of the module being changed.
 - **Before calling the work done:** the tests covering each affected contract. Widen for shared infrastructure (a base class, a helper, an asmdef others reference), uncertain impact or known coupling.
 - **Project-required checks** always run, whatever the selection says.
 - **PlayMode:** when an affected contract needs the running engine and EditMode cannot establish it. Existing PlayMode tests in the module are no reason on their own.
@@ -103,12 +103,11 @@ Ask the guide for compile and work checks to launch the run and read its result;
 
 ## Run cadence
 
-`tdd`'s one slice at a time holds. What changes in Unity is how slices share a run.
+What a run costs decides how often you run.
 
-- **With a connected Editor**, runs are cheap: plain one-slice red and green cycles.
-- **When each run is a cold headless launch**, startup dominates. Batch independent slices, where neither touches the other's code or behaviour: one run shows the batch red, one shows it green, and a green run may carry the next batch's red tests.
-- **The red run stays**, batched or not: it is what exposes a tautological test.
-- **Dependent slices stay sequential:** a slice built on another waits for that one's green.
+- **With a connected Editor**, runs are cheap: run whenever a result helps.
+- **When each run is a cold headless launch**, startup dominates: write a batch of tests and code, and run it together. When a batch goes red, split it where the failures leave the cause unclear.
+- **`tdd`'s run against the unfixed code stays** for a fixed bug: one launch for all its tests. It exposes a test that passes without the fix.
 
 ## Sketching test seams for a spec
 

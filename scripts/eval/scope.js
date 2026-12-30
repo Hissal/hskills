@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
+const evalModels = require('./models.json');
 
 const HELP = `USAGE: node scripts/eval/scope.js <scope.json> <queries.json> <run dir> [--colliding] [--codex-config <path>] [--root <collection>]
        node scripts/eval/scope.js --check <scope.json> <captured file>...
@@ -81,7 +82,7 @@ const CLAUDE_TOOLS = ['Read', 'Bash', 'PowerShell', 'Glob', 'Grep', 'Write', 'Ed
 function decorate(model, evidence, toggles) {
   const base = model.command || [model.harness];
   const grants = model.harness === 'claude' ? ['--setting-sources', 'project', '--permission-mode', 'acceptEdits', '--allowedTools', ...CLAUDE_TOOLS]
-    : model.harness === 'codex' ? ['-c', toggles, '-c', 'sandbox_mode="workspace-write"'] : [];
+    : ['-c', toggles, '-c', 'sandbox_mode="workspace-write"'];
   return {...model, command: [process.execPath, path.join(__dirname, 'test/plugin-fixture/capture.js'), '--reset', evidence, model.harness, ...base, ...grants]};
 }
 
@@ -110,7 +111,10 @@ function build(options) {
   const run = path.resolve(runArg);
   const scope = readScope(scopeFile, options.root);
   const queries = JSON.parse(fs.readFileSync(queriesFile, 'utf8'));
-  if (!Array.isArray(queries.models) || !queries.models.length) throw usage('queries.json needs a models array');
+  const models = queries.models ?? evalModels;
+  if (!Array.isArray(models) || !models.length) throw usage('models in queries.json must be a non-empty array, or left out for the eval models');
+  const other = models.find(model => !['claude', 'codex'].includes(model.harness));
+  if (other) throw usage(`${other.label}: harness must be claude or codex`);
   if (fs.existsSync(run) && fs.readdirSync(run).length) throw usage(`run directory ${run} is not empty`);
   const pack = packLine(scope, options.root);
   const toggles = codexToggles(readToggles(options.codexConfig), scope, options.colliding);
@@ -131,9 +135,9 @@ function build(options) {
   fs.mkdirSync(evidence, {mode: 0o700});
 
   const out = path.join(run, 'queries.json');
-  fs.writeFileSync(out, JSON.stringify({...queries, cwd: project, models: queries.models.map(model => decorate(model, evidence, toggles))}, null, 2) + '\n');
-  const claude = queries.models.find(model => model.harness === 'claude');
-  const codex = queries.models.find(model => model.harness === 'codex');
+  fs.writeFileSync(out, JSON.stringify({...queries, cwd: project, models: models.map(model => decorate(model, evidence, toggles))}, null, 2) + '\n');
+  const claude = models.find(model => model.harness === 'claude');
+  const codex = models.find(model => model.harness === 'codex');
   console.log(`WROTE: ${project}\nWROTE: ${out}`);
   console.log('NEXT: before the first query, confirm no hidden skill is listed. In the project, save one session of each harness and check them:');
   const quote = text => `'${text.replace(/'/g, `'\\''`)}'`;

@@ -6,6 +6,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trigger-eval-'));
 const cli = path.resolve(__dirname, '../trigger.js');
+const [first, second] = require('../models.json').map(model => model.label);
+const line = text => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 const fake = path.join(dir, 'fake.js');
 fs.writeFileSync(fake, `const prompt = process.argv.at(-1);
 const mode = process.argv[2];
@@ -42,10 +44,6 @@ if (mode === 'codex') {
  if (prompt.startsWith('yes')) console.log(JSON.stringify({type:'item.completed',item:{type:'command_execution',command:"cat /tmp/project/.agents/skills/fixture/SKILL.md",aggregated_output:'---\\nname: fixture\\n---\\nCount vowels.',exit_code:0,status:'completed'}}));
  console.log(JSON.stringify({type:'turn.completed'})); process.exit(0);
 }
-if (mode === 'opencode') {
- if (prompt.startsWith('yes')) console.log(JSON.stringify({type:'tool_use',part:{tool:'skill',state:{status:'completed',input:{id:'fixture-id'},metadata:{metadata:{name:'fixture'}}}}}));
- console.log(JSON.stringify({type:'step_finish'})); process.exit(0);
-}
 if (mode === 'noise') {
  const fs = require('node:fs'); const file = __filename + '.counter';
  const n = fs.existsSync(file) ? Number(fs.readFileSync(file)) : 0;
@@ -66,7 +64,7 @@ if (mode === 'codex-says') {
 const fired = prompt.startsWith('yes');
 console.log(JSON.stringify({type:'assistant',message:{content:fired?[{type:'tool_use',name:'Skill',input:{skill:'fixture'}}]:[{type:'text',text:'fixture'}]}}));
 console.log(JSON.stringify({type:'result',subtype:'success',is_error:false}));`);
-const config = {models:[{label:'Opus',harness:'claude',model:'fake',tier:'frontier',command:[process.execPath,fake]},{label:'Sol',harness:'claude',model:'fake',tier:'frontier',command:[process.execPath,fake]}],skills:[{name:'fixture',queries:[...['yes 1','yes 2','yes 3'].map(prompt=>({prompt,fire:true})),...['no 1','no 2','no 3'].map(prompt=>({prompt,fire:false}))]}]};
+const config = {models:[{label:first,harness:'claude',model:'fake',command:[process.execPath,fake]},{label:second,harness:'claude',model:'fake',command:[process.execPath,fake]}],skills:[{name:'fixture',queries:[...['yes 1','yes 2','yes 3'].map(prompt=>({prompt,fire:true})),...['no 1','no 2','no 3'].map(prompt=>({prompt,fire:false}))]}]};
 function run(extra=[]) {
  fs.writeFileSync(path.join(dir,'cases.json'), JSON.stringify(config));
  return spawnSync(process.execPath,[cli,path.join(dir,'cases.json'),...extra],{encoding:'utf8'});
@@ -74,19 +72,48 @@ function run(extra=[]) {
 try {
  const result = run();
  assert.equal(result.status,0,result.stderr);
- assert.match(result.stdout,/RESULT: fixture Opus q1 fired/);
- assert.match(result.stdout,/RESULT: fixture Sol q6 not fired/);
+ assert.match(result.stdout,line(`RESULT: fixture ${first} q1 fired`));
+ assert.match(result.stdout,line(`RESULT: fixture ${second} q6 not fired`));
  assert.match(result.stdout,/SKILL: fixture pass/);
- console.log('ok: six queries on two fake frontier models');
- config.models.push({label:'Go',harness:'opencode',model:'fake',tier:'lower',command:[process.execPath,fake,'error']});
- assert.equal(run().status,0);
- const full = run(['--full']);
- assert.equal(full.status,0);
- assert.match(full.stdout,/MODEL: fixture Go inconclusive \(advisory\)/);
+ console.log('ok: six queries on both eval models');
+ const evalModels = config.models;
+ for (const [models,message] of [
+  [evalModels.slice(0,1),line(`need exactly the eval models ${first}, ${second}`)],
+  [[...evalModels,{...evalModels[0],label:'Third'}],line(`need exactly the eval models ${first}, ${second}`)],
+  [[evalModels[0],{...evalModels[1],harness:'opencode'}],/invalid or duplicate model/],
+ ]) {
+  config.models = models;
+  const refused = run();
+  assert.equal(refused.status,2,refused.stdout);
+  assert.match(refused.stderr,message);
+ }
+ if (process.platform !== 'win32') {
+  const bin = path.join(dir,'bin');
+  const log = path.join(dir,'default-models.log');
+  fs.mkdirSync(bin);
+  for (const [name,event] of [['claude',{type:'result',subtype:'success',is_error:false}],['codex',{type:'turn.completed'}]])
+   fs.writeFileSync(path.join(bin,name),`#!/usr/bin/env node
+require('node:fs').appendFileSync(${JSON.stringify(log)},${JSON.stringify(name)}+' '+process.argv[process.argv.indexOf('--model')+1]+'\\n');
+console.log(${JSON.stringify(JSON.stringify(event))});`,{mode:0o755});
+  const {PATH} = process.env;
+  const {queries} = config.skills[0];
+  config.models = undefined;
+  config.skills[0].queries = [{prompt:'no 1',fire:false}];
+  process.env.PATH = bin+path.delimiter+PATH;
+  const defaults = run();
+  process.env.PATH = PATH;
+  config.skills[0].queries = queries;
+  assert.equal(defaults.status,0,defaults.stderr);
+  assert.match(defaults.stdout,line(`MODEL: fixture ${first} pass`));
+  assert.match(defaults.stdout,line(`MODEL: fixture ${second} pass`));
+  assert.equal(fs.readFileSync(log,'utf8'),require('../models.json').map(({harness,model}) => `${harness} ${model}\n`).join(''));
+ }
+ config.models = evalModels;
+ console.log('ok: the eval models are the default, and no other set of models is accepted');
  config.models[0].command = [process.execPath,fake,'noise'];
  const noise = run(['--repeat','2']);
  assert.equal(noise.status,2);
- assert.match(noise.stdout,/RESULT: fixture Opus q1 inconclusive/);
+ assert.match(noise.stdout,line(`RESULT: fixture ${first} q1 inconclusive`));
  for (const mode of ['broken','error']) {
    config.models[0].command = [process.execPath,fake,mode];
    config.models[0].harness = mode === 'codex' ? 'codex' : 'claude';
@@ -99,8 +126,8 @@ try {
  config.skills[0].queries = config.skills[0].queries.slice(0,3);
  const multi = run();
  assert.equal(multi.status,0,multi.stdout);
- assert.match(multi.stdout,/RESULT: fixture Opus q2 fired/);
- assert.match(multi.stdout,/RESULT: fixture Opus q3 fired/);
+ assert.match(multi.stdout,line(`RESULT: fixture ${first} q2 fired`));
+ assert.match(multi.stdout,line(`RESULT: fixture ${first} q3 fired`));
  config.skills[0].queries = [{prompt:'no 1',fire:false}];
  assert.equal(run().status,2);
  const pwsh = '"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe"';
@@ -122,7 +149,7 @@ try {
   process.env.FAKE_COMMAND = command;
   const read = run();
   assert.equal(read.status,0,command+'\n'+read.stdout);
-  assert.match(read.stdout,/RESULT: fixture Opus q1 fired/,command);
+  assert.match(read.stdout,line(`RESULT: fixture ${first} q1 fired`),command);
  }
  for (const command of [
   pwsh+" -Command 'Get-Content .agents/skills/fixture/SKILL.md | Select-String name'",
@@ -136,7 +163,7 @@ try {
   process.env.FAKE_COMMAND = command;
   const lookalike = run();
   assert.equal(lookalike.status,2,command+'\n'+lookalike.stdout);
-  assert.match(lookalike.stdout,/RESULT: fixture Opus q1 inconclusive/,command);
+  assert.match(lookalike.stdout,line(`RESULT: fixture ${first} q1 inconclusive`),command);
  }
  const compound = "/bin/bash -lc 'pwd && git status --short && git branch --show-current && git remote -v && cat AGENTS.md && cat .agents/skills/fixture/SKILL.md && cat .agents/skills/verifying/SKILL.md'";
  for (const command of [
@@ -146,7 +173,7 @@ try {
   process.env.FAKE_COMMAND = command;
   const read = run();
   assert.equal(read.status,0,command+'\n'+read.stdout);
-  assert.match(read.stdout,/RESULT: fixture Opus q1 fired/,command);
+  assert.match(read.stdout,line(`RESULT: fixture ${first} q1 fired`),command);
  }
  for (const [command,output,exit] of [
   ["/bin/bash -lc 'git status --short && rm -rf dist && cat .agents/skills/fixture/SKILL.md'"],
@@ -173,14 +200,14 @@ try {
   if (exit === undefined) delete process.env.FAKE_EXIT; else process.env.FAKE_EXIT = exit;
   const lookalike = run();
   assert.equal(lookalike.status,2,command+'\n'+lookalike.stdout);
-  assert.match(lookalike.stdout,/RESULT: fixture Opus q1 inconclusive/,command);
+  assert.match(lookalike.stdout,line(`RESULT: fixture ${first} q1 inconclusive`),command);
  }
  delete process.env.FAKE_OUTPUT;
  delete process.env.FAKE_EXIT;
  process.env.FAKE_COMMAND = pwsh+" -Command 'Get-Content -Path $x'";
  const variable = run();
  assert.equal(variable.status,1,variable.stdout);
- assert.match(variable.stdout,/RESULT: fixture Opus q1 not fired/);
+ assert.match(variable.stdout,line(`RESULT: fixture ${first} q1 not fired`));
  delete process.env.FAKE_COMMAND;
  config.models[0].harness = 'claude';
  config.models[0].command = [process.execPath,fake,'claude-tool-error'];
@@ -201,13 +228,13 @@ try {
  config.models[1].command = [process.execPath,fake,'codex'];
  const plugin = run();
  assert.equal(plugin.status,0,plugin.stdout);
- assert.match(plugin.stdout,/RESULT: fixture-pack:fixture Opus q1 fired/);
+ assert.match(plugin.stdout,line(`RESULT: fixture-pack:fixture ${first} q1 fired`));
  config.skills[0].name = 'fixture';
  delete config.skills[0].readName;
  config.models[1].harness = 'claude';
  config.models[1].command = [process.execPath,fake];
- config.models[0].harness = 'opencode';
- config.models[0].command = [process.execPath,fake,'opencode'];
+ config.models[0].command = [process.execPath,fake];
+ config.models[0].harness = 'claude';
  assert.equal(run().status,0);
  config.skills[0].queries[0].fire = false;
  config.skills[0].queries.pop();
@@ -240,16 +267,16 @@ try {
  assert.equal(fs.readFileSync(path.join(project,'tracked.txt'),'utf8'),'baseline\n');
  spawnSync(process.execPath,[path.join(__dirname,'plugin-fixture/capture.js'),resetEvidence,'probe',process.execPath,'-e',"require('fs').writeFileSync('kept.txt','x')"],{cwd:project});
  assert.ok(fs.existsSync(path.join(project,'kept.txt')));
- console.log('ok: modes, advisory tiers, repeat noise, failures, OpenCode and validation');
+ console.log('ok: modes, repeat noise, failures and validation');
  config.models = [
-  {label:'Opus',harness:'claude',model:'fake',tier:'frontier',command:[process.execPath,fake,'says']},
-  {label:'Sol',harness:'codex',model:'fake',tier:'frontier',command:[process.execPath,fake,'codex-says']},
+  {label:first,harness:'claude',model:'fake',command:[process.execPath,fake,'says']},
+  {label:second,harness:'codex',model:'fake',command:[process.execPath,fake,'codex-says']},
  ];
  const query = {prompt:{claude:'/ask yes',codex:'$ask no'},says:{claude:['/ask'],codex:['$ask']},fire:true};
  config.skills = [{name:'fixture',queries:[query]}];
  let says = run();
- assert.match(says.stdout,/RESULT: fixture Opus q1 fired; says all/);
- assert.match(says.stdout,/RESULT: fixture Sol q1 not fired; says all/);
+ assert.match(says.stdout,line(`RESULT: fixture ${first} q1 fired; says all`));
+ assert.match(says.stdout,line(`RESULT: fixture ${second} q1 not fired; says all`));
  assert.equal(says.status,1,says.stdout);
  Object.assign(query,{prompt:{claude:'/ask',codex:'$ask'},fire:false});
  says = run();
@@ -257,8 +284,8 @@ try {
  query.says = ['Recommended','absent text'];
  says = run();
  assert.equal(says.status,1,says.stdout);
- assert.match(says.stdout,/RESULT: fixture Opus q1 not fired; says missing "absent text"/);
- assert.match(says.stdout,/MODEL: fixture Sol fail/);
+ assert.match(says.stdout,line(`RESULT: fixture ${first} q1 not fired; says missing "absent text"`));
+ assert.match(says.stdout,line(`MODEL: fixture ${second} fail`));
  query.says = {claude:['/ask'],codex:['first draft']};
  assert.equal(run().status,1);
  query.prompt = {claude:'/ask'};
@@ -266,11 +293,7 @@ try {
  assert.equal(says.status,2);
  assert.match(says.stderr,/no prompt for codex/);
  Object.assign(query,{prompt:'/ask',says:['/ask']});
- config.models.push({label:'Go',harness:'opencode',model:'fake',tier:'lower',command:[process.execPath,fake,'opencode']});
  assert.equal(run().status,0);
- says = run(['--full']);
- assert.equal(says.status,2);
- assert.match(says.stderr,/says is not supported for opencode/);
  console.log('ok: per-harness prompts and required answer text');
 
  const streamFake = path.join(__dirname,'stream-fake.js');
@@ -287,14 +310,14 @@ try {
   fs.writeFileSync(scenario,JSON.stringify(steps));
   const command = [process.execPath,streamFake,scenario];
   config.models = [
-   {label:'Opus',harness,model:'fake',tier:'frontier',command:wrap ? [process.execPath,captureJs,...wrap,...command] : command},
-   {label:'Sol',harness:'claude',model:'fake',tier:'frontier',command:[process.execPath,fake]},
+   {label:first,harness,model:'fake',command:wrap ? [process.execPath,captureJs,...wrap,...command] : command},
+   {label:second,harness:'claude',model:'fake',command:[process.execPath,fake]},
   ];
   config.skills = [{name:'fixture',queries:[{prompt:'yes',fire:true,...(says ? {says} : {})}]}];
   if (cwd) config.cwd = cwd; else delete config.cwd;
   const started = Date.now();
   const result = run();
-  return {outcome:result.stdout.match(/RESULT: fixture Opus q1 (.*)/)?.[1],ms:Date.now()-started,result};
+  return {outcome:result.stdout.match(new RegExp(`RESULT: fixture ${first} q1 (.*)`))?.[1],ms:Date.now()-started,result};
  }
  {
   const late = marker(), orphan = marker();
@@ -388,25 +411,6 @@ try {
   assert.equal(budget.outcome,'fired',budget.result.stdout);
  }
  {
-  const tool = (id,name,state) => ({type:'tool_use',part:{id,tool:name,state:{status:'completed',...state}}});
-  const skillLoad = tool('k1','skill',{input:{id:'fixture-id'},metadata:{metadata:{name:'fixture'}}});
-  const step = {type:'step_finish'};
-  const late = marker();
-  const fired = scripted('opencode',[skillLoad,{wait:1500},{touch:late},step]);
-  assert.equal(fired.outcome,'fired',fired.result.stdout);
-  pause(2000);
-  assert.ok(!fs.existsSync(late),'the OpenCode session ran on after the load');
-  const write = scripted('opencode',[tool('w1','write',{input:{filePath:'x'}}),step,skillLoad,step]);
-  assert.equal(write.outcome,'not fired',write.result.stdout);
-  const command = scripted('opencode',[tool('b1','bash',{input:{command:'npm test'}}),step,skillLoad,step]);
-  assert.equal(command.outcome,'not fired',command.result.stdout);
-  const listing = scripted('opencode',[tool('b1','bash',{input:{command:'ls -la'}}),step,skillLoad,step]);
-  assert.equal(listing.outcome,'fired',listing.result.stdout);
-  const sameStep = scripted('opencode',[tool('w1','write',{input:{filePath:'x'}}),skillLoad,step]);
-  assert.equal(sameStep.outcome,'fired',sameStep.result.stdout);
- }
-
- {
   const project = path.join(dir,'stop-project');
   fs.mkdirSync(project);
   fs.writeFileSync(path.join(project,'tracked.txt'),'baseline\n');
@@ -437,14 +441,14 @@ child.stdout.pipe(process.stdout);`);
   const scenario = path.join(dir,'scenario.json');
   fs.writeFileSync(scenario,JSON.stringify([...load('s1'),{wait:2000},{touch:late},success()]));
   config.models = [
-   {label:'Opus',harness:'claude',model:'fake',tier:'frontier',command:[process.execPath,stuck,process.execPath,streamFake,scenario]},
-   {label:'Sol',harness:'claude',model:'fake',tier:'frontier',command:[process.execPath,fake]},
+   {label:first,harness:'claude',model:'fake',command:[process.execPath,stuck,process.execPath,streamFake,scenario]},
+   {label:second,harness:'claude',model:'fake',command:[process.execPath,fake]},
   ];
   config.skills = [{name:'fixture',queries:[{prompt:'yes',fire:true}]}];
   delete config.cwd;
   const result = run();
   delete process.env.TRIGGER_EVAL_STOP_GRACE_MS;
-  assert.match(result.stdout,/RESULT: fixture Opus q1 fired/,result.stdout+result.stderr);
+  assert.match(result.stdout,line(`RESULT: fixture ${first} q1 fired`),result.stdout+result.stderr);
   pause(2500);
   assert.ok(!fs.existsSync(late),'the stuck wrapper\'s harness ran on after the force kill');
  }

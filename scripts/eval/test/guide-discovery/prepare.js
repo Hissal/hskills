@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {write, install, commit, frontierModels} = require('../scratch.js');
+const {write, install, commit, capturedModels} = require('../scratch.js');
 
 const repo = path.resolve(__dirname, '../../../..');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-discovery-'));
@@ -47,7 +47,7 @@ ${variant === 'listed' ? packList : ''}`);
   write(path.join(project, 'recordings/README.md'), 'One file per recorded pass, named by pass id.\n');
   commit(project);
 
-  const models = frontierModels(path.join(root, 'evidence', variant));
+  const models = capturedModels(path.join(root, 'evidence', variant));
   const queries = requests.map(request => ({
     prompt: {claude: '/guide ' + request, codex: '$guide ' + request},
     says: {claude: expected.says('/'), codex: expected.says('$')},

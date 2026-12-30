@@ -6,6 +6,7 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
 const repo = path.resolve(__dirname, '../../../..');
+const evalModels = require('../../models.json');
 const trigger = path.join(repo, 'scripts/eval/trigger.js');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'required-cases-test-'));
 const fake = path.join(dir, 'fake.js');
@@ -106,8 +107,7 @@ try {
   for (const variant of ['automatic', 'listed', 'listed-control', 'unlisted']) {
     const run = evaluate(root, variant, 'bar');
     assert.equal(run.status, 0, variant + '\n' + run.stdout + run.stderr);
-    assert.match(run.stdout, /MODEL: \S+ Opus pass/);
-    assert.match(run.stdout, /MODEL: \S+ Sol pass/);
+    for (const {label} of evalModels) assert.match(run.stdout, new RegExp(`MODEL: \\S+ ${label} pass`));
   }
   for (const variant of ['automatic', 'listed', 'listed-control', 'unlisted']) {
     const kept = fs.readdirSync(path.join(root, 'evidence', variant));
@@ -117,7 +117,7 @@ try {
       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'evidence', variant, name), 'utf8')).changes, ['?? fake-write.txt'], variant + ' ' + name);
     assert.equal(spawnSync('git', ['status', '--porcelain'], {cwd: path.join(root, variant), encoding: 'utf8'}).stdout, '', variant);
   }
-  console.log('ok: sessions meeting the bar pass every case on both frontier models');
+  console.log('ok: sessions meeting the bar pass every case on every eval model');
 
   assert.equal(evaluate(root, 'automatic', 'never').status, 1);
   assert.equal(evaluate(root, 'automatic', 'always').status, 1);

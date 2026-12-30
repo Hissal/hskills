@@ -29,7 +29,7 @@ The fixture runner also provides an ungated discovery control, an explicit
 invocation control, and the six trigger sample prompts repeated twice when the
 first model request succeeds. Errors stop that matrix rather than manufacture
 negative firing results. Inspect completed skill events under the
-[trigger evidence rules](../docs/trigger-evals.md); this runner saves observations,
+[trigger evidence rules](https://github.com/Hissal/hskills/blob/e3e988ef7b220bb5846fb7238b5c5a32371fe60f/docs/trigger-evals.md); this runner saves observations,
 not automatic acceptance verdicts.
 
 The model argument is required and includes the provider; an absent model or

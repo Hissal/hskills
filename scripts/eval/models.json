@@ -1,0 +1,4 @@
+[
+  {"label":"Opus","harness":"claude","model":"opus"},
+  {"label":"Astra","harness":"codex","model":"gpt-6.3-astra"}
+]

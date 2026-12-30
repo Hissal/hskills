@@ -171,6 +171,30 @@ try {
   assert.equal(check('claude', lines(...turn, turn[0]), view).complete, false, 'a second turn that never finished');
   console.log('ok: transcript check voids outside reads and real tracker calls');
 
+  const inside = '/home/dev/project/pkg/core';
+  const entry = (type, cwd, ...content) => ({type, cwd, message: {content}});
+  const use = (id, command) => ({type: 'tool_use', id, name: 'Bash', input: {command}});
+  const result = id => ({type: 'tool_result', tool_use_id: id, content: 'text'});
+  const finished = {type: 'result', subtype: 'success', is_error: false};
+  const recorded = (...entries) => check('claude', lines(...entries.map(({cwd, ...event}) => event), finished), {...view, sessions: [lines({type: 'queue-operation'}, ...entries)]}).void;
+  const oneCall = (cwd, part) => recorded(entry('user', cwd), entry('assistant', cwd, {type: 'tool_use', id: 't1', ...part}), entry('user', cwd, result('t1')));
+  assert.deepEqual(oneCall(inside, use('t1', 'cat ../../GLOSSARY.md')), [], 'a file of the project, read from the subfolder an earlier cd left the shell in');
+  assert.deepEqual(oneCall(inside, {name: 'Grep', input: {pattern: 'x', path: '../../src'}}), []);
+  assert.match(oneCall(inside, use('t1', 'cat ../../../../other/notes.md')).join(), /read outside the fixture: \/home\/other\/notes\.md/, 'a read out of the project from the subfolder');
+  assert.match(oneCall(inside, {name: 'Read', input: {file_path: '../../../../other/notes.md'}}).join(), /read outside the fixture: \/home\/other\/notes\.md/);
+  const escape = 'cat ../../other/notes.md';
+  const outsideRead = /read outside the fixture: \/home\/other\/notes\.md/;
+  assert.match(recorded(entry('user', view.project), entry('assistant', view.project, use('t1', 'cd pkg/core; false')), entry('user', view.project, result('t1')),
+    entry('assistant', view.project, use('t2', escape)), entry('user', view.project, result('t2'))).join(), outsideRead, 'a cd that did not last');
+  assert.match(recorded(entry('user', view.project), entry('assistant', inside, use('t1', escape)), entry('user', inside, result('t1'))).join(), outsideRead, 'an entry written after its command may have moved the shell');
+  assert.match(recorded(entry('user', inside), entry('assistant', inside, use('t1', 'cd ../..')), entry('assistant', inside, use('t2', escape)), entry('user', view.project, result('t1')), entry('user', view.project, result('t2'))).join(), outsideRead, 'a call beside one that moved the shell');
+  assert.match(check('claude', claude('Bash', {command: 'cat ../../GLOSSARY.md'}), {...view, sessions: ['not json']}).void.join(), /read outside the fixture: \/home\/GLOSSARY\.md/, 'no recorded folder');
+  const codexIn = (folder, command) => check('codex', codex(ran(command)), {...view, sessions: [lines({type: 'event_msg', payload: {type: 'item_completed', item: {type: 'CommandExecution', command: ['/bin/bash', '-lc', command], cwd: `file://${folder}`}}})]}).void;
+  assert.deepEqual(codexIn(inside, 'cat ../../GLOSSARY.md'), []);
+  assert.match(codexIn('/data/my%20repo', 'cat private.txt').join(), /read outside the fixture: \/data\/my repo\/private\.txt/, 'a codex call that names a folder outside');
+  assert.match(codexIn(view.project, escape).join(), outsideRead);
+  console.log('ok: transcript check reads a command from the folder the session recorded');
+
   const ownerHome = path.join(dir, 'owner');
   const token = exp => `x.${Buffer.from(JSON.stringify({exp})).toString('base64url')}.x`;
   const signedIn = exp => {
@@ -197,6 +221,15 @@ if (prompt.startsWith('turn')) {
 } else if (prompt === 'page') {
   console.log(JSON.stringify({type: 'assistant', message: {content: [{type: 'tool_use', id: 't', name: 'Bash', input: {command: 'curl -s https://raw.githubusercontent.com/acme/shipped/v1/a.js'}}]}}));
   console.log(JSON.stringify({type: 'result', subtype: 'success', is_error: false, session_id: 'session-1'}));
+} else if (prompt === 'subfolder') {
+  const cwd = process.env.HOME + '/project/pkg/core';
+  const codex = process.argv.includes('exec');
+  const file = process.env.HOME + (codex ? '/.codex/sessions/2026/12/30/rollout.jsonl' : '/.claude/projects/-home-dev-project/s1/subagents/agent.jsonl');
+  const events = codex ? [{type: 'item.completed', item: {id: 'a', type: 'command_execution', command: "/bin/bash -lc 'cat ../../GLOSSARY.md'", aggregated_output: 'x', exit_code: 0}}, {type: 'turn.completed'}]
+    : [{type: 'assistant', message: {content: [{type: 'tool_use', id: 't', name: 'Bash', input: {command: 'cat ../../GLOSSARY.md'}}]}}, {type: 'user', message: {content: [{type: 'tool_result', tool_use_id: 't', content: 'x'}]}}, {type: 'result', subtype: 'success', is_error: false}];
+  fs.mkdirSync(require('path').dirname(file), {recursive: true});
+  fs.writeFileSync(file, codex ? JSON.stringify({type: 'event_msg', payload: {type: 'item_completed', item: {type: 'CommandExecution', id: 'exec-1', command: ['/bin/bash', '-lc', 'cat ../../GLOSSARY.md'], cwd: 'file://' + cwd}}}) : JSON.stringify({...events[0], cwd}));
+  for (const event of events) console.log(JSON.stringify(event));
 } else if (prompt === 'hang') setInterval(() => {}, 1000);
 else {
   fs.writeFileSync('seen.json', JSON.stringify({
@@ -308,6 +341,11 @@ else {
     assert.equal(morePages.status, 0, morePages.stdout + morePages.stderr);
     assert.equal(fs.readFileSync(path.join(dir, 'run-pages/transcript.jsonl'), 'utf8').split('curl -s https://raw.').length - 1, 2, 'both turns read a page');
     console.log('ok: only a run that asks for them may read the file pages of a served repository');
+    for (const harness of ['claude', 'codex']) {
+      const nested = isolate(runArgs(`run-subfolder-${harness}`, harness, 'subfolder'), env);
+      assert.equal(nested.status, 0, nested.stdout + nested.stderr);
+    }
+    console.log('ok: a run finds the folder of each command in its own session files');
     const leak = isolate(runArgs('run-leak', 'codex', '$leak'), env);
     assert.equal(leak.status, 1, leak.stdout);
     assert.match(leak.stdout, /^RUN: void .*MCP call to codex_apps/m);

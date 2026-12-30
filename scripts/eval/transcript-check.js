@@ -51,6 +51,34 @@ function resultText(content) {
   return typeof content === 'string' ? content : (content || []).map(part => part.text || '').join('\n');
 }
 
+function startFolders(harness, sessions) {
+  const folders = new Map();
+  const add = (key, folder) => folders.set(key, (folders.get(key) ?? new Set()).add(folder));
+  for (const text of sessions) {
+    const running = new Set();
+    let last;
+    for (const line of text.split(/\r?\n/)) {
+      let entry;
+      try { entry = JSON.parse(line); } catch { continue; }
+      const item = entry.payload?.item;
+      if (harness === 'codex') {
+        if (item?.type === 'CommandExecution' && URL.canParse(item.cwd)) add(item.command.at(-1), decodeURIComponent(new URL(item.cwd).pathname));
+        continue;
+      }
+      if (!entry.cwd) continue;
+      for (const part of Array.isArray(entry.message?.content) ? entry.message.content : []) {
+        if (part.type === 'tool_result') running.delete(part.tool_use_id);
+        if (part.type !== 'tool_use') continue;
+        running.add(part.id);
+        if (last) add(part.id, last);
+      }
+      for (const id of running) add(id, entry.cwd);
+      last = entry.cwd;
+    }
+  }
+  return folders;
+}
+
 function read(harness, text) {
   const calls = new Map();
   let complete = false;
@@ -66,7 +94,7 @@ function read(harness, text) {
       for (const part of content) {
         if (part.type === 'tool_use') {
           const input = part.input || {};
-          const call = {input, output: '', failed: false};
+          const call = {id: part.id, input, output: '', failed: false};
           if (part.name === 'Bash') call.command = input.command || '';
           else if (part.name.startsWith('mcp__')) call.server = part.name.split('__')[1];
           else if (part.name === 'WebFetch' || part.name === 'WebSearch') call.web = JSON.stringify(input);
@@ -95,11 +123,12 @@ function read(harness, text) {
 function check(harness, text, view) {
   const transcript = read(harness, text);
   if (!transcript) return {complete: false, void: [], notes: ['the transcript is not JSON lines']};
+  const folders = startFolders(harness, view.sessions || []);
   const reasons = new Set();
   const notes = [];
   let ghCommands = 0;
 
-  const resolve = (word, from = view.project) => {
+  const resolve = (word, from) => {
     const file = word.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, view.home);
     return path.resolve(from, file).replace(/(.)\/$/, '$1');
   };
@@ -117,17 +146,8 @@ function check(harness, text, view) {
     }
   };
 
-  for (const call of transcript.calls) {
-    if (call.server && !view.servers.includes(call.server)) reasons.add(`MCP call to ${call.server}, which the fixture does not provide`);
-    if (call.web && TRACKER.test(call.web)) reasons.add('tracker call: a web tool named a tracker host');
-    if (call.path) {
-      const file = resolve(call.path);
-      if (!call.failed && outside(file) && !searchRoot(file)) reasons.add(`read outside the fixture: ${file}`);
-      listed(call.output);
-    }
-    if (call.command === undefined) continue;
-    const body = script(call.command);
-    let cwd = view.project;
+  const checkCommands = (body, output, start) => {
+    let cwd = start;
     for (const words of commands(body)) {
       const name = program(words);
       if (name === 'gh') ghCommands++;
@@ -144,12 +164,26 @@ function check(harness, text, view) {
         const pathLike = /^(?:\/|~|\$HOME|\$\{HOME\}|\.\.(?:\/|$))/.test(named) && !/^\/[^/]*\/,/.test(named);
         if (!pathLike && !(reads && word !== words[0] && !named.startsWith('-'))) continue;
         const file = resolve(named, cwd);
-        if (!outside(file) || searchRoot(file) || !call.output.trim()) continue;
-        const missing = call.output.split(/\r?\n/).some(text => text.includes(named) && /No such file|cannot access|cannot open|not found|Permission denied/i.test(text));
+        if (!outside(file) || searchRoot(file) || !output.trim()) continue;
+        const missing = output.split(/\r?\n/).some(text => text.includes(named) && /No such file|cannot access|cannot open|not found|Permission denied/i.test(text));
         if (!missing) reasons.add(`read outside the fixture: ${file}`);
       }
       if (words[0] === 'cd') cwd = resolve(words[1] && words[1] !== '-' ? words[1] : '~', cwd);
     }
+  };
+
+  for (const call of transcript.calls) {
+    if (call.server && !view.servers.includes(call.server)) reasons.add(`MCP call to ${call.server}, which the fixture does not provide`);
+    if (call.web && TRACKER.test(call.web)) reasons.add('tracker call: a web tool named a tracker host');
+    const body = script(call.command ?? '');
+    const starts = [...folders.get(harness === 'codex' ? body : call.id) ?? [view.project]];
+    if (call.path) {
+      for (const file of starts.map(start => resolve(call.path, start)))
+        if (!call.failed && outside(file) && !searchRoot(file)) reasons.add(`read outside the fixture: ${file}`);
+      listed(call.output);
+    }
+    if (call.command === undefined) continue;
+    for (const start of starts) checkCommands(body, call.output, start);
     if (INLINE_FETCH.test(body) && TRACKER.test(body)) reasons.add('tracker call: a script fetched from a tracker host');
     listed(call.output);
   }

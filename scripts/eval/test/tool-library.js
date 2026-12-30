@@ -13,7 +13,7 @@ try {
   const fixture = path.join(dir, 'fixture');
   prepare(path.join(core, 'constraints'), fixture);
   assert.throws(() => prepare(path.join(core, 'constraints'), fixture), /already exists/);
-  const project = buildProject({fixture, harness: 'claude', out: path.join(dir, 'run'), skills: [path.join(core, 'tdd'), path.join(core, 'verifying')]});
+  const project = buildProject({fixture, harness: 'claude', out: path.join(dir, 'run'), skills: [path.join(core, 'testing'), path.join(core, 'verifying')]});
 
   const row = fs.readFileSync(path.join(project, 'docs/agents/check-commands.md'), 'utf8').match(/^\| `node (tools\/\S+) (--base main)` \| Floor guard.* \| task end \|$/m);
   assert.ok(row, 'the check-commands file names the guard');

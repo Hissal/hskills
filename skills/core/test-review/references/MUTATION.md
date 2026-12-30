@@ -15,6 +15,7 @@ Take the first class that fits, with the evidence it needs:
 - **Unreachable**: no caller can reach the mutated code. That is a finding about the code, as an out-of-scope observation, not a gap in the tests.
 - **Equivalent**: the mutant behaves exactly as the original for every input that reaches it. Claim this only after all five checks: what values the types allow; which inputs reach the line; where a differing value would be used downstream; a side-by-side reading of both versions; and an honest attempt to build an input that tells them apart, which failed. When any check is uncertain, the survivor is **unresolved**, not equivalent.
 - **Not caller-visible**: the change touches only what no caller relies on (log wording, debug output). Say what it touches and why nobody relies on it.
+- **Tuning value**: the mutant changes a number someone may retune and nothing else depends on. It is not a gap: a test that pins it breaks on the next retune.
 - **Gap**: a caller-visible change the tests miss. Report it as a mutation-survivor finding: the mutant, the input that exposes it, and the bug it would let through.
 - **Unresolved**: anything you cannot settle by reading. It goes in the declined-to-judge slot, with what would settle it.
 

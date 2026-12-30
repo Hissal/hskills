@@ -10,7 +10,7 @@ metadata:
 
 # Unity testing
 
-Unity's rules on top of core `tdd`, whose rules on what to test and what makes a test good hold unchanged. When a workflow asks, you supply knowledge for its job: a review stays a review, and writes and runs no test.
+Unity's rules on top of core `testing`, whose rules on what to test and what makes a test good hold unchanged. When a workflow asks, you supply knowledge for its job: a review stays a review, and writes and runs no test.
 
 Before doing any work, load unity-guide (hissal.hskills/unity-guide) and its needed
 reference files through the installed skill listing. Begin work only after all
@@ -57,7 +57,7 @@ Find useful seams in the design that is there, and impose no architecture. Good 
 - a ScriptableObject or other data the logic reads;
 - an event or observable state the code already exposes.
 
-Where logic is stuck in a MonoBehaviour and no seam exists, extracting a plain class is often the smallest move, and a component that only forwards to it needs no test of its own. An interface around an engine service earns its place only when production code gains from it or several reads make a passed value unwieldy; `tdd`'s rule on a seam no production caller needs applies. What only the engine can show (a collision, a frame's ordering, a scene's wiring) goes to a PlayMode test against the real engine.
+Where logic is stuck in a MonoBehaviour and no seam exists, extracting a plain class is often the smallest move, and a component that only forwards to it needs no test of its own. An interface around an engine service earns its place only when production code gains from it or several reads make a passed value unwieldy; `testing`'s rule on a seam no production caller needs applies. What only the engine can show (a collision, a frame's ordering, a scene's wiring) goes to a PlayMode test against the real engine.
 
 **Mocking** uses the project's library, else hand-written fakes. Put the repo's own interface at the seam and fake that. A UnityEngine type (`Transform`, `Rigidbody`, `Time`) is the engine: test it in PlayMode.
 
@@ -107,7 +107,7 @@ What a run costs decides how often you run.
 
 - **With a connected Editor**, runs are cheap: run whenever a result helps.
 - **When each run is a cold headless launch**, startup dominates: write a batch of tests and code, and run it together. When a batch goes red, split it where the failures leave the cause unclear.
-- **`tdd`'s run against the unfixed code stays** for a fixed bug: one launch for all its tests. It exposes a test that passes without the fix.
+- **`testing`'s run against the unfixed code stays** for a fixed bug: one launch for all its tests. It exposes a test that passes without the fix.
 
 ## Sketching test seams for a spec
 

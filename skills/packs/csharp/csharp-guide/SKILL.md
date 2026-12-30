@@ -44,7 +44,7 @@ Write the invocation as installed in this harness: `/setup-project` on Claude Co
 | This stack's sources of friction (`architecture-review`) | [Compatibility](references/COMPATIBILITY.md) |
 | What a change can break outside the diff for this stack (`blast-radius`) | [Compatibility](references/COMPATIBILITY.md) |
 | This stack's rename and move hazards and how to validate a refactor (`refactoring`) | [Renames](references/RENAMES.md) |
-| Writing, setting up and running tests for this stack (`tdd`) | [Testing](references/TESTING.md) |
+| Writing, setting up and running tests for this stack (`testing`) | [Testing](references/TESTING.md) |
 | This stack's test idioms; collecting test coverage for this stack (`test-review`) | [Testing](references/TESTING.md) |
 | `code-review` Standards, Failure and Spec, `architecture-review` and `blast-radius` lookups where the change touches tests, or code that differs by target framework (`#if`, a per-target file) | [Testing](references/TESTING.md) |
 | Checking a change compiles or works for this stack (`verifying`) | [Testing](references/TESTING.md) |
@@ -56,7 +56,7 @@ Write the invocation as installed in this harness: `/setup-project` on Claude Co
 | Ship-readiness for this kind of project (`verifying`) | [Release readiness](references/RELEASE.md) |
 | Packing, installing and running a library as a fresh consumer on this stack (`consumer-review`) | [Release readiness](references/RELEASE.md#fresh-consumer) |
 | The stack's check tools and their cost tiers (`constraints`) | [Check tools](references/CHECK-TOOLS.md) |
-| A `codebase-design`, `code-review`, `blast-radius`, `tdd`, `test-review` or `verifying` lookup where the work touches a source generator (an `IIncrementalGenerator` or `ISourceGenerator`, its project or its tests) | [Source generators](references/SOURCE-GENERATORS.md) |
+| A `codebase-design`, `code-review`, `blast-radius`, `testing`, `test-review` or `verifying` lookup where the work touches a source generator (an `IIncrementalGenerator` or `ISourceGenerator`, its project or its tests) | [Source generators](references/SOURCE-GENERATORS.md) |
 | A `codebase-design`, `code-review`, `blast-radius`, `verifying`, `diagnosing-bugs` or `consumer-review` lookup, or a source-generator lookup, when the fact file's **Targets Unity** is yes. With it no or missing, this row never loads | [Unity consumer](references/UNITY-CONSUMER.md) |
 | This stack's dependency ecosystem: version authority, resolved graph, NuGet Audit coverage and the adding rule (`dependency-audit`) | [Dependencies](references/DEPENDENCIES.md) |
 

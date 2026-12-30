@@ -22,7 +22,7 @@ Remove each worktree with `git worktree remove`, keeping its branch, as soon as 
 
 Start every subagent with a fresh context window.
 
-The calls below to `research`, `tdd`, `verifying`, `code-review`, `receiving-review` and `pr` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
+The calls below to `research`, `testing`, `verifying`, `code-review`, `receiving-review` and `pr` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
 
 Before dispatching any subagent, consult `delegating`; when `delegating` is not installed, dispatch with the host's own subagent tool, honouring anything the user stated about model, harness or effort. The brief, the return, the dispatch summary and the rules for reading a report live there. This workflow's roles:
 
@@ -50,7 +50,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
    Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
-   - builds the ticket, calling the Skill tool with `tdd` for its tests;
+   - builds the ticket, calling the Skill tool with `testing` for its tests;
    - merges the integration branch tip into its own branch before reporting done;
    - returns a **run record** for each check's last run: the command, the commit it ran on and whether the tree was clean, the exit code, and the run's whole output saved to a file outside the repo.
 

@@ -15,7 +15,7 @@ When exploring the codebase, read `GLOSSARY.md` (if it exists; follow `GLOSSARY-
 
 For *building a feedback loop, instrumenting or profiling for this stack*, ask the pack guides this project lists; use the answer in Phases 1 and 4, and carry on silently when none answers.
 
-The calls below to `tdd` and `verifying` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
+The calls below to `testing` and `verifying` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
 
 ## Redact
 
@@ -143,7 +143,7 @@ When an earlier mantra meets the target, stop.
 
 **Divergent fix.** A fix that would reverse intended behaviour (a deliberate contract, behaviour or product decision), including "fixing" a test that asserts intended behaviour, goes to the user with the causal chain and the conflict, and is never applied.
 
-Write the regression test **before the fix**, through `tdd`, but only if there is a **correct seam** for it.
+Write the regression test **before the fix**, through `testing`, but only if there is a **correct seam** for it.
 
 A correct seam is one where the test exercises the **real bug pattern** as it occurs at the call site. If the only available seam is too shallow (single-caller test when the bug needs multiple callers, unit test that can't replicate the chain that triggered the bug), a regression test there gives false confidence.
 
@@ -151,7 +151,7 @@ A correct seam is one where the test exercises the **real bug pattern** as it oc
 
 If a correct seam exists:
 
-1. Call the Skill tool with `tdd` to turn the minimised repro into a failing test at that seam.
+1. Call the Skill tool with `testing` to turn the minimised repro into a failing test at that seam.
 2. Watch it fail **in the test's own assertion**, on this bug's symptom: a compile error, a missing fixture or a setup crash is not that red. If you forced the red by mutating code or a fixture, `diff` against a pristine copy to prove the mutation landed before you trust it.
 3. Apply the fix.
 4. Watch it pass.

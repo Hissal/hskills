@@ -94,7 +94,7 @@ A missing test is reported only with the concrete bug it would catch: the input 
 
 ### Changes the tests would still pass
 
-Ask of each behaviour in scope: which caller-visible changes to the production code would these tests still pass? Work through the plausible ones by reading: a wrong constant, a flipped or off-by-one condition, a removed guard, a dropped side effect, an early or default return, swapped arguments, an error path that goes quiet. A change some test would fail is caught. A change every test still passes is a finding: name the change, the line it would alter, the tests that would still pass and why (no assertion reaches it, the oracle is too weak, no input crosses that branch). Rate it by the bug it lets through.
+Ask of each behaviour in scope: which caller-visible changes to the production code would these tests still pass? Work through the plausible ones by reading: a wrong number that something else depends on (an exit code, a format version, a tax rate), a flipped or off-by-one condition, a removed guard, a dropped side effect, an early or default return, swapped arguments, an error path that goes quiet. A change some test would fail is caught. A change every test still passes is a finding: name the change, the line it would alter, the tests that would still pass and why (no assertion reaches it, the oracle is too weak, no input crosses that branch). Rate it by the bug it lets through.
 
 Consider only changes a caller could observe; a behaviour-preserving refactor that no test notices is the tests doing their job. Reason it out from the code: applying a change and running the tests is a check run, so a change you cannot settle by reading goes in the declined-to-judge slot with the run that would settle it.
 

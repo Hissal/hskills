@@ -56,12 +56,12 @@ packs remain installed. A missing remembered pack is an error before link change
 Link one named collection skill into the current Git project:
 
 ```sh
-node /path/to/hskills/scripts/install/install.js install --skill tdd
+node /path/to/hskills/scripts/install/install.js install --skill testing
 # Or select the project explicitly:
-node scripts/install/install.js install --skill tdd --project /path/to/project
+node scripts/install/install.js install --skill testing --project /path/to/project
 ```
 
-This creates `.claude/skills/tdd` and `.agents/skills/tdd`, recording both in the
+This creates `.claude/skills/testing` and `.agents/skills/testing`, recording both in the
 user ownership record. Project selections are remembered on reruns too. Skill
 names must uniquely match a folder name in the manifest. The [ownership and repair rules](#ownership-and-repair) apply to both destinations.
 
@@ -101,6 +101,33 @@ Linux and macOS use directory symlinks. Windows tries a directory symlink,
 then a junction if Windows refuses permission or support for symlinks. Each
 created link reports its type, also retained in the record and doctor output.
 No symlinks are committed to git.
+
+## After a skill is renamed
+
+A renamed skill keeps its ID and gets a new name and folder: `tdd` is now
+`testing`. Your install route decides what you do:
+
+- **Folder links to core or a pack.** Rerun `install`: it removes the old links
+  and adds the new ones. Until then the old links dangle and doctor fails.
+- **A personal project extra** (`--skill <old name>`). `install` stops at
+  `unknown or ambiguous skill: <old name>` before it changes any link, core's
+  included. In `~/.hskills/install.json`, under `selections.projects`, change
+  the entry's `skill` to the new name, then rerun `install`.
+- **Plugins.** Update the plugin: the new version replaces the whole list. The
+  command changes with the name, `/hskills-core:tdd` to `/hskills-core:testing`.
+- **`npx skills`.** Remove the old name and add the new one:
+
+  ```sh
+  npx skills remove tdd --yes
+  npx skills add Hissal/hskills#<release tag> --skill testing --agent claude-code codex --yes
+  ```
+
+  `npx skills update` does neither. An install pinned to a tag stays as it is;
+  an unpinned `tdd` is replaced by the upstream skill of that name from this
+  repository's `vendor/` folder, which is a different skill.
+
+No route edits your own files. Change the old name yourself wherever a
+project's `AGENTS.md`, `CLAUDE.md` or docs use it.
 
 ## Owner-only personal steering
 

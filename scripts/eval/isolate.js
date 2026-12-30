@@ -27,6 +27,7 @@ DOCS: docs/behavioural-evals.md`;
 const HOME = '/home/dev';
 const VIEW = {home: HOME, project: `${HOME}/project`, bin: `${HOME}/.local/bin`, lib: `${HOME}/.local/lib`, log: `${HOME}/.local/state/gh/calls.jsonl`, tmp: `${HOME}/.local/state/tmp`};
 const COVERED = ['/home', '/tmp', '/var/tmp', '/dev/shm', '/run/user', '/mnt', '/media', '/srv', '/opt'];
+const SESSIONS = {claude: '.claude/projects', codex: '.codex/sessions'};
 const SKILLS = {claude: '.claude/skills', codex: '.agents/skills'};
 const CLAUDE_TOOLS = ['Read', 'Bash', 'Glob', 'Grep', 'Write', 'Edit', 'Skill', 'ToolSearch'];
 const NAMESPACE = ['-Urmpf', '--mount-proc', '--kill-child'];
@@ -174,6 +175,12 @@ function harnessArgs({harness, model, effort, prompt, resume}, project) {
     '--permission-mode', 'acceptEdits', '--allowedTools', CLAUDE_TOOLS.join(','), '--output-format', 'stream-json', '--verbose', '--', prompt];
 }
 
+function sessionTexts(home, harness) {
+  const folder = path.join(home, SESSIONS[harness]);
+  if (!fs.existsSync(folder)) return [];
+  return fs.readdirSync(folder, {recursive: true}).filter(name => name.endsWith('.jsonl')).map(name => fs.readFileSync(path.join(folder, name), 'utf8'));
+}
+
 function fixtureServers(project) {
   const text = file => { try { return fs.readFileSync(path.join(project, file), 'utf8'); } catch { return ''; } };
   return [...Object.keys(JSON.parse(text('.mcp.json') || '{}').mcpServers || {}), ...[...text('.codex/config.toml').matchAll(/^\s*\[mcp_servers\.["']?([\w-]+)/gm)].map(match => match[1])];
@@ -312,7 +319,7 @@ async function main() {
   const log = path.join(out, 'gh.jsonl');
   fs.copyFileSync(path.join(home, path.relative(HOME, VIEW.log)), log);
   const result = check(run.kind, fs.readFileSync(path.join(out, 'transcript.jsonl'), 'utf8'), {
-    ...VIEW, hidden, servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), mayReadPages: run.remotePages, topLevel: fs.readdirSync('/'),
+    ...VIEW, hidden, servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), mayReadPages: run.remotePages, topLevel: fs.readdirSync('/'), sessions: sessionTexts(home, run.kind),
     ghCalls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
     known: file => spawnSync('git', ['grep', '-qF', '-e', file, run.baseline], {cwd: project}).status === 0,
     remotes: (spawnSync('git', ['remote', '-v'], {cwd: project, encoding: 'utf8'}).stdout || '').split('\n').map(line => line.split(/\s+/)[1]).filter(Boolean),

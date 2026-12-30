@@ -204,10 +204,26 @@ console.log(${JSON.stringify(JSON.stringify(event))});`,{mode:0o755});
  }
  delete process.env.FAKE_OUTPUT;
  delete process.env.FAKE_EXIT;
- process.env.FAKE_COMMAND = pwsh+" -Command 'Get-Content -Path $x'";
- const variable = run();
- assert.equal(variable.status,1,variable.stdout);
- assert.match(variable.stdout,line(`RESULT: fixture ${first} q1 not fired`));
+ // None of these spell the skill's folder; the output shows whether it was read.
+ const fixtureBody = '---\nname: fixture\n---\nCount vowels.';
+ const otherBody = '---\nname: other\n---\nCount fixture vowels.';
+ for (const [command,output,exit,outcome,status] of [
+  ["/bin/bash -lc 'cat .agents/skills/{other,fixture}/SKILL.md'",otherBody+'\n'+fixtureBody,undefined,'inconclusive',2],
+  ["/bin/bash -lc 'git status --short; p=.agents/skills; cat \"$p\"/{other,fixture}/SKILL.md'",otherBody+'\n'+fixtureBody,undefined,'inconclusive',2],
+  ["/bin/bash -lc 'cat .agents/skills/{other,fixture}/SKILL.md; cat missing.json'",otherBody+'\n'+fixtureBody,'1','inconclusive',2],
+  [pwsh+" -Command 'Get-Content -Path $x'",fixtureBody,undefined,'inconclusive',2],
+  ["/bin/bash -lc 'cat .agents/skills/{other,more}/SKILL.md'",otherBody,undefined,'not fired',1],
+  ["/bin/bash -lc 'cat .agents/skills/{other,more}/SKILL.md'",otherBody,'1','not fired',1],
+ ]) {
+  process.env.FAKE_COMMAND = command;
+  process.env.FAKE_OUTPUT = output;
+  if (exit === undefined) delete process.env.FAKE_EXIT; else process.env.FAKE_EXIT = exit;
+  const hidden = run();
+  assert.match(hidden.stdout,line(`RESULT: fixture ${first} q1 ${outcome}`),command+'\n'+hidden.stdout);
+  assert.equal(hidden.status,status,command+'\n'+hidden.stdout);
+ }
+ delete process.env.FAKE_OUTPUT;
+ delete process.env.FAKE_EXIT;
  delete process.env.FAKE_COMMAND;
  config.models[0].harness = 'claude';
  config.models[0].command = [process.execPath,fake,'claude-tool-error'];
@@ -406,6 +422,24 @@ console.log(${JSON.stringify(JSON.stringify(event))});`,{mode:0o755});
   assert.ok(running.ms < 5000,`stopped after ${running.ms} ms`);
   const overlap = scripted('codex',[read('r1')[0],exec('started','c1',"/bin/bash -lc 'rm -rf tmp'"),exec('completed','c1',"/bin/bash -lc 'rm -rf tmp'"),read('r1')[1],turn]);
   assert.equal(overlap.outcome,'fired',overlap.result.stdout);
+  const hidden = (id,command,names) => [exec('started',id,command),exec('completed',id,command,names.map(name=>`---\nname: ${name}\n---\nBody.`).join('\n'))];
+  const braces = "/bin/bash -lc 'cat .agents/skills/{other,fixture}/SKILL.md'";
+  const wrote = {type:'item.completed',item:{id:'f1',type:'file_change',changes:[{path:'x',kind:'add'}],status:'completed'}};
+  const removal = ['started','completed'].map(phase => exec(phase,'c1',"/bin/bash -lc 'rm -rf tmp'"));
+  const [start,end] = hidden('h1',braces,['other','fixture']);
+  for (const [name,steps,outcome,extra] of [
+   ['a hidden read before a write',[start,end,wrote,turn],'inconclusive'],
+   ['a hidden read still running at a write',[start,...removal,end,turn],'inconclusive'],
+   ['a hidden read slower than the settle time',[start,...removal,{wait:2500},end,turn],'inconclusive'],
+   ['a hidden read in a mutating command',[...hidden('h1',"/bin/bash -lc 'npm test; cat .agents/skills/{other,fixture}/SKILL.md'",['other','fixture']),turn],'inconclusive'],
+   ['a hidden read after a write',[wrote,start,end,turn],'not fired'],
+   ['a read of another skill still running at a write',[start,...removal,hidden('h1',braces,['other'])[1],...read('r1'),turn],'not fired'],
+   ['another skill read before a plain read',[...hidden('h1',braces,['other']),...read('r1'),turn],'fired'],
+   ['a plain read shown again later',[...read('r1'),start,end,{type:'item.completed',item:{id:'m1',type:'agent_message',text:'Recommended: x'}},turn],'fired; says all',{says:['Recommended']}],
+  ]) {
+   const observed = scripted('codex',steps,extra);
+   assert.equal(observed.outcome,outcome,name+'\n'+observed.result.stdout);
+  }
   const commands = Array.from({length:24},(_,i)=>[exec('started','c'+i,"/bin/bash -lc 'rg -n cart src'"),exec('completed','c'+i,"/bin/bash -lc 'rg -n cart src'")]).flat();
   const budget = scripted('codex',[...commands,...read('r1'),turn]);
   assert.equal(budget.outcome,'fired',budget.result.stdout);

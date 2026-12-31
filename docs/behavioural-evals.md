@@ -178,6 +178,9 @@ These options serve a case that needs more than one prompt and a scratch folder:
   `github.com`, from the real host. Pass it only when no branch of those
   repositories holds the case's bar or text the run must not see. Issues, the API
   and every other repository still make the run void.
+- `--origin` gives the project an `origin` remote in the session's home, so a run can push
+  its branch. With a `gh` in the `--stand-ins` folder that answers `pr create`, a task can
+  end in a pull request: grade the pushed branch and the body that `gh` was given.
 - `--continue <run dir> --prompt '<reply>'` sends the owner's next message to
   the session of a finished Claude run. Write the replies in the bar, and send
   one only when the run did what it answers: a reply that names the behaviour

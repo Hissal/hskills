@@ -60,7 +60,7 @@ try {
   git(repository, 'commit', '-q', '-m', 'two');
   const fix = git(repository, 'rev-parse', 'HEAD').trim();
 
-  write(path.join(cases, 'ferry/case.json'), {use: 'open', source: {repository: 'example/ferry', parent, fix, fixFiles: ['src/fare.js', 'test/fare.test.js']}, install: ['.claude/skills/harbour'], home: 'cache', remote: 'https://example.invalid/tide.git', standIns: 'stand-ins'});
+  write(path.join(cases, 'ferry/case.json'), {use: 'open', source: {repository: 'example/ferry', parent, fix, fixFiles: ['src/fare.js', 'test/fare.test.js']}, install: ['.claude/skills/harbour'], home: 'cache', remote: 'https://example.invalid/tide.git', standIns: 'stand-ins', pushes: true});
   write(path.join(cases, 'ferry/prompt.md'), 'Let a child pay half.\n');
   write(path.join(cases, 'ferry/grade.json'), {runner: 'scripts', testFiles: '^test/'});
   write(path.join(cases, 'ferry/upstream/tide.md'), 'Tide.\n');
@@ -129,6 +129,7 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   assert.deepEqual(['prompt', 'effort', 'home-files', 'stand-ins', 'remote'].flatMap(name => all(none, name)),
     ['Let a child pay half.', 'medium', cache, path.join(cases, 'ferry/stand-ins'), `https://example.invalid/tide.git=${path.join(built, 'ferry/upstream')}`]);
   assert.deepEqual(['home-files', 'stand-ins', 'remote'].flatMap(name => all(plain, name)), []);
+  assert.deepEqual([none, withSkill, plain].map(args => args.includes('--origin')), [true, true, false]);
   const [bare, called, codex] = [['claude', 'none'], ['claude', 'today'], ['codex', 'today']].map(([harness, arm]) => {
     start(...arms, '--invoke', 'tide-guide', '--harness', harness, '--runs', at(`called-${harness}`), `ferry/${arm}/1`);
     return all(JSON.parse(read(at(`called-${harness}`, `ferry/${arm}/1/run.json`))), 'prompt')[0];

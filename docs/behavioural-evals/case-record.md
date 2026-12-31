@@ -36,6 +36,7 @@ no copy of the project's code. Only an adapted or cut-down case holds a project.
 | `home` | The name of a folder a run needs in its home, such as a package cache. Its path is given as `--home <name>=<dir>` |
 | `standIns` | The stand-ins folder |
 | `remote` | A git URL that `upstream/` answers |
+| `pushes` | `true` gives the project an `origin` it can push to, for a task that ends in a pull request. A `gh` in the stand-ins folder answers `pr create` |
 
 ## `grade.json`
 

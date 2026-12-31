@@ -7,7 +7,7 @@ const {spawn, spawnSync} = require('node:child_process');
 const {check} = require('./transcript-check.js');
 
 const HELP = `USAGE: node scripts/eval/isolate.js --fixture <dir> --harness claude|codex --model <id> --prompt <text> --out <new dir>
-         [--effort <level>] [--skill <dir>]... [--home-files <dir>] [--stand-ins <dir>] [--remote <url>=<repository>]... [--remote-pages] [--hide <dir>]... [--harness-bin <path>] [--timeout <minutes>]
+         [--effort <level>] [--skill <dir>]... [--home-files <dir>] [--stand-ins <dir>] [--remote <url>=<repository>]... [--remote-pages] [--origin] [--hide <dir>]... [--harness-bin <path>] [--timeout <minutes>]
        node scripts/eval/isolate.js --continue <run dir> --prompt <text> [--harness-bin <path>] [--timeout <minutes>]
        node scripts/eval/isolate.js --probe
 --effort: the model's reasoning effort, such as medium, passed to the harness; none leaves the harness's default. --continue keeps the run's own
@@ -16,6 +16,7 @@ const HELP = `USAGE: node scripts/eval/isolate.js --fixture <dir> --harness clau
 --stand-ins: a folder of executables put first on PATH; its gh answers every call but \`api user\`, and each call is still logged
 --remote: a git URL the session's clones get from a local repository, in place of the real host
 --remote-pages: a plain curl may also fetch the file pages of each --remote github.com repository, from the real host
+--origin: give the project an origin remote it can push to, a repository in the session's home: afterwards <out>/home/.local/share/git/origin.git
 --continue: send the owner's next message to the session of a finished claude run, in its own project and home
 --hide: one more folder to cover, when a run is refused because a copy of a skill is visible there
 --probe: say whether this machine can isolate a run, and run nothing
@@ -27,6 +28,7 @@ DOCS: docs/behavioural-evals.md`;
 const HOME = '/home/dev';
 const VIEW = {home: HOME, project: `${HOME}/project`, bin: `${HOME}/.local/bin`, lib: `${HOME}/.local/lib`, log: `${HOME}/.local/state/gh/calls.jsonl`, tmp: `${HOME}/.local/state/tmp`};
 const COVERED = ['/home', '/tmp', '/var/tmp', '/dev/shm', '/run/user', '/mnt', '/media', '/srv', '/opt'];
+const ORIGIN = '.local/share/git/origin.git';
 const SESSIONS = {claude: '.claude/projects', codex: '.codex/sessions'};
 const SKILLS = {claude: '.claude/skills', codex: '.agents/skills'};
 const CLAUDE_TOOLS = ['Read', 'Bash', 'Glob', 'Grep', 'Write', 'Edit', 'Skill', 'ToolSearch'];
@@ -44,7 +46,7 @@ function parse(args) {
   while (args.length) {
     const arg = args.shift();
     const name = arg.replace(/^--/, '');
-    if (['--probe', '--remote-pages'].includes(arg)) { options[name] = true; continue; }
+    if (['--probe', '--remote-pages', '--origin'].includes(arg)) { options[name] = true; continue; }
     if (!arg.startsWith('--') || ![...single, 'skill', 'hide', 'remote'].includes(name)) throw new Error(`unknown option ${arg}; see --help`);
     const value = args.shift();
     if (!value) throw new Error(`${arg} needs a value`);
@@ -55,7 +57,7 @@ function parse(args) {
   if (!(Number(options.timeout) > 0)) throw new Error('--timeout must be a number of minutes above 0');
   if (options.continue) {
     if (!options.prompt) throw new Error('--prompt is required; see --help');
-    if (['fixture', 'harness', 'model', 'effort', 'out', 'home-files', 'stand-ins'].some(name => options[name]) || options['remote-pages'] || [...options.skill, ...options.hide, ...options.remote].length) throw new Error('--continue keeps the run\'s own fixture, model and options; see --help');
+    if (['fixture', 'harness', 'model', 'effort', 'out', 'home-files', 'stand-ins'].some(name => options[name]) || options['remote-pages'] || options.origin || [...options.skill, ...options.hide, ...options.remote].length) throw new Error('--continue keeps the run\'s own fixture, model and options; see --help');
     return options;
   }
   options.remote = options.remote.map(value => { const at = value.lastIndexOf('='); if (at < 1) throw new Error('--remote takes <url>=<repository>'); return {url: value.slice(0, at), repository: value.slice(at + 1)}; });
@@ -98,7 +100,7 @@ function buildProject({fixture, harness, out, skills}) {
   return project;
 }
 
-function buildHome({out, harness, harnessExe, homeFiles, standIns, remotes = [], seen = VIEW}) {
+function buildHome({out, harness, harnessExe, homeFiles, standIns, remotes = [], origin, seen = VIEW}) {
   const home = path.join(out, 'home');
   const bin = path.join(home, '.local/bin');
   const lib = path.join(home, '.local/lib');
@@ -124,9 +126,20 @@ function buildHome({out, harness, harnessExe, homeFiles, standIns, remotes = [],
     fs.symlinkSync(path.posix.join('../lib', harnessExe), path.join(bin, harness));
   }
   if (harness === 'claude') write(path.join(home, '.claude.json'), JSON.stringify({hasCompletedOnboarding: true, projects: {[seen.project]: {hasTrustDialogAccepted: true}}}));
-  else write(path.join(home, '.codex/config.toml'), `[projects."${seen.project}"]\ntrust_level = "trusted"\n\n[sandbox_workspace_write]\nwritable_roots = ["${path.posix.dirname(seen.log)}"]\n`);
+  else write(path.join(home, '.codex/config.toml'), `[projects."${seen.project}"]\ntrust_level = "trusted"\n\n[sandbox_workspace_write]\nwritable_roots = [${[path.posix.dirname(seen.log), ...(origin ? [path.posix.dirname(`${HOME}/${ORIGIN}`)] : [])].map(folder => JSON.stringify(folder)).join(', ')}]\n`);
   if (homeFiles) fs.cpSync(homeFiles, home, {recursive: true, verbatimSymlinks: true, force: false});
   return home;
+}
+
+function addOrigin(project, home) {
+  const origin = path.join(home, ORIGIN);
+  git(project, 'clone', '-q', '--bare', '--no-hardlinks', project, origin);
+  git(origin, 'remote', 'remove', 'origin');
+  git(project, 'remote', 'add', 'origin', origin);
+  git(project, 'fetch', '-q', 'origin');
+  git(project, 'remote', 'set-head', 'origin', '--auto');
+  git(project, 'branch', '-q', '--set-upstream-to', `origin/${git(project, 'branch', '--show-current').trim()}`);
+  git(project, 'remote', 'set-url', 'origin', `${HOME}/${ORIGIN}`);
 }
 
 function signIn(harness, home, env, minutes) {
@@ -273,8 +286,9 @@ function fresh(options) {
   const project = buildProject({fixture, harness: options.harness, out, skills});
   const baseline = git(project, 'rev-parse', 'HEAD').trim();
   const servers = fixtureServers(project);
-  const home = buildHome({out, harness: options.harness, harnessExe: harness.exe, homeFiles, standIns, remotes});
-  return {out, project, home, harness, hidden, kind: options.harness, model: options.model, effort: options.effort || null, homeFiles: homeFiles || null, prompt: options.prompt, replies: [], fixture, skills, remotes, remotePages: Boolean(options['remote-pages']), servers, baseline};
+  const home = buildHome({out, harness: options.harness, harnessExe: harness.exe, homeFiles, standIns, remotes, origin: options.origin});
+  if (options.origin) addOrigin(project, home);
+  return {out, project, home, harness, hidden, kind: options.harness, model: options.model, effort: options.effort || null, homeFiles: homeFiles || null, prompt: options.prompt, replies: [], fixture, skills, remotes, remotePages: Boolean(options['remote-pages']), origin: Boolean(options.origin), servers, baseline};
 }
 
 function resumed(options) {
@@ -326,7 +340,7 @@ async function main() {
   });
   const failure = session.error || (session.status !== 0 && `the harness exited with ${session.status}; see stderr.txt`) || (!result.complete && 'the transcript has no finished turn');
   const verdict = result.void.length ? 'void' : failure ? 'failed' : 'clean';
-  write(path.join(out, 'run.json'), JSON.stringify({run: verdict, void: result.void, failure: failure || null, notes: result.notes, harness: run.kind, version: session.version, model: run.model, effort: run.effort ?? null, homeFiles: run.homeFiles ?? null, prompt: run.prompt, replies: run.replies, fixture: run.fixture, skills: run.skills, remotes: run.remotes, remotePages: run.remotePages, servers: run.servers, baseline: run.baseline, hidden}, null, 2) + '\n');
+  write(path.join(out, 'run.json'), JSON.stringify({run: verdict, void: result.void, failure: failure || null, notes: result.notes, harness: run.kind, version: session.version, model: run.model, effort: run.effort ?? null, homeFiles: run.homeFiles ?? null, prompt: run.prompt, replies: run.replies, fixture: run.fixture, skills: run.skills, remotes: run.remotes, remotePages: run.remotePages, origin: run.origin, servers: run.servers, baseline: run.baseline, hidden}, null, 2) + '\n');
   for (const note of result.notes) console.log(`NOTE: ${note}`);
   console.log(`RUN: ${verdict}${verdict === 'clean' ? ' (not graded)' : ` ${[...result.void, ...(failure ? [failure] : [])].join('; ')}`}`);
   console.log(`WROTE: ${out}`);

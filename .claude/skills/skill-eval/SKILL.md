@@ -14,7 +14,7 @@ Done when a pull request holds the new text and its evidence or, when nothing is
 
 ## Versions and runs
 
-**None** is no skill, **today** is the text on the default branch of the skill's repository, and **new** is the edit. Install the skills it requires with it, unchanged. Use three open cases and one held back, at effort medium.
+**None** is no skill, **today** is the text on the default branch of the skill's repository, and **new** is the edit: the trim, and any change to the skill the owner has already decided, such as one in an issue. Install the skills it requires with it, unchanged. Use three open cases and one held back, at effort medium.
 
 | When | What runs | Opus | Astra |
 | --- | --- | --- | --- |
@@ -32,12 +32,12 @@ You see everything, so fresh agents write the bars, edit the text and judge the 
 | Agent | Gets | Never sees |
 | --- | --- | --- |
 | Bar writer | the case's ticket and real change, the skill's description | the skill's text, or the bar rewards its wording |
-| Editor | the skill's text, the open cases and results, the rules to keep | the held-back case or its results, or the text is fitted to it |
+| Editor | the skill's text, the open cases and results, the rules to keep, the changes decided | the held-back case or its results, or the text is fitted to it |
 | Reader | the blinded logs, the bar | the key or what is compared, or it grades the version |
 
 ## 1. Choose the cases
 
-Find all four yourself: real past changes from the owner's repositories, features as well as fixes, where the skill's rules had something to decide. Hold back one unlike the other three. Look in the case library first (private, [named here](https://github.com/Hissal/hskills/issues/470#issuecomment-7858615674)), then in merged pull requests and their tickets. A made-up case is the last resort.
+Find all four yourself: real past changes from the owner's repositories, features as well as fixes, where the skill's rules had something to decide. Hold back one unlike the other three. A decided change needs an open case and the held-back case to test it; add cases when these four cannot. Look in the case library first (private, [named here](https://github.com/Hissal/hskills/issues/470#issuecomment-7858615674)), then in merged pull requests and their tickets. A made-up case is the last resort.
 
 A bar on code or tests is mostly checked by running them. Any other bar needs a reader, so take it from what really happened: the defect a later commit fixed, the cause the real fix addressed, what the owner had to correct. Count false claims too. Where only taste decides, let the owner pick from unlabelled outputs in the pull request.
 
@@ -67,7 +67,7 @@ Classify the failed runs first. Then none and today decide, per observation, wha
 
 The rules the owner agreed to keep stay, whatever their cell. So does a rule no case touched: nothing shows it unneeded.
 
-Test one whole rewrite per round: three runs cannot show the effect of a single line. A gap of one run is noise, so report it, and spend a further round only on a loss of two or more runs against today. The editor works under `writing-for-agents` and leaves the description alone: these runs do not measure when a skill fires.
+Test one whole rewrite per round: three runs cannot show the effect of a single line. A gap of one run is noise, so report it, and spend a further round only on a loss of two or more runs against today, or on a decided change that new does not pass. The editor works under `writing-for-agents` and leaves the description alone: these runs do not measure when a skill fires.
 
 ## 4. Freeze and confirm
 

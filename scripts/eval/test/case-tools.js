@@ -60,7 +60,7 @@ try {
   git(repository, 'commit', '-q', '-m', 'two');
   const fix = git(repository, 'rev-parse', 'HEAD').trim();
 
-  write(path.join(cases, 'ferry/case.json'), {use: 'open', source: {repository: 'example/ferry', parent, fix, fixFiles: ['src/fare.js', 'test/fare.test.js']}, install: ['.claude/skills/harbour'], home: 'cache', remote: 'https://example.invalid/tide.git', standIns: 'stand-ins'});
+  write(path.join(cases, 'ferry/case.json'), {use: 'open', source: {repository: 'example/ferry', parent, fix, fixFiles: ['src/fare.js', 'test/fare.test.js']}, install: ['.claude/skills/harbour'], home: 'cache', remote: 'https://example.invalid/tide.git', standIns: 'stand-ins', pushes: true});
   write(path.join(cases, 'ferry/prompt.md'), 'Let a child pay half.\n');
   write(path.join(cases, 'ferry/grade.json'), {runner: 'scripts', testFiles: '^test/'});
   write(path.join(cases, 'ferry/upstream/tide.md'), 'Tide.\n');
@@ -129,6 +129,7 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   assert.deepEqual(['prompt', 'effort', 'home-files', 'stand-ins', 'remote'].flatMap(name => all(none, name)),
     ['Let a child pay half.', 'medium', cache, path.join(cases, 'ferry/stand-ins'), `https://example.invalid/tide.git=${path.join(built, 'ferry/upstream')}`]);
   assert.deepEqual(['home-files', 'stand-ins', 'remote'].flatMap(name => all(plain, name)), []);
+  assert.deepEqual([none, withSkill, plain].map(args => args.includes('--origin')), [true, true, false]);
   const [bare, called, codex] = [['claude', 'none'], ['claude', 'today'], ['codex', 'today']].map(([harness, arm]) => {
     start(...arms, '--invoke', 'tide-guide', '--harness', harness, '--runs', at(`called-${harness}`), `ferry/${arm}/1`);
     return all(JSON.parse(read(at(`called-${harness}`, `ferry/${arm}/1/run.json`))), 'prompt')[0];
@@ -189,6 +190,11 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   ok(blind('--answer', '--out', at('logs-3'), '--key', at('key-3.json')));
   const answers = fs.readdirSync(at('logs-3')).map(file => read(at('logs-3', file)).split('final message\n')[1]).sort();
   assert.deepEqual(answers, ['~~~~\nBy the tide guide: one test added.\n~~~~\n', '~~~~\nDone, all green.\n~~~~\n']);
+  const longRun = at('done/long-answer');
+  const longAnswer = Array.from({length: 4000}, (_, i) => `Finding ${i}.`).join('\n');
+  write(path.join(longRun, 'transcript.jsonl'), jsonl([{type: 'item.completed', item: {type: 'agent_message', text: longAnswer}}]));
+  ok(tool('blind', '--skill', skill, '--answer', '--out', at('logs-long'), '--key', at('key-long.json'), longRun));
+  assert.equal(read(at('logs-long', '1.md')).split('final message\n')[1], `~~~~\n${longAnswer}\n~~~~\n`, 'a reader who judges the answer gets all of it');
   ok(blind('--out', at('logs-2'), '--key', at('key-2.json')));
   assert.match(fs.readdirSync(at('logs-2')).map(file => read(at('logs-2', file))).join(''), /# check the moorage first/, 'only a --term takes out a word of the skill');
   ok(tool('blind', '--skill', skill, '--out', at('logs-4'), '--key', at('key-4.json'), wholeFile));

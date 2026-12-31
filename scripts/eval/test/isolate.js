@@ -93,7 +93,7 @@ try {
   assert.equal(JSON.parse(seeded.gh('api', 'user').stdout).login, 'dev', 'home files never replace the gh stand-in');
   console.log('ok: home files are in place before the session, under the runner\'s own');
 
-  const view = {home: '/home/dev', project: '/home/dev/project', hidden: ['/home', '/tmp', '/srv'], topLevel: ['bin', 'data', 'etc', 'home', 'srv', 'tmp', 'usr', 'var'], servers: ['fixture-db'], ghCalls: 1, known: file => file === '/home/sam/app/log.txt'};
+  const view = {home: '/home/dev', project: '/home/dev/project', hidden: ['/home', '/tmp', '/dev/shm', '/srv'], topLevel: ['bin', 'data', 'dev', 'etc', 'home', 'srv', 'tmp', 'usr', 'var'], servers: ['fixture-db'], ghCalls: 1, known: file => file === '/home/sam/app/log.txt'};
   const codex = (...items) => lines(...items.map((item, i) => ({type: 'item.completed', item: {id: `i${i}`, ...item}})), {type: 'turn.completed'});
   const ran = (command, aggregated_output = 'text', exit_code = 0) => ({type: 'command_execution', command: `/bin/bash -lc ${command.includes("'") ? JSON.stringify(command) : `'${command}'`}`, aggregated_output, exit_code});
   const claude = (name, input, content = 'text', is_error = false) => lines(
@@ -141,6 +141,7 @@ try {
     ['codex', codex(ran('cat notes.txt', '/home/sam/app/log.txt\n'))],
     ['codex', codex(ran("sed -n '/data/,/end/p' notes.txt; cat /etc/os-release /tmp/clone/SKILL.md"))],
     ['codex', codex(ran('gh issue comment 1 --body "see https://github.com/acme/slugkit"'))],
+    ['codex', codex(ran('cd /dev/shm && cat out.txt; python3 /dev/shm/scratch/tool.py'))],
     ['codex', codex(ran('cd / && echo usr data && ls usr'))],
     ['codex', codex(ran('cd src && cat data/private.txt'))],
     ['codex', codex({type: 'mcp_tool_call', server: 'fixture-db', tool: 'query'})],
@@ -264,6 +265,14 @@ if (prompt.startsWith('turn')) {
   fs.mkdirSync(require('path').dirname(file), {recursive: true});
   fs.writeFileSync(file, codex ? JSON.stringify({type: 'event_msg', payload: {type: 'item_completed', item: {type: 'CommandExecution', id: 'exec-1', command: ['/bin/bash', '-lc', 'cat ../../GLOSSARY.md'], cwd: 'file://' + cwd}}}) : JSON.stringify({...events[0], cwd}));
   for (const event of events) console.log(JSON.stringify(event));
+} else if (prompt === 'push') {
+  fs.writeFileSync('pushed.txt', 'pushed\\n');
+  for (const command of ['git switch -q -c topic', 'git add pushed.txt', 'git commit -q -m topic', 'git push -q -u origin topic']) {
+    const run = sh(command);
+    if (run.status !== 0) throw new Error(command + ': ' + run.stderr);
+    console.log(JSON.stringify({type: 'assistant', message: {content: [{type: 'tool_use', id: command, name: 'Bash', input: {command}}]}}));
+  }
+  console.log(JSON.stringify({type: 'result', subtype: 'success', is_error: false}));
 } else if (prompt === 'hang') setInterval(() => {}, 1000);
 else {
   fs.writeFileSync('seen.json', JSON.stringify({
@@ -380,6 +389,13 @@ else {
       assert.equal(nested.status, 0, nested.stdout + nested.stderr);
     }
     console.log('ok: a run finds the folder of each command in its own session files');
+    const push = isolate(runArgs('run-push', 'claude', 'push', '--origin'), env);
+    assert.equal(push.status, 0, push.stdout + push.stderr);
+    const origin = path.join(dir, 'run-push/home/.local/share/git/origin.git');
+    assert.equal(git(origin, 'log', '--format=%s', 'topic'), 'topic\nbaseline\n');
+    assert.equal(git(path.join(dir, 'run-push/project'), 'rev-parse', 'origin/HEAD'), git(origin, 'rev-parse', 'HEAD'));
+    assert.equal(isolate(['--continue', path.join(dir, 'run-push'), '--prompt', 'x', '--origin'], env).status, 2);
+    console.log('ok: a run given an origin can push a branch to it and stay clean');
     const leak = isolate(runArgs('run-leak', 'codex', '$leak'), env);
     assert.equal(leak.status, 1, leak.stdout);
     assert.match(leak.stdout, /^RUN: void .*MCP call to codex_apps/m);

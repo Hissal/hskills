@@ -354,7 +354,7 @@ module.exports = [
   { name: 'in CI a clean change passes', base: project, run: { args: ['--ci', '--base', 'trunk'] }, exit: 0, violations: [], out: [/clean/] },
 
   { name: 'a finding closes with what to do about it', base: project, work: { 'src/new.js': lines('// @ts-ignore') },
-    exit: 3, out: [/proper fix/, /## Floor findings/, /owner/], absent: ['floor exception', DATA, 'Fix the change'] },
+    exit: 3, out: [/proper fix/, /## Floor findings/, /may share one entry/, /owner/], absent: ['floor exception', DATA, 'Fix the change'] },
   { name: 'a violation alone closes with no word on findings', base: project, work: { 'test/app.test.js': test.replace("test('adds'", "test.only('adds'") },
     exit: 1, out: [/Fix the change/], absent: ['## Floor findings', 'floor exception', DATA] },
 

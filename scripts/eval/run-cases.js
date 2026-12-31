@@ -33,6 +33,7 @@ function command(id, options, arms, homes) {
     ...skills.flatMap(skill => ['--skill', skill]), ...(home ? ['--home-files', home] : []),
     ...(recipe.standIns ? ['--stand-ins', path.join(folder, recipe.standIns)] : []),
     ...(recipe.remote ? ['--remote', `${recipe.remote}=${path.join(built, 'upstream')}`] : []),
+    ...(recipe.pushes ? ['--origin'] : []),
     ...(options['harness-bin'] ? ['--harness-bin', options['harness-bin']] : [])];
 }
 

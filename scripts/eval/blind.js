@@ -96,7 +96,7 @@ function log(run, clean, withAnswer) {
       }
     }
   }
-  if (withAnswer) steps.push({text: `final message\n${show(answer, 24000)}`});
+  if (withAnswer) steps.push({text: `final message\n${show(answer, Infinity)}`});
   return steps.map(({text}, i) => `## ${i + 1}: ${text}\n`).join('\n');
 }
 

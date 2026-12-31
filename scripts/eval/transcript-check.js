@@ -206,7 +206,7 @@ function check(harness, text, view) {
   const outside = file => {
     if (!view.topLevel.includes(file.split('/')[1])) return false;
     if (SYSTEM.test(file) && !view.hidden.some(folder => under(file, folder))) return path.basename(file) === 'SKILL.md';
-    return !under(file, view.home) && !under(file, '/tmp');
+    return ![view.home, '/tmp', '/dev/shm'].some(folder => under(file, folder));
   };
   const searchRoot = file => [view.home, ...view.hidden].some(folder => under(folder, file));
   const listed = output => {

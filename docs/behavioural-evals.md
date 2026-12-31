@@ -132,7 +132,7 @@ for a session it cannot launch:
   found: another session's scratch copy, the owner's own skill, this repo's
   source ([#140](https://github.com/Hissal/hskills/issues/140)). The session
   runs in a mount namespace (`unshare -Urm`) with empty tmpfs over the home
-  folders, `/tmp` and this repo, and only the harness, a scratch home and the
+  folders, `/tmp`, `/dev/shm` and this repo, and only the harness, a scratch home and the
   run's project bound back. Claude also gets `--setting-sources project`, so no
   user settings, skills or `CLAUDE.md` load, and
   `--settings '{"autoMemoryEnabled":false}'`, so no memory does.

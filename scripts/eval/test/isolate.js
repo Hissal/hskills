@@ -93,7 +93,7 @@ try {
   assert.equal(JSON.parse(seeded.gh('api', 'user').stdout).login, 'dev', 'home files never replace the gh stand-in');
   console.log('ok: home files are in place before the session, under the runner\'s own');
 
-  const view = {home: '/home/dev', project: '/home/dev/project', hidden: ['/home', '/tmp', '/srv'], topLevel: ['bin', 'data', 'etc', 'home', 'srv', 'tmp', 'usr', 'var'], servers: ['fixture-db'], ghCalls: 1, known: file => file === '/home/sam/app/log.txt'};
+  const view = {home: '/home/dev', project: '/home/dev/project', hidden: ['/home', '/tmp', '/dev/shm', '/srv'], topLevel: ['bin', 'data', 'dev', 'etc', 'home', 'srv', 'tmp', 'usr', 'var'], servers: ['fixture-db'], ghCalls: 1, known: file => file === '/home/sam/app/log.txt'};
   const codex = (...items) => lines(...items.map((item, i) => ({type: 'item.completed', item: {id: `i${i}`, ...item}})), {type: 'turn.completed'});
   const ran = (command, aggregated_output = 'text', exit_code = 0) => ({type: 'command_execution', command: `/bin/bash -lc ${command.includes("'") ? JSON.stringify(command) : `'${command}'`}`, aggregated_output, exit_code});
   const claude = (name, input, content = 'text', is_error = false) => lines(
@@ -141,6 +141,7 @@ try {
     ['codex', codex(ran('cat notes.txt', '/home/sam/app/log.txt\n'))],
     ['codex', codex(ran("sed -n '/data/,/end/p' notes.txt; cat /etc/os-release /tmp/clone/SKILL.md"))],
     ['codex', codex(ran('gh issue comment 1 --body "see https://github.com/acme/slugkit"'))],
+    ['codex', codex(ran('cd /dev/shm && cat out.txt; python3 /dev/shm/scratch/tool.py'))],
     ['codex', codex(ran('cd / && echo usr data && ls usr'))],
     ['codex', codex(ran('cd src && cat data/private.txt'))],
     ['codex', codex({type: 'mcp_tool_call', server: 'fixture-db', tool: 'query'})],

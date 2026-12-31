@@ -193,7 +193,7 @@
   "hissal.hskills/test-review": {
     "path": "skills/core/test-review",
     "requires": [
-      "hissal.hskills/reviewing"
+      "hissal.hskills/tdd"
     ]
   },
   "hissal.hskills/to-questionnaire": {

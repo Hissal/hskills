@@ -1,24 +1,27 @@
 ---
 name: test-review
-description: Report on the quality of existing tests, finding weak, cheating and missing tests.
+description: Report on the quality of existing tests, finding weak, cheating and missing tests, or clean them up into a pull request when asked.
 disable-model-invocation: true
 metadata:
   agent-skills-sync.schema: "1"
   agent-skills-sync.id: "hissal.hskills/test-review"
-  agent-skills-sync.requires: '["hissal.hskills/reviewing"]'
+  agent-skills-sync.requires: '["hissal.hskills/tdd"]'
   opencode/autoinvoke: "false"
 ---
 
 # Test review
 
-Judge whether the project's existing tests would catch the bugs they exist to catch, and report what you find. You read and report; the owner decides what changes. Your tool use is reading: project files, history, and reports the project already has. Deleting, editing or writing tests, and running tests, coverage, mutation tools or any other check, belong to other workflows; when one would settle a question, name it in the report as the owner's next step.
+Judge whether the project's tests would catch the mistakes they exist to catch. Both modes judge alike:
 
-Before doing any work, load reviewing (hissal.hskills/reviewing) and its needed
+- **Report**, the default: change no file and say what you found.
+- **Clean-up**, only when the user asks for one: work through to an open pull request without stopping to ask. The owner approves by merging it.
+
+Before doing any work, load testing (hissal.hskills/tdd) and its needed
 reference files through the installed skill listing. Begin work only after all
 requirements and needed references have loaded. If any cannot load, stop
 without partial work and print:
 
-Stopped: required skill reviewing (hissal.hskills/reviewing) could not be loaded
+Stopped: required skill testing (hissal.hskills/tdd) could not be loaded
 completely. Unavailable: <unloadable-material>. Ordinary installers such as
 `npx skills` do not install requirements; `agent-skills-sync` resolves them
 from this metadata. Install or repair the requirement, then retry.
@@ -27,149 +30,72 @@ Check only whether the required material loads; the installer verifies identity
 and content. Loading this requirement grants no permission to invoke a
 user-invoked workflow; wait for the human to invoke that workflow.
 
-## 1. Resolve and announce the scope
+## Scope
 
-Resolve the target through `reviewing`, which owns the precedence, the announcement and the [scope contract](../reviewing/references/SCOPE.md):
+Cover exactly what the user or your caller names. When they name nothing, a clean-up covers every test, and a report covers the pending work: the tests it changes and those that should cover the code it changes, or, with nothing pending, the modules changed most recently. For that choice, call the Skill tool with "reviewing" when it is installed. State the scope before you start.
 
-1. **The user's explicit scope.** A whole-codebase sweep is a valid scope: run it as asked, module by module, without steering toward a smaller one.
-2. **An exact scope your caller supplies.**
-3. **Pending work, local changes included.** The tests it adds or changes, and the tests that should cover the code it changes.
-4. **Nothing pending:** the [hotspot survey](../reviewing/references/HOTSPOTS.md). Review the selected modules' tests and the gaps around them.
+In a large project, split the reading between subagents as you see fit, worst areas first, and give each the rules under Judge and `testing`.
 
-This review's concern is tests. Pending work bears on it when it touches tests or code that tests cover or should cover. When none of it does (nothing in it is tested or testable, say a few assets or a version bump), offer the hotspot survey as `reviewing` describes, and wait for the owner's choice.
+## Judge
 
-Done when the scope is announced in `reviewing`'s shape.
+Hold every test in scope to the rules of `testing` and the project's own standards. Ask the project's listed pack guides for this stack's test idioms (skip markers, assertion forms, cheat patterns). Read each test with the code it exercises, and ask what would turn it red:
 
-## 2. Gather the yardsticks
+- **No mistake would.** Its assertion cannot fail, or is never reached or awaited.
+- **Something other than a mistake would**: a retune, a refactor, the clock, the test order, another machine. A test pins a tuned value whenever another sensible value would turn it red, whether the number sits in the assertion, in the setup or in a figure worked out from it.
+- **Only a crude mistake would.** It checks presence, type or count where the exact result is known.
 
-Gather these before judging any test. Standards and idioms are read now; tool reports are only located now, and read in step 3 after your own judgement:
+Two tests are duplicates only when the same mistakes turn both red. Separate boundaries, repeated setup and a round trip as the oracle are no faults.
 
-- **The project's standards**: every file that documents how code is written, including any project coding guide that project instructions point to. They apply to test files exactly as to production files.
-- **This stack's test idioms.** Ask the project's listed pack guides for this stack's test idioms (skip markers, assertion forms, cheat patterns).
-- **Coverage, if the project already has it.** Ask the project's listed pack guides for collecting test coverage for this stack, to find a report the project has already produced. Producing one is a check run, so a missing report stays missing.
-- **Mutation results, if the project already has them**: a mutation tool's report of changes it made to production code and which ones the tests failed to catch.
+**Protected contracts.** However slow, old or plain, the only independent check on something that reaches beyond the code it calls stays: a public interface, a protocol or file format, stored data and its migration, a security boundary, platform behaviour the project depends on, generated output something else consumes, or settings that load and values that stay in their valid range. Pinning a value someone may retune is not such a check.
 
-A pack lookup answers a question inside this review; it never starts test authoring or runs a check.
+**Cheats** turn a check green without making the behaviour work: a disabled or commented-out test, a test deleted while nothing else guards its behaviour, a loosened assertion, an expected value or snapshot rewritten to match the output without a reason, a swallowed failure, a retry until green, a sleep that waits out a race, a suppressed warning, a test-only branch in production code, a dependency pinned around the project's central versions. On a diff, compare with the base: a loosened assertion shows only beside the old one. A written reason makes a cheat a smaller finding, not none.
 
-Done when you know which standards files, idioms, coverage report and mutation results (or none) the review uses, with the reports located but not yet read.
+**Dead mocks.** Follow each mock, stub and fake along the path its test runs. One that is never called, is replaced by a later setup, or returns and records nothing an assertion depends on misleads the reader, most of all when the test seems to cover a path only because of it.
 
-## 3. Judge the tests
+**Gaps.** Ask which wrong changes to the code every test would still pass, and which tests the project's own rules ask for that nobody wrote. The first kind counts only when you can name the mistake and who would notice it.
 
-For every test in scope, read the test and the production code it exercises, then hold it against each yardstick below. Form your own judgement of each test first. Then read the coverage and mutation reports from step 2 and any existing test results, under `reviewing`'s evidence rules; a report stale against the snapshot or missing files counts as degraded.
+**Coverage and mutation reports** the project already has say where to look. Read them after judging for yourself, and discount what is older than the code. Ask the project's listed pack guides for collecting test coverage for this stack, to find the report.
 
-Done when every test in scope has been held against every section of this step, and every gap you report names its bug.
+- Coverage: start with complex, consequential code that few tests run. A line that runs with no assertion depending on it is untested, and no percentage is a goal.
+- Mutation: a survivor is a gap only when a caller would notice the change and it is no retune. Call it equivalent only after failing to build an input that tells the versions apart. A mutant that timed out or crashed proves nothing, and one no test ran is a coverage gap.
 
-### Standards
+Done when every test in scope is marked keep, repair, delete or unsure.
 
-Naming, structure, duplication, magic values and every other rule the project documents apply to tests as written. A test that breaks a documented rule is a finding under that rule, quoted. Tooling-enforced rules are the tooling's job; skip them.
+## Report
 
-### Anti-patterns
+Open with the verdict, and say so plainly when the tests are good. Then, worst first by the bug let through:
 
-Look for each of these, in this order of how much false confidence it buys:
+- one finding per cause: a quoted line, every test it hits with its file and line, what is wrong, and whether to repair or delete;
+- the gaps;
+- the tests to leave alone;
+- what you could not settle, and what would settle it;
+- problems you noticed outside the scope, briefly.
 
-- **Passes whatever the code does.** No assertion; an assertion that cannot fail (comparing a value with itself, asserting a constant, checking only that no error was raised); an asynchronous assertion that is never awaited, so the test ends first; a failure caught and discarded inside the test; a test that only executes code to touch coverage.
-- **Proves itself, not the code.** The expected value is computed the way the code computes it, or a mock or fixture supplies the very result the code under test should produce.
-- **Vacuous by construction.** A guard, filter or loop excludes the case the test names, so the assertion never sees it; a loop over an empty collection.
-- **Fails or passes for reasons other than the behaviour.** Fixed sleeps standing in for a condition; dependence on test order, shared mutable state, the clock, randomness, the network or the machine.
-- **Coupled to the implementation.** Mocks internal collaborators, inspects private state, verifies calls the outcome does not depend on, or reaches past the interface through a side channel; it breaks on a behaviour-preserving refactor.
-- **Weak oracle.** Asserts presence, type or count where the behaviour is a value: "not null", "has 3 items", "contains", where the exact result is known.
-- **Hard to maintain.** One test checking several unrelated behaviours; a name that does not say what behaviour is expected; setup so large the behaviour under test is lost; copy-pasted tests that differ in one value, or in none.
+## Clean up
 
-### Cheating
+- **Repair** a test that guards something real but is written badly.
+- **Delete** a test that breaks the rules and guards nothing that another test does not. Its history can show what it guards: one added with a bug fix guards against that bug.
+- **Unsure?** Plant the mistake it might catch and run the tests. Keep the test when that does not settle it, and list it.
 
-A cheat makes a check go green without making the behaviour work. Judge it by that effect, whatever its form:
+Everything the old tests caught must still be caught. Where a deleted test caught a real mistake, plant that mistake and see another test go red.
 
-- **Disabled tests**: skip or ignore markers, an expected-failure marker, conditional compilation or a platform filter that leaves the test out, a commented-out test or assertion, a test deleted while its behaviour remains.
-- **Weakened assertions**: an exact expectation loosened (a value to "not null", equality to "contains", a tolerance widened), an expected value rewritten to match the current output with no reason given, a snapshot regenerated over a behaviour change, an assertion removed.
-- **Silenced failure**: an empty catch or a catch that only logs, in a test or in the code it exercises; a retry that runs a test until it passes.
-- **Silenced diagnostics**: compiler or analyser warnings suppressed in code, or turned off or downgraded in project configuration.
-- **Arbitrary delays** in tests, waiting out a race instead of waiting for the condition.
-- **Bypassed project controls**: a dependency version pinned locally against the project's central dependency management, a test-only branch in production code.
+When any test pinned a tuned value, finish by retuning the values the tests in scope still use, lower and higher, and run them. A test that turns red still pins one: repair it too.
 
-On a diff, compare with the base: a weakened assertion shows only beside the line it replaced, and `reviewing`'s rule to blame removed lines applies. A marker with a written reason and a linked issue is still reported, as a smaller finding, quoting the reason.
+Restore the code after each such run. Where the runs are slow or impossible, choose the doubts worth one; keep and list the rest.
 
-### Missing tests
+Change production code only to remove what a deleted test alone used, unless code outside the repository may use it. Leave a fault you find there unfixed and list it in the pull request.
 
-A missing test is reported only with the concrete bug it would catch: the input or sequence, the wrong result a plausible defect would produce, and who would see it. Rate it by that bug's consequence on the same scale as every other finding. A gap with no nameable bug is not a finding.
+Add tests only for the most serious gaps.
 
-### Changes the tests would still pass
+After the last edit, run the full test suite. Then open one pull request, or one per area when a single one would be too big to review, following the skill `pr` when it is installed. Its body holds:
 
-Ask of each behaviour in scope: which caller-visible changes to the production code would these tests still pass? Work through the plausible ones by reading: a wrong number that something else depends on (an exit code, a format version, a tax rate), a flipped or off-by-one condition, a removed guard, a dropped side effect, an early or default return, swapped arguments, an error path that goes quiet. A change some test would fail is caught. A change every test still passes is a finding: name the change, the line it would alter, the tests that would still pass and why (no assertion reaches it, the oracle is too weak, no input crosses that branch). Rate it by the bug it lets through.
+- every test you deleted or repaired, the two told apart, grouped by cause with one reason per group;
+- the tests you were unsure of, and why;
+- the gaps you left;
+- the result of the full run.
 
-Consider only changes a caller could observe; a behaviour-preserving refactor that no test notices is the tests doing their job. Reason it out from the code: applying a change and running the tests is a check run, so a change you cannot settle by reading goes in the declined-to-judge slot with the run that would settle it.
+Write "none" for an empty list.
 
-### Dead mocks
+## Hand back
 
-Trace every mock, stub and fake through the code path its test actually runs:
-
-- **Unreached**: the setup is never called on that path (an argument the code ignores, a branch the inputs never take).
-- **Ignored**: it is called, but nothing it returns or records reaches an assertion.
-- **Overridden or duplicated**: a later setup replaces it, or two set up the same thing.
-- **Incidental verification**: the test verifies a call the outcome does not depend on, coupling it to the implementation.
-
-A dead mock misleads the reader about what the test depends on, and can hide that the real collaborator is never exercised. Rate it by that: Low when the assertion still stands on independent ground, higher when the test only appears to cover a path because of the mock. A mock that supplies the result the code should produce is the proves-itself anti-pattern, not a dead mock.
-
-### Coverage
-
-Use coverage only from a report the project already has, and only after forming your own view. Check the report against the snapshot: a report older than the code under review is stale, and the review says so.
-
-- **Rank by risk.** Complex code with little coverage comes first: many branches or callers, consequential behaviour, few lines run by tests. Weigh complexity against coverage; compute no score.
-- **Covered is not tested.** A line a test runs without any assertion depending on it is covered and untested. Check the highest-ranked areas with the two analyses above.
-- **No targets.** A percentage is evidence of where to look, never a goal: report gaps by the bugs they would let through, and never recommend tests to reach a number.
-
-### Prune findings
-
-A finding that a test should be retired must clear the retention bar and carry a complete retirement card: read [pruning](references/PRUNING.md) before reporting one. Without a complete card, the test stays, and any doubt about its value is a declined-to-judge entry. Retiring a test is the owner's call; the review only makes the case.
-
-### Mutation results
-
-When the project already has mutation results for code in scope, read [mutation results](references/MUTATION.md) and triage their survivors. A survivor is a candidate, not yet a gap.
-
-## 4. Calibrate severity honestly
-
-Rate each finding on one scale:
-
-- **Critical**: the test would pass while the behaviour it claims to check is broken. Passes-whatever, proves-itself, vacuous and cheating findings start here.
-- **High**: the test misleads: it fails or passes for reasons other than the behaviour, or breaks on a behaviour-preserving change.
-- **Medium**: the test works but costs: a weak oracle that still catches the likely bugs, maintainability trouble, a broken project standard.
-- **Low**: a judgement call or a matter of taste.
-
-Then check the ratings:
-
-- **When in doubt, rate lower.** A rating is a claim; raise it only on a quoted consequence.
-- **One systemic finding, many instances.** When one cause repeats across tests, report it once and count its instances ("1 finding, 6 tests affected"), listing them.
-- **Gaps are not anti-patterns.** An ordinary missing case, a change the tests would still pass, a coverage gap or a mutation survivor is rated by the bug it lets through; it never inflates an anti-pattern's severity.
-- **Not findings:** separate tests for distinct boundaries (they are not duplicates); explicit setup repeated in each test (it isolates them); a round-trip check, such as encode then decode, used as the oracle (it is real evidence); a test of pure logic without mocks.
-- **Say when the tests are good.** If they are well written, say so first and plainly. Never inflate a finding to justify the review.
-
-## 5. Report
-
-`reviewing`'s evidence rules hold for every finding. Out-of-scope observations go in `reviewing`'s section.
-
-```md
-<scope announcement from step 1>
-
-**Verdict:** <one or two sentences: are these tests catching the bugs they exist to catch?>
-
-### Findings
-
-#### <Critical | High | Medium | Low>: <short title> (<standards | anti-pattern | cheating | missing test | survives a change | dead mock | coverage gap | prune | mutation survivor>)
-`<path>:<line>`: `<quoted line>`
-<What is wrong, and the concrete bug or regression it lets through.> <Instances, when systemic.>
-
-### Declined to judge
-- <what you could not tell, and what evidence would settle it>
-
-### Out-of-scope observations
-<reviewing's format>
-
-**Totals:** <N> findings: <N> Critical, <N> High, <N> Medium, <N> Low. <Tool inputs used, and any that degraded.>
-```
-
-With zero findings, report the verdict, the tests read, and the totals.
-
-## Handback
-
-When the review found a recurring or consequential quality requirement with evidence behind it, one that only an enforceable check would hold (skip markers keep appearing, say), offer `/constraints`, naming the requirement and the gap a check would close. When the owner chooses to defer or transfer concrete review work whose evidence would be costly to rebuild, offer `/handoff`; not every unfixed finding qualifies, and nothing already in the tracker is recorded again. Offer nothing else by default; the owner chooses what happens next.
-
-Run for a caller, make no offer: return the evidenced check need or the work to transfer with your findings, and the caller decides what to offer the owner.
+Offer `/constraints` when a problem keeps coming back that only an enforced check would stop, and `/handoff` when the owner defers work whose evidence would be costly to rebuild. When you run for a caller, return the need instead of the offer.

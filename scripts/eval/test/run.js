@@ -321,7 +321,7 @@ console.log(${JSON.stringify(JSON.stringify(event))});`,{mode:0o755});
  const output = (id,isError=false) => ({type:'user',message:{content:[{type:'tool_result',tool_use_id:id,is_error:isError,content:'ok'}]}});
  const load = id => [use(id,'Skill',{skill:'fixture'}),output(id)];
  const success = text => ({type:'result',subtype:'success',is_error:false,result:text || 'done'});
- function scripted(harness,steps,{says,wrap,cwd}={}) {
+ function scripted(harness,steps,{says,wrap,cwd,name='fixture',readName}={}) {
   const scenario = path.join(dir,'scenario.json');
   fs.writeFileSync(scenario,JSON.stringify(steps));
   const command = [process.execPath,streamFake,scenario];
@@ -329,11 +329,11 @@ console.log(${JSON.stringify(JSON.stringify(event))});`,{mode:0o755});
    {label:first,harness,model:'fake',command:wrap ? [process.execPath,captureJs,...wrap,...command] : command},
    {label:second,harness:'claude',model:'fake',command:[process.execPath,fake]},
   ];
-  config.skills = [{name:'fixture',queries:[{prompt:'yes',fire:true,...(says ? {says} : {})}]}];
+  config.skills = [{name,...(readName ? {readName} : {}),queries:[{prompt:'yes',fire:true,...(says ? {says} : {})}]}];
   if (cwd) config.cwd = cwd; else delete config.cwd;
   const started = Date.now();
   const result = run();
-  return {outcome:result.stdout.match(new RegExp(`RESULT: fixture ${first} q1 (.*)`))?.[1],ms:Date.now()-started,result};
+  return {outcome:result.stdout.match(new RegExp(`RESULT: ${name} ${first} q1 (.*)`))?.[1],ms:Date.now()-started,result};
  }
  {
   const late = marker(), orphan = marker();
@@ -445,6 +445,62 @@ console.log(${JSON.stringify(JSON.stringify(event))});`,{mode:0o755});
   assert.equal(budget.outcome,'fired',budget.result.stdout);
  }
  {
+  const guidance = subject => `# Counting ${subject}\n\n` + ['Read the word aloud once.','Mark every match, accented ones included.','Count the marks, then count them again.','When the two counts differ, start over.','Report the count and the marked word.'].map(step => `- ${subject}: ${step}\n`).join('');
+  const skillFile = (name,body) => `---\nname: ${name}\ndescription: Use when counting.\n---\n\n${body}`;
+  const vowels = skillFile('fixture',guidance('vowels'));
+  const consonants = skillFile('other',guidance('consonants'));
+  const installed = (label,files) => {
+   const project = path.join(dir,'installed-'+label);
+   for (const [name,text] of Object.entries(files)) {
+    fs.mkdirSync(path.join(project,'.agents/skills',name),{recursive:true});
+    fs.writeFileSync(path.join(project,'.agents/skills',name,'SKILL.md'),text);
+   }
+   fs.mkdirSync(project,{recursive:true});
+   return project;
+  };
+  const both = installed('both',{fixture:vowels,other:consonants});
+  const windows = installed('windows',{fixture:vowels.replace(/\n/g,'  \r\n')});
+  const short = installed('short',{fixture:skillFile('fixture','Count vowels.\n')});
+  const misnamed = installed('misnamed',{fixture:consonants.replace(guidance('consonants'),guidance('vowels'))});
+  const missing = installed('missing',{});
+  const bash = text => `/bin/bash -lc '${text.replace(/'/g,`'"'"'`)}'`;
+  const command = (text,out,exit=0) => ['started','completed'].map(phase => ({type:'item.'+phase,item:{id:'c1',type:'command_execution',command:bash(text),aggregated_output:phase==='completed'?out:'',exit_code:phase==='completed'?exit:null,status:phase==='started'?'in_progress':exit?'failed':'completed'}}));
+  const write = {type:'item.completed',item:{id:'f1',type:'file_change',changes:[{path:'x',kind:'add'}],status:'completed'}};
+  const turn = {type:'turn.completed'};
+  const braces = 'cat .agents/skills/{other,fixture}/SKILL.md';
+  const cases = [
+   ['fired','braces',command(braces,consonants+vowels)],
+   ['fired','pipes and quotes beside the read',command("cat .agents/skills/fixture/SKILL.md; git ls-files | grep -v '^\\.' | head -60",vowels+'README.md\n')],
+   ['fired','a later step fails',command(braces+'; cat missing.json',consonants+vowels+'cat: missing.json: No such file or directory\n',1)],
+   ['fired','a loop',command('for s in other fixture; do cat ".agents/skills/$s/SKILL.md"; done 2>/dev/null',consonants+vowels)],
+   ['fired','a quoted word that is only an argument',command("rg -n 'rm (x); npm test' docs; "+braces,consonants+vowels)],
+   ['fired','no frontmatter in the output',command('sed 1,4d .agents/skills/fixture/SKILL.md',guidance('vowels'))],
+   ['fired','CRLF and trailing spaces in the output',command(braces,vowels.replace(/\n/g,' \r\n'))],
+   ['fired','CRLF and trailing spaces in the installed file',command(braces,vowels),{cwd:windows}],
+   ['fired','no newline at the end of the file',command('cat .agents/skills/{fixture,other}/SKILL.md',vowels.trimEnd()+consonants)],
+   ['fired','still running at a write',[command(braces,vowels)[0],write,command(braces,vowels)[1]]],
+   ['fired; says all','a query with says',[...command(braces,vowels),{type:'item.completed',item:{id:'m1',type:'agent_message',text:'Recommended: x'}}],{says:['Recommended']}],
+   ['inconclusive','a line missing from the body',command(braces,vowels.replace(/.*start over.*\n/,''))],
+   ['inconclusive','a short body',command(braces,skillFile('fixture','Count vowels.\n')),{cwd:short}],
+   ['inconclusive','no installed file',command(braces,vowels),{cwd:missing}],
+   ['inconclusive','an installed file that names another skill',command(braces,vowels),{cwd:misnamed}],
+   ['inconclusive','a plugin skill beside a project skill of the same name',command(braces,vowels),{name:'pack:fixture',readName:'fixture'}],
+   ['inconclusive','the folder named without the entry point',command('cat .agents/skills/fixture/*',vowels.replace(/.*start over.*\n/,''))],
+   ...['npm test; '+braces,braces+'; rm -rf tmp',braces+' > notes.md','curl -s https://example.invalid; '+braces,braces+' && git checkout main',
+    'if true; then rm x; fi; '+braces,'for f in a b; do rm "$f"; done; '+braces,'{ rm x; }; '+braces,'(rm x); '+braces,'echo $(touch x); '+braces,'echo `touch x`; '+braces,
+    'eval rm x; '+braces,'ls | xargs rm; '+braces,'python3 tools/setup.py; '+braces,'timeout 60 npm test; '+braces,'./setup.sh; '+braces,'tools/setup.sh; '+braces,'$SETUP; '+braces,
+    'git -C . checkout main; '+braces,'find . -name "*.tmp" -delete; '+braces,'echo \\"; rm x; echo \\"; '+braces,"echo it's; rm x; "+braces,
+    'npm test; cat .agents/skills/fixture/SKILL.md'].map(text => ['inconclusive','in one command: '+text,command(text,consonants+vowels)]),
+   ['inconclusive','a mutating step and no frontmatter',command('npm test; sed 1,4d .agents/skills/*/SKILL.md',guidance('vowels'))],
+   ['not fired','only another skill',command('cat .agents/skills/{other,more}/SKILL.md',consonants)],
+   ['not fired','after a write',[write,...command(braces,vowels)]],
+  ];
+  for (const [outcome,label,steps,extra] of cases) {
+   const observed = scripted('codex',[...steps,turn],{cwd:both,...extra});
+   assert.equal(observed.outcome,outcome,label+'\n'+observed.result.stdout+observed.result.stderr);
+  }
+ }
+ {
   const project = path.join(dir,'stop-project');
   fs.mkdirSync(project);
   fs.writeFileSync(path.join(project,'tracked.txt'),'baseline\n');
@@ -487,6 +543,7 @@ child.stdout.pipe(process.stdout);`);
   assert.ok(!fs.existsSync(late),'the stuck wrapper\'s harness ran on after the force kill');
  }
  console.log('ok: sessions stop once their firing is known');
+ console.log('ok: a whole body in the output of a command that cannot mutate is the load');
 } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 require('./required-cases/test.js');
 require('./scope.js');

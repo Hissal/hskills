@@ -38,11 +38,13 @@ function plainRead(command, readName) {
   return steps.some(step => reader.test(step) && step.split(/\s+/).slice(1).some(arg => slashed(arg.replace(/['"]/g, '')).endsWith('/skills/' + readName + '/SKILL.md'))) &&
     steps.every(step => reader.test(step) || readOnlyStep(step));
 }
-const HIDES = /^(?:if|then|else|elif|fi|for|while|until|do|done|case|esac|function|select|!|\[\[|exit|return|sudo|env|time|nohup|command|eval|exec|source|\.|xargs|bash|sh|zsh|pwsh|powershell|cmd|invoke-expression|iex|node|deno|python3?|py|ruby|perl|php)$/i;
+const CONTROL = /^(?:if|then|else|elif|fi|for|while|until|do|done|case|esac|function|select|!|\[\[|exit|return)$/i;
+const RUNS = /^(?:sudo|env|time|nohup|command|eval|exec|source|\.|xargs|bash|sh|zsh|pwsh|powershell|cmd|invoke-expression|iex|node|deno|python3?|py|ruby|perl|php)$/i;
+function programOf(word) { return word.split(/[\\/]/).pop().toLowerCase().replace(/\.(?:exe|cmd|bat|ps1)$/, ''); }
 function readOnlyStep(step) {
   const words = step.trim().split(/\s+/);
-  const program = words[0].split(/[\\/]/).pop().toLowerCase().replace(/\.(?:exe|cmd|bat|ps1)$/, '');
-  return !/[|&<>$`()'"\\{}]/.test(step) && !HIDES.test(program) && !words[0].includes('=') && !(SUBCOMMANDS[program] && /^-/.test(words[1] || '')) && !mutating(step);
+  const program = programOf(words[0]);
+  return !/[|&<>$`()'"\\{}]/.test(step) && !CONTROL.test(program) && !RUNS.test(program) && !words[0].includes('=') && !(SUBCOMMANDS[program] && /^-/.test(words[1] || '')) && !mutating(step);
 }
 const BUDGET = 24;
 const SETTLE_MS = 2000;
@@ -68,25 +70,42 @@ function script(command) {
   if (words?.length === 3 && /^(?:bash|sh|zsh)$/.test(words[0].split(/[\\/]/).pop()) && /^-l?c$|^-cl$/.test(words[1])) return words[2];
   return powershellScript(command) ?? command;
 }
-function mutating(text) {
+function unquoted(text) {
   let plain = '';
   let quote = '';
   for (const c of text) {
-    if (quote) { if (c === quote) quote = ''; else plain += /[\s;&|<>]/.test(c) ? '_' : c; }
+    if (quote) { if (c === quote) quote = ''; else plain += /[\s;&|<>(){}]/.test(c) ? '_' : c; }
     else if (c === '"' || c === "'") quote = c;
     else plain += c;
   }
-  for (const segment of plain.split(/[;&|\n]+/)) {
+  return {plain, open: quote !== ''};
+}
+function mutating(text) {
+  for (const segment of unquoted(text).plain.split(/[;&|\n]+/)) {
     for (const target of segment.matchAll(/>+\s*([^\s&>]*)/g)) if (target[1] && !NULL_TARGET.test(target[1])) return true;
     const words = segment.trim().split(/\s+/).filter(word => !/^\w+=/.test(word));
     while (['sudo', 'env', 'time', 'nohup', 'command'].includes(words[0])) words.shift();
     if (!words.length) continue;
-    const program = words[0].split(/[\\/]/).pop().toLowerCase().replace(/\.(?:exe|cmd|bat|ps1)$/, '');
+    const program = programOf(words[0]);
     if (MUTATING.has(program) || SUBCOMMANDS[program]?.test(words[1] || '')) return true;
     if (['sed', 'perl'].includes(program) && words.some(word => /^-[a-z]*i/.test(word))) return true;
     if (/^(?:python3?|py)$/.test(program) && words[1] === '-m' && /^(?:pip|pytest|venv|build|unittest)$/.test(words[2] || '')) return true;
   }
   return false;
+}
+const WRAPS = /^(?:timeout|nice|setsid|stdbuf)$/;
+const UNSEEN = /^(?:\$|\.\.?[\\/])|\.(?:sh|bash|js|py|rb|pl|ps1|cmd|bat)$/i;
+function mayMutate(text) {
+  const {plain, open} = unquoted(text);
+  if (open || /`|[$<>]\(|\\['"]/.test(text) || mutating(text)) return true;
+  return plain.split(/[;&|\n(){}]+/).some(segment => {
+    const words = segment.trim().split(/\s+/).filter(word => !/^\w+=/.test(word));
+    while (CONTROL.test(words[0])) words.shift();
+    if (!words[0]) return false;
+    const program = programOf(words[0]);
+    return UNSEEN.test(words[0]) || RUNS.test(program) || WRAPS.test(program) || mutating(words.join(' ')) ||
+      (SUBCOMMANDS[program] && /^-/.test(words[1] || '')) || (program === 'find' && words.some(word => /^-(?:delete|exec|execdir|ok|okdir)$/.test(word)));
+  });
 }
 const CLAUDE_WRITES = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 function stops(harness, call) {
@@ -101,9 +120,20 @@ function stops(harness, call) {
   }
   return false;
 }
-// A running command that may read the skill without spelling its folder.
 const MAY_READ = /\bskills\b|SKILL\.md/i;
-function observer(harness, skill, says) {
+const DISTINCTIVE = 200;
+function normalized(text) { return text.split(/\r?\n/).map(line => line.trimEnd()).join('\n'); }
+function installedBody(cwd, skill) {
+  if (skill.name.includes(':')) return null;
+  const readName = skill.readName || skill.name;
+  let text;
+  try { text = fs.readFileSync(path.join(cwd, '.agents', 'skills', readName, 'SKILL.md'), 'utf8'); } catch { return null; }
+  const [, frontmatter, rest] = normalized(text).match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
+  if (!frontmatter?.split('\n').includes('name: ' + readName)) return null;
+  const body = rest.replace(/^\n+/, '').trimEnd();
+  return body.length >= DISTINCTIVE ? body : null;
+}
+function observer(harness, skill, says, body) {
   const readName = skill.readName || skill.name;
   const folder = '/skills/' + readName + '/';
   const state = {outcome: '', pending: null, fired: false, complete: false, answer: ''};
@@ -157,14 +187,15 @@ function observer(harness, skill, says) {
         if (!names) other(index, stops(harness, item), batch);
         if (e.type === 'item.completed' && item.type === 'command_execution') {
           reading.delete(item.id);
-          const shown = outputNames(item.aggregated_output, readName);
-          // The shell can build the path (braces, a variable), so the output alone may show the read.
-          if (!names && shown && !state.fired) return finish('inconclusive');
-          if (item.status !== 'completed' || item.exit_code !== 0) { if (names) return finish('inconclusive'); }
-          else if (plainRead(item.command || '', readName) && shown) {
+          const output = item.aggregated_output || '';
+          const shown = outputNames(output, readName);
+          const whole = body !== null && ('\n' + normalized(output)).includes('\n' + body);
+          const succeeded = item.status === 'completed' && item.exit_code === 0;
+          if ((whole && !mayMutate(script(item.command || ''))) || (shown && succeeded && plainRead(item.command || '', readName))) {
             state.fired = true;
             if (!says) return finish('fired');
-          } else if (mentions.includes(folder + 'SKILL.md')) return finish('inconclusive');
+          } else if ((shown || whole) && !state.fired) return finish('inconclusive');
+          else if (names && (!succeeded || mentions.includes(folder + 'SKILL.md'))) return finish('inconclusive');
         }
       }
     }
@@ -196,7 +227,7 @@ function observer(harness, skill, says) {
   return {state, line, settle, result};
 }
 function outputNames(output, readName) {
-  const lines = (output || '').split(/\r?\n/);
+  const lines = output.split(/\r?\n/);
   return lines.includes('---') && lines.includes('name: ' + readName);
 }
 function killTree(child, signal = 'SIGTERM') {
@@ -319,6 +350,7 @@ async function main() {
       if (!Array.isArray(says) || !says.length || says.some(t=>typeof t !== 'string' || !t)) throw new Error(`no says for ${m.harness}: give an array of answer texts or one per harness`);
     }
   }
+  const cwd = path.resolve(path.dirname(file), config.cwd || '.');
   let failed = false;
   let uncertain = false;
   for (const skill of config.skills) {
@@ -330,8 +362,8 @@ async function main() {
         for (let n=0; n<repeat; n++) {
           const command = model.command || [model.harness];
           const says = forHarness(query.says,model.harness);
-          const watch = observer(model.harness,skill,says);
-          const run = await runSession([...command, ...flags(model,forHarness(query.prompt,model.harness))], path.resolve(path.dirname(file), config.cwd || '.'), watch, !says);
+          const watch = observer(model.harness,skill,says,installedBody(cwd,skill));
+          const run = await runSession([...command, ...flags(model,forHarness(query.prompt,model.harness))], cwd, watch, !says);
           if (interrupted) throw new Error('interrupted');
           observations.push(watch.result(run));
         }

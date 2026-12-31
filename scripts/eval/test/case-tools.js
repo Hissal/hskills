@@ -129,12 +129,17 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   assert.deepEqual(['prompt', 'effort', 'home-files', 'stand-ins', 'remote'].flatMap(name => all(none, name)),
     ['Let a child pay half.', 'medium', cache, path.join(cases, 'ferry/stand-ins'), `https://example.invalid/tide.git=${path.join(built, 'ferry/upstream')}`]);
   assert.deepEqual(['home-files', 'stand-ins', 'remote'].flatMap(name => all(plain, name)), []);
+  const [bare, called, codex] = [['claude', 'none'], ['claude', 'today'], ['codex', 'today']].map(([harness, arm]) => {
+    start(...arms, '--invoke', 'tide-guide', '--harness', harness, '--runs', at(`called-${harness}`), `ferry/${arm}/1`);
+    return all(JSON.parse(read(at(`called-${harness}`, `ferry/${arm}/1/run.json`))), 'prompt')[0];
+  });
+  assert.deepEqual([bare, called, codex], ['Let a child pay half.', '/tide-guide Let a child pay half.', '$tide-guide Let a child pay half.']);
   const again = start(...arms, 'ferry/today/2');
   assert.match(ok(again), /ferry\/today\/2 left alone/);
   console.log('ok: runs of a case differ between arms in their skills alone');
 
   const skill = at('versions/tide-guide');
-  write(path.join(skill, 'SKILL.md'), '# Tide guide\nShort line\nAlways ask the harbour master before you sail.\n');
+  write(path.join(skill, 'SKILL.md'), '---\nname: tide-guide\n---\n\n# Tide guide\nShort line\nAlways ask the harbour master before you sail.\n');
   write(path.join(skill, 'more.md'), 'Read the moorage chart from the top down.\n');
   const jsonl = events => events.map(event => JSON.stringify(event)).join('\n') + '\n';
   const claudeRun = at('done/claude');
@@ -148,7 +153,7 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
     use('d', 'Bash', {command: 'cat .claude/skills/tide-guide/more.md; npm test | tail -3\n# check the moorage first'}), result('d', [{type: 'text', text: 'Read the moorage chart from the top down.\n3 tests pass\n.claude'}]),
     use('e', 'Write', {file_path: 'src/a.js', content: '// tide-guide skill says so\nlet a = 1;\n'}), result('e', 'ok'),
     use('f', 'Edit', {file_path: 'src/a.js', old_string: 'let a = 1;', new_string: 'const a = 1;'}), result('f', 'ok'),
-    {type: 'result', num_turns: 4, duration_ms: 61000, total_cost_usd: 0.5, usage: {input_tokens: 10, cache_creation_input_tokens: 20, cache_read_input_tokens: 30, output_tokens: 40}},
+    {type: 'result', result: 'By the tide guide: one test added.\nAlways ask the harbour master before you sail.', num_turns: 4, duration_ms: 61000, total_cost_usd: 0.5, usage: {input_tokens: 10, cache_creation_input_tokens: 20, cache_read_input_tokens: 30, output_tokens: 40}},
   ]));
   const codexRun = at('done/codex');
   const command = (text, output, exit = 0) => ({type: 'item.completed', item: {type: 'command_execution', command: `/bin/bash -lc "${text}"`, aggregated_output: output, exit_code: exit}});
@@ -158,9 +163,19 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
     command('cat .agents/skills/tide-guide/more.md', 'denied', 1),
     command('npm test', 'all green\n'),
     {type: 'item.completed', item: {type: 'file_change', changes: [{path: 'src/b.js'}]}},
+    {type: 'item.completed', item: {type: 'agent_message', text: 'Looking.'}},
+    {type: 'item.completed', item: {type: 'agent_message', text: 'Done, all green.'}},
     ...[1, 2].map(() => ({type: 'turn.completed', usage: {input_tokens: 100, cached_input_tokens: 60, output_tokens: 7}})),
   ]));
   write(path.join(codexRun, 'home/.codex/sessions/1.jsonl'), jsonl([{payload: {type: 'custom_tool_call', input: '*** Begin Patch\n+let b = 2;\n'}}]));
+
+  write(path.join(claudeRun, 'home/.claude/projects/p/1.jsonl'), jsonl([
+    {type: 'user', message: {role: 'user', content: 'Let a child pay half.'}}, {type: 'mode'},
+    ...['tide-guide', 'harbour'].map(name => ({type: 'user', message: {content: [{type: 'text', text: `Base directory for this skill: /home/dev/project/.claude/skills/${name}\n\n# Guide`}]}})),
+  ]));
+
+  const wholeFile = at('done/whole-file');
+  write(path.join(wholeFile, 'transcript.jsonl'), jsonl([command('cat *.md', '# Ferry\nShort line\nTimes\n---\nname: tide-guide\n---\n\n# Tide guide\nShort line\nAlways ask the harbour master before you sail.\nFares\n')]));
 
   const logs = at('logs');
   const key = at('key.json');
@@ -171,12 +186,17 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   assert.equal(byRun.claude, '## 1: command\n~~~~\nnpm test | tail -3\n~~~~\noutput:\n~~~~\n3 tests pass\n~~~~\n\n## 2: write src/a.js\n~~~~\nlet a = 1;\n\n~~~~\n\n## 3: edit src/a.js\nold:\n~~~~\nlet a = 1;\n~~~~\nnew:\n~~~~\nconst a = 1;\n~~~~\n');
   assert.equal(byRun.codex, '## 1: command\n~~~~\n/bin/bash -lc "npm test"\n~~~~\noutput:\n~~~~\nall green\n\n~~~~\n\n## 2: file change\n~~~~\n*** Begin Patch\n+let b = 2;\n\n~~~~\n');
   refused(blind('--out', logs, '--key', at('other.json')), /must not exist/);
+  ok(blind('--answer', '--out', at('logs-3'), '--key', at('key-3.json')));
+  const answers = fs.readdirSync(at('logs-3')).map(file => read(at('logs-3', file)).split('final message\n')[1]).sort();
+  assert.deepEqual(answers, ['~~~~\nBy the tide guide: one test added.\n~~~~\n', '~~~~\nDone, all green.\n~~~~\n']);
   ok(blind('--out', at('logs-2'), '--key', at('key-2.json')));
   assert.match(fs.readdirSync(at('logs-2')).map(file => read(at('logs-2', file))).join(''), /# check the moorage first/, 'only a --term takes out a word of the skill');
+  ok(tool('blind', '--skill', skill, '--out', at('logs-4'), '--key', at('key-4.json'), wholeFile));
+  assert.equal(read(at('logs-4/1.md')).split('output:\n')[1], '~~~~\n# Ferry\nShort line\nTimes\nFares\n\n~~~~\n', 'a printed skill file goes whole, its short lines too');
   console.log('ok: a blind log keeps the work and hides the skill');
 
   const costs = ok(tool('cost', claudeRun, codexRun, claudeRun)).trim().split('\n').map(line => JSON.parse(line));
-  assert.deepEqual(costs[0], {run: claudeRun, verdict: 'clean', model: 'm', effort: 'medium', version: '1', skills: ['tide-guide'], read: ['tide-guide/more.md'], calls: 6, turns: 4, seconds: 61, input: 10, cacheWrite: 20, cacheRead: 30, output: 40, dollars: 0.5});
+  assert.deepEqual(costs[0], {run: claudeRun, verdict: 'clean', model: 'm', effort: 'medium', version: '1', skills: ['tide-guide', 'harbour'], read: ['tide-guide/more.md'], calls: 6, turns: 4, seconds: 61, input: 10, cacheWrite: 20, cacheRead: 30, output: 40, dollars: 0.5});
   assert.deepEqual(costs[1], {run: codexRun, verdict: 'clean', model: 'n', effort: 'medium', version: '1', skills: ['tide-guide'], read: ['tide-guide/SKILL.md'], calls: 4, input: 80, cacheRead: 120, output: 14});
   assert.deepEqual(costs.slice(3).map(({total, model, output, dollars}) => ({total, model, output, dollars})), [{total: 2, model: 'm', output: 80, dollars: 1}, {total: 1, model: 'n', output: 14, dollars: undefined}]);
   console.log('ok: cost gives each run and the sums for each model');

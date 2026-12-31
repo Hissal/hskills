@@ -2,12 +2,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-function parse(args, {single = [], repeated = []}) {
+function parse(args, {single = [], repeated = [], flags = []}) {
   const options = Object.fromEntries(repeated.map(name => [name, []]));
   const rest = [];
   for (let i = 0; i < args.length; i++) {
     if (!args[i].startsWith('--')) { rest.push(args[i]); continue; }
     const name = args[i].slice(2);
+    if (flags.includes(name)) { options[name] = true; continue; }
     if (![...single, ...repeated].includes(name)) throw new Error(`unknown option ${args[i]}; see --help`);
     const value = args[++i];
     if (!value) throw new Error(`--${name} needs a value`);

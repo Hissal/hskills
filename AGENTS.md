@@ -20,6 +20,10 @@ Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain
 
 When writing or reviewing code, read the coding guidance in [`skills/core/setup-project/code-comments.md`](skills/core/setup-project/code-comments.md). The sample projects under `scripts/eval/behaviour/fixture/` are test data, which it does not cover.
 
+### Evaluating a skill
+
+To evaluate or trim a skill when the user asks for it, follow [`.claude/skills/skill-eval/SKILL.md`](.claude/skills/skill-eval/SKILL.md). Claude Code lists it as `/skill-eval`; it belongs to this repository and is not part of the collection.
+
 ### Collection maintenance
 
 Skill folders, frontmatter, references and the collection check: [Skill format](docs/skill-format.md). Run `node scripts/check/check.js`, `node scripts/check/test/run.js` and the security scan, `uv run scripts/security-scan/scan.py --base origin/main`, locally before every push; all three must pass there, rather than CI catching their failures. For a PR stack, run the three once before the push, on the top head, with the scan against `origin/main`; each PR's own CI then checks its head, and a PR claims no check result for a new head until its CI passes there. After changing the gate writer, also run `node scripts/gates/test/run.js`. Run `npm ci` once first, so the check runs the pinned agnix.

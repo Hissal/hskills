@@ -27,12 +27,21 @@ function codex(all) {
   };
 }
 
-function claude(all) {
+function claudeLoads(run) {
+  const folder = path.join(run, 'home/.claude/projects');
+  if (!fs.existsSync(folder)) return [];
+  return fs.readdirSync(folder, {recursive: true}).filter(file => file.endsWith('.jsonl'))
+    .flatMap(file => fs.readFileSync(path.join(folder, file), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)))
+    .flatMap(({type, message}) => type === 'user' && Array.isArray(message?.content) ? message.content : [])
+    .flatMap(({text}) => /^Base directory for this skill: \S*\/([^/\s]+)\n/.exec(text || '')?.[1] ?? []);
+}
+
+function claude(all, run) {
   const uses = all.flatMap(event => event.type === 'assistant' ? event.message.content.filter(part => part.type === 'tool_use') : []);
   const result = all.findLast(event => event.type === 'result') || {};
   const usage = result.usage || {};
   return {
-    skills: uses.filter(use => use.name === 'Skill').map(use => use.input.skill),
+    skills: [...new Set([...uses.filter(use => use.name === 'Skill').map(use => use.input.skill), ...claudeLoads(run)])],
     read: skillFiles(uses.map(use => String(use.input.file_path || use.input.command || '')), /\.claude\/skills\/([\w./-]+\.md)/g),
     calls: uses.length, turns: result.num_turns, seconds: Math.round((result.duration_ms || 0) / 1000),
     input: usage.input_tokens, cacheWrite: usage.cache_creation_input_tokens, cacheRead: usage.cache_read_input_tokens, output: usage.output_tokens, dollars: result.total_cost_usd,
@@ -45,7 +54,7 @@ function cost(args) {
   const totals = new Map();
   for (const run of runs) {
     const {run: verdict, model, effort, version, harness} = readJson(run, 'run.json');
-    const spent = (harness === 'codex' ? codex : claude)(events(run));
+    const spent = (harness === 'codex' ? codex : claude)(events(run), run);
     console.log(JSON.stringify({run, verdict, model, effort, version, ...spent}));
     const key = `${model} ${effort}`;
     const total = totals.get(key) || {total: 0, model, effort};

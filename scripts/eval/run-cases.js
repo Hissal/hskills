@@ -6,8 +6,9 @@ const path = require('node:path');
 const {parse, need, pairs, caseFolder, readJson, main} = require('./case-library.js');
 
 const HELP = `USAGE: node scripts/eval/run-cases.js --cases <case library> --built <dir of build-case.js> --runs <dir> --harness claude|codex --model <id> --effort <level>
-         [--arm <name>=<skill folder>]... [--home <name>=<dir>]... [--at-once <n>] [--timeout <minutes>] [--harness-bin <path>] <case>/<arm>/<n>...
+         [--arm <name>=<skill folder>]... [--invoke <skill>] [--home <name>=<dir>]... [--at-once <n>] [--timeout <minutes>] [--harness-bin <path>] <case>/<arm>/<n>...
 --arm: a skill the arm installs beside the case's own; repeat the name for an arm with several. The arm none installs no other
+--invoke: start the prompt with a call to this skill in every arm but none, for a skill that loads only when the user names it
 --home: the folder a case's "home" names, copied into the session's home, such as a package cache
 --at-once: how many runs may go at the same time (3); --timeout: minutes for one run (45)
 WRITES: <runs>/<case>/<arm>/<n>, as isolate.js does. A run that has a run.json there is left alone, a void one too
@@ -25,9 +26,10 @@ function command(id, options, arms, homes) {
   const home = homes.get(recipe.home);
   if (recipe.home && !home) throw new Error(`${name} needs --home ${recipe.home}=<dir>`);
   const shipped = path.join(built, 'skills');
+  const call = options.invoke && arm !== 'none' ? `${options.harness === 'codex' ? '$' : '/'}${options.invoke} ` : '';
   const skills = [...(fs.existsSync(shipped) ? fs.readdirSync(shipped).map(skill => path.join(shipped, skill)) : []), ...arms.filter(([label]) => label === arm).map(([, skill]) => skill)];
   return [path.join(__dirname, 'isolate.js'), '--fixture', path.join(built, 'fixture'), '--harness', options.harness, '--model', options.model, '--effort', options.effort,
-    '--prompt', fs.readFileSync(path.join(folder, 'prompt.md'), 'utf8').trim(), '--out', path.resolve(options.runs, id), '--timeout', options.timeout || '45',
+    '--prompt', call + fs.readFileSync(path.join(folder, 'prompt.md'), 'utf8').trim(), '--out', path.resolve(options.runs, id), '--timeout', options.timeout || '45',
     ...skills.flatMap(skill => ['--skill', skill]), ...(home ? ['--home-files', home] : []),
     ...(recipe.standIns ? ['--stand-ins', path.join(folder, recipe.standIns)] : []),
     ...(recipe.remote ? ['--remote', `${recipe.remote}=${path.join(built, 'upstream')}`] : []),
@@ -44,7 +46,7 @@ function launch(args) {
 }
 
 async function run(args) {
-  const {options, rest: ids} = parse(args, {single: ['cases', 'built', 'runs', 'harness', 'model', 'effort', 'at-once', 'timeout', 'harness-bin'], repeated: ['arm', 'home']});
+  const {options, rest: ids} = parse(args, {single: ['cases', 'built', 'runs', 'harness', 'model', 'effort', 'invoke', 'at-once', 'timeout', 'harness-bin'], repeated: ['arm', 'home']});
   need(options, 'cases', 'built', 'runs', 'harness', 'model', 'effort');
   const width = Number(options['at-once'] || 3);
   if (!Number.isInteger(width) || width < 1) throw new Error('--at-once must be a whole number above 0');

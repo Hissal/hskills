@@ -5,11 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {parse, need, main} = require('./case-library.js');
 
-const HELP = `USAGE: node scripts/eval/blind.js --skill <skill folder>... [--term <pattern>]... --out <new dir> --key <new file outside it> <run dir>...
+const HELP = `USAGE: node scripts/eval/blind.js --skill <skill folder>... [--term <pattern>]... [--answer] --out <new dir> --key <new file outside it> <run dir>...
 --skill: a skill that some of these runs had and others had not; name every version of it. Every line of its Markdown files is taken out
 --term: a pattern, any case, for a word that tells the arm, such as a term the skill coins. A line that matches is taken out, so avoid ordinary words
-WRITES: <dir>/1.md, 2.md and on, one log per run in random order: each file write and each command with its output, in order. What the agent
-        said, skill loads and reads of skill files are left out. The key says which run each log is: keep it from the reader
+--answer: end each log with the run's final message, for a skill whose work is what the agent says
+WRITES: <dir>/1.md, 2.md and on, one log per run in random order: each file write and each command with its output, in order. What else the
+        agent said, skill loads and reads of skill files are left out. The key says which run each log is: keep it from the reader
 EXIT: 0 written; 2 invalid input
 DOCS: docs/behavioural-evals.md`;
 
@@ -18,13 +19,24 @@ const SKILL_PATH = /\s+[^\s'";|&()]*\.(?:claude|agents)\/skills[^\s'";|&()]*/g;
 const LISTED_FOLDER = String.raw`(?:^|\s|\./)\.(?:claude|agents)/?$`;
 const READS_NOTHING = /^(?:cd\s+\S+|(?:cat|head|tail|wc|ls|sed|nl)(?:\s+(?:-\S+|\d\S*))*)?$/;
 
+function withoutCopies(lines, known) {
+  const copied = lines.map(line => known.has(line) && (line.length > 15 || line.startsWith('#')));
+  for (let i = 1; i < lines.length; i++) copied[i] ||= copied[i - 1] && known.has(lines[i]);
+  for (let i = lines.length - 2; i >= 0; i--) copied[i] ||= copied[i + 1] && known.has(lines[i]);
+  return copied;
+}
+
 function hider(skills, terms) {
-  const own = new Set(skills.flatMap(skill => fs.readdirSync(skill, {recursive: true}).filter(file => file.endsWith('.md')).map(file => path.join(skill, file)))
-    .flatMap(file => fs.readFileSync(file, 'utf8').split('\n')).map(line => line.trim()).filter(line => line.length > 15 || line.startsWith('#')));
+  const known = new Set(skills.flatMap(skill => fs.readdirSync(skill, {recursive: true}).filter(file => file.endsWith('.md')).map(file => path.join(skill, file)))
+    .flatMap(file => fs.readFileSync(file, 'utf8').split('\n')).map(line => line.trim()));
   const names = [...new Set(skills.map(skill => path.basename(skill).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))]
     .flatMap(name => [`^\\s*${name}/?\\s*$`, `(?:^|[\\s"'\`(])[/$]${name}(?![\\w/.-])`, `\\b${name} skill\\b`, `\\bskill ${name}\\b`]);
   const tell = new RegExp([String.raw`SKILL\.md`, SKILL_FILES.source, LISTED_FOLDER, ...names, ...terms].join('|'), 'i');
-  return text => String(text).replace(/\|\s*grep -v\w*\s+(['"]?)\^?\\?\.claude[^\s'"]*\1/g, '').split('\n').filter(line => !tell.test(line) && !own.has(line.trim())).join('\n');
+  return text => {
+    const lines = String(text).replace(/\|\s*grep -v\w*\s+(['"]?)\^?\\?\.claude[^\s'"]*\1/g, '').split('\n');
+    const copied = withoutCopies(lines.map(line => line.trim()), known);
+    return lines.filter((line, i) => !copied[i] && !tell.test(line)).join('\n');
+  };
 }
 
 const ends = (text, size) => text.length <= size ? text : `${text.slice(0, size * 0.4)}\n[... ${text.length - size} characters left out ...]\n${text.slice(-size * 0.6)}`;
@@ -50,11 +62,12 @@ function codexPatches(run) {
     .map(payload => String(payload.input ?? payload.arguments ?? '')).filter(text => text.includes('*** Begin Patch'));
 }
 
-function log(run, clean) {
+function log(run, clean, withAnswer) {
   const show = (text, size) => `~~~~\n${ends(clean(text), size)}\n~~~~`;
   const patches = codexPatches(run);
   const steps = [];
   const commands = new Map();
+  let answer = '';
   const addCommand = (command, output) => {
     const seen = withoutSkillReads(command);
     if (seen === null) return null;
@@ -69,7 +82,9 @@ function log(run, clean) {
     Read: input => `read ${input.file_path}`,
   };
   for (const line of fs.readFileSync(path.join(run, 'transcript.jsonl'), 'utf8').split('\n').filter(Boolean)) {
-    const {type, item, message} = JSON.parse(line);
+    const {type, item, message, result} = JSON.parse(line);
+    if (type === 'item.completed' && item.type === 'agent_message') answer = item.text;
+    if (type === 'result') answer = result || '';
     if (type === 'item.completed' && item.type === 'command_execution') addCommand(item.command, item.aggregated_output || '');
     if (type === 'item.completed' && item.type === 'file_change') steps.push({text: `file change\n${show(patches.shift() ?? JSON.stringify(item.changes), 24000)}`});
     for (const part of Array.isArray(message?.content) ? message.content : []) {
@@ -81,11 +96,12 @@ function log(run, clean) {
       }
     }
   }
+  if (withAnswer) steps.push({text: `final message\n${show(answer, 24000)}`});
   return steps.map(({text}, i) => `## ${i + 1}: ${text}\n`).join('\n');
 }
 
 function blind(args) {
-  const {options, rest: runs} = parse(args, {single: ['out', 'key'], repeated: ['skill', 'term']});
+  const {options, rest: runs} = parse(args, {single: ['out', 'key'], repeated: ['skill', 'term'], flags: ['answer']});
   need(options, 'out', 'key');
   if (!options.skill.length) throw new Error('--skill is required; see --help');
   if (!runs.length) throw new Error('name at least one run folder');
@@ -96,7 +112,7 @@ function blind(args) {
   const clean = hider(options.skill, options.term);
   const order = [...runs];
   for (let i = order.length - 1; i > 0; i--) { const j = randomInt(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
-  const logs = order.map(run => log(run, clean));
+  const logs = order.map(run => log(run, clean, options.answer));
   fs.mkdirSync(out, {recursive: true});
   logs.forEach((text, i) => fs.writeFileSync(path.join(out, `${i + 1}.md`), text));
   fs.writeFileSync(key, JSON.stringify(Object.fromEntries(order.map((run, i) => [i + 1, run])), null, 2) + '\n');

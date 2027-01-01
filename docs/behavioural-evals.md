@@ -73,7 +73,10 @@ is a known correct solution, such as the merged change a case replays.
 
 For a case in a case library, [`prove-grader.js`](../scripts/eval/prove-grader.js)
 runs the last three: it grades the real fix's tests, naming in its JSON each test
-that a planted version turns red, and each suite in `bad-tests/`.
+that a planted version turns red, and each suite in `bad-tests/`. When the case
+asks for a clean-up of a finished suite, it grades the untouched suite and each
+patch in `clean-ups/` instead: write one careful and one careless clean-up, and
+check that the careless one loses what the bar says it does.
 
 **Done** when the bar is recorded, every observation in it is checkable on the
 files and transcript, the prompt does not state the behaviour under test, and
@@ -180,7 +183,8 @@ These options serve a case that needs more than one prompt and a scratch folder:
   and every other repository still make the run void.
 - `--origin` gives the project an `origin` remote in the session's home, so a run can push
   its branch. With a `gh` in the `--stand-ins` folder that answers `pr create`, a task can
-  end in a pull request: grade the pushed branch and the body that `gh` was given.
+  end in a pull request: grade the pushed branch and the body that `gh` was given. Where
+  `gh` must save it for the reader's packet is in the [case record](behavioural-evals/case-record.md).
 - `--continue <run dir> --prompt '<reply>'` sends the owner's next message to
   the session of a finished Claude run. Write the replies in the bar, and send
   one only when the run did what it answers: a reply that names the behaviour
@@ -250,10 +254,17 @@ too. The order of the work can still hint at the arm; say so with the result.
 `--term` for each word the skill coins, and its name unless that is an ordinary
 word, then search the logs for what still tells the arm. Pass `--answer` when the
 skill's product is what the agent says, such as a review: the logs leave out the
-agent's messages otherwise.
+agent's messages otherwise. Pass `--files` when the product is a change or a pull
+request: the reader also gets each run's diff, its pull requests and the grader's lines,
+with their text left whole. Read the lines it prints as `READ FIRST` yourself,
+and take out what tells the arm.
 
 [`grade-tests.js`](../scripts/eval/grade-tests.js) grades the tests a run wrote for
 a case in a case library, and the run's code, with no network and the machine hidden.
+With `--clean-up` it compares a suite the run cleaned up with the one it got: mistakes
+no longer caught, tests that still break under a retune, tests gone and new. It knows only
+the mistakes planted in the case, so ask the reader for checks the old suite lost besides.
+Write its JSON to `<run dir>/grade.json`, where the other scripts look.
 
 Report the pass count per arm per model (`4/5`). Variance is a metric: runs
 that disagree mean the behaviour is unreliable, and a split count is a finding
@@ -298,4 +309,7 @@ then, and rerun the full eval against the unchanged bar.
 Post the results where the bar was recorded: bar, date, harness versions, model
 IDs with their reasoning effort, repetitions, pass count per arm per model, each
 failure's class, and anything unexpected in the transcripts.
-[`cost.js`](../scripts/eval/cost.js) prints each run's tokens, time and price, and the sums.
+[`cost.js`](../scripts/eval/cost.js) prints each run's tokens, time and price, and the sums;
+with `--helpers`, also what the agents that wrote the bars and read the logs cost, which a
+spending limit must count. [`save-runs.js`](../scripts/eval/save-runs.js) writes one file for
+each run with its cost, measures and every reader's verdict, so the results outlive the run folders.

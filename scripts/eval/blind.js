@@ -1,14 +1,20 @@
 #!/usr/bin/env node
 'use strict';
+const {spawnSync} = require('node:child_process');
 const {randomInt} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const {parse, need, main} = require('./case-library.js');
+const {parse, need, readJson, main} = require('./case-library.js');
 
-const HELP = `USAGE: node scripts/eval/blind.js --skill <skill folder>... [--term <pattern>]... [--answer] --out <new dir> --key <new file outside it> <run dir>...
+const HELP = `USAGE: node scripts/eval/blind.js --skill <skill folder>... [--term <pattern>]... [--answer | --only-answer] [--cut <characters>] [--files]
+         --out <new dir> --key <new file outside it> <run dir>...
 --skill: a skill that some of these runs had and others had not; name every version of it. Every line of its Markdown files is taken out
 --term: a pattern, any case, for a word that tells the arm, such as a term the skill coins. A line that matches is taken out, so avoid ordinary words
---answer: end each log with the run's final message, for a skill whose work is what the agent says
+--answer: end each log with the run's final message, for a skill whose work is what the agent says; --only-answer: leave the steps out
+--cut: shorten each step but the final message to about this many characters, its start and end kept
+--files: beside each log, N.diff, what the run changed in its project; N.pull-request.txt, each pull request it saved (see docs/behavioural-evals/case-record.md);
+         and N.measured.txt, what the grader printed, when its JSON is <run dir>/grade.json. Their text is left whole, so lines that may tell the arm are
+         listed: read those before the reader does
 WRITES: <dir>/1.md, 2.md and on, one log per run in random order: each file write and each command with its output, in order. What else the
         agent said, skill loads and reads of skill files are left out. The key says which run each log is: keep it from the reader
 EXIT: 0 written; 2 invalid input
@@ -32,11 +38,12 @@ function hider(skills, terms) {
   const names = [...new Set(skills.map(skill => path.basename(skill).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))]
     .flatMap(name => [`^\\s*${name}/?\\s*$`, `(?:^|[\\s"'\`(])[/$]${name}(?![\\w/.-])`, `\\b${name} skill\\b`, `\\bskill ${name}\\b`]);
   const tell = new RegExp([String.raw`SKILL\.md`, SKILL_FILES.source, LISTED_FOLDER, ...names, ...terms].join('|'), 'i');
-  return text => {
+  const clean = text => {
     const lines = String(text).replace(/\|\s*grep -v\w*\s+(['"]?)\^?\\?\.claude[^\s'"]*\1/g, '').split('\n');
     const copied = withoutCopies(lines.map(line => line.trim()), known);
     return lines.filter((line, i) => !copied[i] && !tell.test(line)).join('\n');
   };
+  return {clean, tells: text => text.split('\n').flatMap((line, i) => tell.test(line) ? [i + 1] : [])};
 }
 
 const ends = (text, size) => text.length <= size ? text : `${text.slice(0, size * 0.4)}\n[... ${text.length - size} characters left out ...]\n${text.slice(-size * 0.6)}`;
@@ -62,7 +69,30 @@ function codexPatches(run) {
     .map(payload => String(payload.input ?? payload.arguments ?? '')).filter(text => text.includes('*** Begin Patch'));
 }
 
-function log(run, clean, withAnswer) {
+function git(project, ...args) {
+  const run = spawnSync('git', ['-c', 'core.fsmonitor=false', ...args], {cwd: project, encoding: 'utf8', maxBuffer: 1 << 30, env: {...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_OPTIONAL_LOCKS: '0'}});
+  if (![0, 1].includes(run.status)) throw new Error(`git ${args[0]} in ${project}: ${run.stderr}`);
+  return run.stdout;
+}
+
+function filesOf(run) {
+  const project = path.join(run, 'project');
+  const but = ['--', '.', ':(exclude).claude/skills', ':(exclude).agents/skills'];
+  const diff = (...args) => git(project, 'diff', '--no-ext-diff', '--no-textconv', ...args);
+  const added = git(project, 'ls-files', '-z', '--others', '--exclude-standard', ...but).split('\0').filter(Boolean);
+  const pulls = path.join(run, 'home/.local/state/gh/pull-requests');
+  const grade = path.join(run, 'grade.json');
+  return Object.entries({
+    diff: `# git status --porcelain at the end:\n${git(project, 'status', '--porcelain', ...but) || '(clean)\n'}# git diff from the start of the run:\n${[diff(readJson(run, 'run.json').baseline, ...but), ...added.map(file => diff('--no-index', '--', '/dev/null', file)).filter(text => !/^Binary files /m.test(text))].join('') || '(none)\n'}`,
+    'pull-request.txt': fs.existsSync(pulls) && fs.readdirSync(pulls).sort(new Intl.Collator('en', {numeric: true}).compare).map(file => {
+      const {body, ...rest} = readJson(pulls, file);
+      return `${JSON.stringify(rest, null, 1)}\n\n${body}`;
+    }).join('\n=====\n'),
+    'measured.txt': fs.existsSync(grade) && readJson(grade).lines.join('\n') + '\n',
+  }).filter(([, text]) => text);
+}
+
+function log(run, clean, {answer: withAnswer, 'only-answer': onlyAnswer, cut = Infinity}) {
   const show = (text, size) => `~~~~\n${ends(clean(text), size)}\n~~~~`;
   const patches = codexPatches(run);
   const steps = [];
@@ -96,25 +126,33 @@ function log(run, clean, withAnswer) {
       }
     }
   }
-  if (withAnswer) steps.push({text: `final message\n${show(answer, Infinity)}`});
-  return steps.map(({text}, i) => `## ${i + 1}: ${text}\n`).join('\n');
+  const shown = onlyAnswer ? [] : steps.map(({text}) => ({text: ends(text, Number(cut))}));
+  if (withAnswer || onlyAnswer) shown.push({text: `final message\n${show(answer, Infinity)}`});
+  return shown.map(({text}, i) => `## ${i + 1}: ${text}\n`).join('\n');
 }
 
 function blind(args) {
-  const {options, rest: runs} = parse(args, {single: ['out', 'key'], repeated: ['skill', 'term'], flags: ['answer']});
+  const {options, rest: runs} = parse(args, {single: ['out', 'key', 'cut'], repeated: ['skill', 'term'], flags: ['answer', 'only-answer', 'files']});
   need(options, 'out', 'key');
   if (!options.skill.length) throw new Error('--skill is required; see --help');
   if (!runs.length) throw new Error('name at least one run folder');
+  if (options.cut && !(Number(options.cut) >= 1)) throw new Error('--cut must be a number above 0');
   const out = path.resolve(options.out);
   const key = path.resolve(options.key);
   if (fs.existsSync(out) || fs.existsSync(key)) throw new Error('--out and --key must not exist yet');
   if (!path.relative(out, key).startsWith('..')) throw new Error('--key must be outside --out, where the reader looks');
-  const clean = hider(options.skill, options.term);
+  const {clean, tells} = hider(options.skill, options.term);
   const order = [...runs];
   for (let i = order.length - 1; i > 0; i--) { const j = randomInt(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
-  const logs = order.map(run => log(run, clean, options.answer));
+  const logs = order.map(run => log(run, clean, options));
+  const beside = options.files ? order.map(filesOf) : [];
   fs.mkdirSync(out, {recursive: true});
   logs.forEach((text, i) => fs.writeFileSync(path.join(out, `${i + 1}.md`), text));
+  for (const [i, files] of beside.entries()) for (const [name, text] of files) {
+    fs.writeFileSync(path.join(out, `${i + 1}.${name}`), text);
+    const lines = tells(text);
+    if (lines.length) console.log(`READ FIRST: ${i + 1}.${name} may tell the arm on line ${lines.join(', ')}`);
+  }
   fs.writeFileSync(key, JSON.stringify(Object.fromEntries(order.map((run, i) => [i + 1, run])), null, 2) + '\n');
   console.log(`WROTE: ${out}, ${order.length} logs; key in ${key}`);
 }

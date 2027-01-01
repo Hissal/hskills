@@ -17,6 +17,8 @@ no copy of the project's code. Only an adapted or cut-down case holds a project.
 | `wrong/`, `refactor/`, `retune/` | Patches on the real fix, one change each: a planted wrong version, a refactor that keeps behaviour, a changed tuning value |
 | `stub.patch` | A patch on the real fix that keeps a new feature's signatures and takes out its logic. It stands in for the old code where new tests would not compile |
 | `bad-tests/` | Patches that add a deliberately bad test suite to the old tests |
+| `clean-ups/` | Only for a case that asks for a clean-up of a finished suite: patches on the project that clean it up, one careful and one careless. The patches above are then on the project too |
+| `hollow/` | Only for such a case: patches that take the behaviour out, so a test that stays green checks nothing |
 | `project/`, `reference/`, `reference.patch` | Only for an adapted or cut-down case: the project, and the real fix as whole files or as a patch |
 | `stand-ins/`, `upstream/` | Commands put first on `PATH`, and the files of the repository that `remote` serves |
 
@@ -36,7 +38,7 @@ no copy of the project's code. Only an adapted or cut-down case holds a project.
 | `home` | The name of a folder a run needs in its home, such as a package cache. Its path is given as `--home <name>=<dir>` |
 | `standIns` | The stand-ins folder |
 | `remote` | A git URL that `upstream/` answers |
-| `pushes` | `true` gives the project an `origin` it can push to, for a task that ends in a pull request. A `gh` in the stand-ins folder answers `pr create` |
+| `pushes` | `true` gives the project an `origin` it can push to, for a task that ends in a pull request. A `gh` in the stand-ins folder answers `pr create`, and saves each pull request in `~/.local/state/gh/pull-requests/<number>.json` with its text as `body`, where `blind.js --files` finds it |
 
 ## `grade.json`
 
@@ -46,6 +48,7 @@ no copy of the project's code. Only an adapted or cut-down case holds a project.
 | `testFiles` | A pattern for the paths that are tests. Everything else is the code |
 | `project`, `cwd` | The test project's folder for `nunit`; the folder `pytest` starts in |
 | `notCounted` | Tests of the real fix that a run may fail, each with its reason |
+| `hollow` | A pattern for the tests that `hollow/` must turn red |
 | `skip`, `keep` | Folder names to leave out of the grade, and ones to keep that it leaves out by default, such as `bin` |
 
 A runner of the case's own exports a function that takes `{tree, config, work, exec}` and

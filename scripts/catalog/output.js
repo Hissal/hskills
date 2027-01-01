@@ -19,7 +19,7 @@ Every skill in this repository, in core and in each pack, with its own descripti
 `;
 
 const ascending = (key) => (a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
-const cell = (text) => text.trim().replace(/\s+/g, ' ').replace(/\|/g, '\\|').replace(/</g, '&lt;');
+const cell = (text) => text.trim().replace(/\s+/g, ' ').replace(/\|/g, '\\|').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const link = (s) => '[`' + s.name + '`](../' + s.skillMd + ')';
 
 function requirements(c, skill) {

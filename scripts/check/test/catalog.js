@@ -30,7 +30,7 @@ function row(name) { return read('docs/skills.md').split('\n').find((l) => l.sta
 try {
   assert.strictEqual(spawnSync('git', ['init', '-q', root]).status, 0);
   write('catalog.json', '{}\n');
-  const alpha = { description: '"Say a|b and <tag>."', user: true };
+  const alpha = { description: '"Say a|b and <tag>, not &lt;tag>."', user: true };
   write('skills/core/z-renamed/SKILL.md', skill('z-renamed', 'alpha', ['hissal.hskills/zeta'], alpha));
   write('skills/packs/web/a-renamed/SKILL.md', skill('a-renamed', 'zeta', []));
   write('skills/core/z-renamed/agents/openai.yaml', 'policy:\n  allow_implicit_invocation: false\n');
@@ -58,7 +58,7 @@ try {
 
 | Skill | What it does | Started by | Requires | Copied from |
 |---|---|---|---|---|
-| [\`z-renamed\`](../skills/core/z-renamed/SKILL.md) | Say a\\|b and &lt;tag>. | You | [\`a-renamed\`](../skills/packs/web/a-renamed/SKILL.md) |  |
+| [\`z-renamed\`](../skills/core/z-renamed/SKILL.md) | Say a\\|b and &lt;tag>, not &amp;lt;tag>. | You | [\`a-renamed\`](../skills/packs/web/a-renamed/SKILL.md) |  |
 
 ## Pack: web
 

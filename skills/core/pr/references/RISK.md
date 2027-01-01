@@ -1,7 +1,5 @@
 # Risk scoring
 
-**Versions.** No versioned claims.
-
 You score one PR head's risk: how likely merging it breaks something, and how hard that is to undo. Read the diff yourself (`git diff <base>...<head>`). The author's **Door**, **Blast Radius** and **Not done** lines are claims to check against it, not conclusions.
 
 Done when you return exactly one line, naming every factor that set the level, floor signals included:

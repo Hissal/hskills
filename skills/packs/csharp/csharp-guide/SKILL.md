@@ -52,12 +52,12 @@ Write the invocation as installed in this harness: `/setup-project` on Claude Co
 | Building a feedback loop, instrumenting or profiling for this stack (`diagnosing-bugs`) | [Build and debugging](references/DEBUGGING.md) |
 | A `verifying` lookup, or a `code-review`, `architecture-review` or `blast-radius` lookup where the change touches a `.csproj`, `.props`, `.targets`, `.sln` or `.slnx` file: building from a shell | [Build and debugging](references/DEBUGGING.md) |
 | Measuring performance for this stack (`verifying`, `hillclimb`) | [Benchmarking](references/BENCHMARKING.md) |
-| This stack's performance anti-patterns and what not to flag (`performance-review`) | [Performance catalog](references/PERFORMANCE.md) |
+| Reviewing stack-specific code (`code-review` Standards), instrumenting or profiling for this stack (`diagnosing-bugs`), or measuring performance for this stack (`hillclimb`), where speed is in question: anti-patterns and what not to flag | [Performance catalog](references/PERFORMANCE.md) |
 | Ship-readiness for this kind of project (`verifying`) | [Release readiness](references/RELEASE.md) |
-| Packing, installing and running a library as a fresh consumer on this stack (`consumer-review`) | [Release readiness](references/RELEASE.md#fresh-consumer) |
+| Ship-readiness for this kind of project, where installing or running the package as a fresh consumer is unproven (`verifying`) | [Release readiness](references/RELEASE.md#fresh-consumer) |
 | The stack's check tools and their cost tiers (`constraints`) | [Check tools](references/CHECK-TOOLS.md) |
 | A `codebase-design`, `code-review`, `blast-radius`, `testing`, `test-review` or `verifying` lookup where the work touches a source generator (an `IIncrementalGenerator` or `ISourceGenerator`, its project or its tests) | [Source generators](references/SOURCE-GENERATORS.md) |
-| A `codebase-design`, `code-review`, `blast-radius`, `verifying`, `diagnosing-bugs` or `consumer-review` lookup, or a source-generator lookup, when the fact file's **Targets Unity** is yes. With it no or missing, this row never loads | [Unity consumer](references/UNITY-CONSUMER.md) |
+| A `codebase-design`, `code-review`, `blast-radius`, `verifying` or `diagnosing-bugs` lookup, or a source-generator lookup, when the fact file's **Targets Unity** is yes. With it no or missing, this row never loads | [Unity consumer](references/UNITY-CONSUMER.md) |
 | This stack's dependency ecosystem: version authority, resolved graph, NuGet Audit coverage and the adding rule (`dependency-audit`) | [Dependencies](references/DEPENDENCIES.md) |
 
 The catalog's topic files load from its signal table, each only when its signal is in the code: [async](references/PERFORMANCE-ASYNC.md), [memory and strings](references/PERFORMANCE-MEMORY.md), [regex](references/PERFORMANCE-REGEX.md), [collections and LINQ](references/PERFORMANCE-COLLECTIONS.md), [I/O and serialization](references/PERFORMANCE-IO.md).

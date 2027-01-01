@@ -236,13 +236,13 @@ It exits 1 on any `FAIL`; warnings never fail the run. Rules:
 | `skill-body-length` | warn | a `SKILL.md` body over 500 lines |
 | `reference-contents` | warn | a reference over 100 lines with no contents list |
 | `reference-unlinked` | warn | a reference not linked straight from `SKILL.md` (`NOTICE.md` excepted) |
-| `versions-note` | fail | a pack skill's reference that the last release tag did not carry has no line starting `**Versions.**` before its first section heading (the form is in `writing-for-agents`' `SKILL-MECHANICS.md`, "Versioned claims"); silent until the first release tag |
 | `schema-examples` | fail | a skill's `<stem>.schema.json` is not JSON or uses a keyword outside the subset [`json-schema.js`](../scripts/check/json-schema.js) implements, or a JSON file in a `<stem>-examples/` folder beside it is not JSON or breaks the schema; an examples folder with no schema beside it fails too |
 | `skill-metadata` | fail | missing or invalid schema/ID, malformed requirements or duplicate ID |
 | `skill-requirements` | fail | a requirement outside the resolved set or a requirement cycle |
 | `requirement-reference` | fail | a Markdown link names a missing file in a required skill's folder |
 | `guide-needs-target` | fail | a guide needs-table target is not its own file, a skill in the same pack (core for core guides), or explicitly project-selected vendor guidance |
 | `guide-routes-paths` | fail | a pack guide shipping `ROUTES.md` declares `paths:` |
+| `guide-route-target` | fail | a `Recommend` or `Invocation` cell of a table in a guide names a `/skill` or `$skill` command that no skill here has, or, with an `hskills-<group>:` prefix, that the plugin lacks; another publisher's prefix passes, and so does a cell that says whose "own command" it is, such as "the host's own command" |
 | `install-cases` | fail | the temporary-filesystem user installer cases fail, crash, or run past 900s (`HSKILLS_INSTALL_CASES_TIMEOUT_MS` overrides the limit); the harness runs its units on every core (`HSKILLS_INSTALL_CASES_JOBS`, a positive whole number, sets how many run at once); a unit's time limit is on one stage, not its whole run, and a unit that fails or times out lists the stages it reached, each with its time |
 | `guard-cases` | fail | a [command guard case](../hooks/command-guard/test/run.js) fails, or the harness exits non-zero; a passing harness prints only its `guard:` summary line |
 | `requirement-body-id` | fail | a required ID is absent from the requiring skill's body |

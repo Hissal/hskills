@@ -33,7 +33,7 @@ A model-invoked description is a **trigger**: it says when to reach for the skil
 
   `**Versions.** Run on <library or tool, and version>: <what was run>. Not run: <which claims, where each was read instead, and what stopped the run>.`
 
-  Leave out `Not run` when everything ran. A reference file with no such claims opens with `**Versions.** No versioned claims.`
+  Leave out `Not run` when everything ran.
 
 ## Splitting by invocation
 

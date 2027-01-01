@@ -17,6 +17,8 @@ For *building a feedback loop, instrumenting or profiling for this stack*, ask t
 
 The calls below to `testing` and `verifying` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
 
+**When nobody can answer during the run** (the user is away, or the run is delegated or unattended), settle what you can take back yourself, a new frame after three strikes included, and report the choice. Hold what only the user can give, such as access or a decision to change intended behaviour: finish what does not depend on it, remove your instrumentation, then end with that question first in your final message, with the option you recommend and why.
+
 ## Redact
 
 This skill has you show commands, outputs and captured artifacts. **Redact every secret first**: write `<REDACTED>` in its place. Build loops against env vars, so the credential stays in the environment rather than in what you show. Captured artifacts carry auth headers: quote only the lines that carry the signal.
@@ -135,7 +137,7 @@ When an earlier mantra meets the target, stop.
 
 **Refuted hypotheses.** A probe that contradicts its prediction refutes that hypothesis. Revert every change it motivated (probes, tweaks, attempted fixes) and see the loop red again before testing the next one, so no change survives without evidence.
 
-**Three strikes.** After three refuted hypotheses in a row, or a fix that does not turn the loop green (Phase 5), stop testing hypotheses. The frame is likely wrong: question the loop and the architecture with the user (does the loop still assert the user's exact symptom? is the design itself what keeps producing this bug?), and resume only on what that settles.
+**Three strikes.** After three refuted hypotheses in a row, or a fix that does not turn the loop green (Phase 5), stop testing hypotheses. The frame is likely wrong: question the loop and the architecture, with the user when they can answer (does the loop still assert the user's exact symptom? is the design itself what keeps producing this bug?), and resume only on what that settles.
 
 ## Phase 5: Fix + regression test
 

@@ -76,13 +76,6 @@ Decided in [Design and refactoring](https://github.com/Hissal/hskills/issues/40#
 
 The [guide-content decision](https://github.com/Hissal/hskills/issues/50#issuecomment-6426359993) records the pack needs tables and caller-to-knowledge mappings. It also distinguishes direct project-guidance lookup from pack lookup: setup writes a pointer to the selected project conventions in project instructions, and ordinary work and core writing/review workflows read those project files directly. Pack style templates are setup inputs.
 
-## Trials flagged as future core
-
-Decided in [Theme: C# pack](https://github.com/Hissal/hskills/issues/48#issuecomment-6371179357). These experimental trials carry extension points now so packs can answer them before promotion:
-
-- `performance-review`: this stack's performance anti-patterns and what not to flag.
-- `consumer-review`: packing, installing and running a library as a fresh consumer on this stack.
-
 ## Pack-only jobs
 
 Pack-specific jobs with no core counterpart may remain standalone pack knowledge or workflows. They do not require a new core extension point solely to exist.

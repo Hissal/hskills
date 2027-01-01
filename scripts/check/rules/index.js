@@ -9,7 +9,6 @@ module.exports = [
   require('./skill-body-length'),
   require('./reference-contents'),
   require('./reference-unlinked'),
-  require('./versions-note'),
   require('./schema-examples'),
   require('./skill-metadata'),
   require('./skill-requirements'),
@@ -17,6 +16,7 @@ module.exports = [
 
   require('./guide-needs-target'),
   require('./guide-routes-paths'),
+  require('./guide-route-target'),
   require('./guard-cases'),
   require('./install-cases'),
   require('./requirement-body-id'),

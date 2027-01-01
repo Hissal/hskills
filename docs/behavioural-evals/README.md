@@ -10,7 +10,7 @@ template, a harness pin or an eval model changes; every other case says when to 
 | --- | --- | --- |
 | **Required:** [missing hard requirement](missing-requirement.md) | A skill stops and names the requirement that is not installed | None here |
 | [`retro`](retro.md) | It reports a costly incident nobody commented on | None here |
-| [`delegating`](delegating.md) | The brief keeps the caller's return shape and adds only the core | None here |
+| [`delegating`](delegating.md) | The brief keeps the caller's return shape and adds only the core; a share of the agent's own job stays on its model | 2027-01-01, second case |
 | [`receiving-review`](receiving-review.md) | It sorts a first review round into tiers; it judges a later round by the last fix's reach | None here |
 | [`implement`](implement.md) | It fixes a cause the ticket does not name; it settles or leaves open what the ticket does not decide | 2026-12-29, second case |
 | [`triage`](triage.md) | The brief hands over a problem, not a fix | 2026-12-28 |

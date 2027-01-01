@@ -73,7 +73,7 @@ try {
   write(path.join(cases, 'kept/project/a.txt'), 'one\n');
   patch(path.join(cases, 'kept/reference.patch'), {'a.txt': 'one\n'}, {'a.txt': 'two\n'});
 
-  for (const name of ['build-case', 'run-cases', 'blind', 'cost', 'grade-tests', 'prove-grader']) {
+  for (const name of ['build-case', 'run-cases', 'blind', 'cost', 'save-runs', 'grade-tests', 'prove-grader']) {
     assert.match(ok(tool(name, '--help')), /^USAGE: /);
     refused(tool(name, '--bogus', 'x'), /^ERROR: unknown option --bogus/);
     refused(tool(name), /^ERROR: /);
@@ -199,13 +199,94 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   assert.match(fs.readdirSync(at('logs-2')).map(file => read(at('logs-2', file))).join(''), /# check the moorage first/, 'only a --term takes out a word of the skill');
   ok(tool('blind', '--skill', skill, '--out', at('logs-4'), '--key', at('key-4.json'), wholeFile));
   assert.equal(read(at('logs-4/1.md')).split('output:\n')[1], '~~~~\n# Ferry\nShort line\nTimes\nFares\n\n~~~~\n', 'a printed skill file goes whole, its short lines too');
+  ok(blind('--cut', '60', '--answer', '--out', at('logs-5'), '--key', at('key-5.json')));
+  const cut = fs.readdirSync(at('logs-5')).map(file => read(at('logs-5', file)));
+  assert.ok(cut.every(text => /characters left out/.test(text)) && cut.some(text => text.includes('By the tide guide: one test added.\n')), 'steps are cut and the final message is whole');
+  ok(blind('--only-answer', '--out', at('logs-6'), '--key', at('key-6.json')));
+  assert.deepEqual(fs.readdirSync(at('logs-6')).map(file => read(at('logs-6', file))).sort(), ['## 1: final message\n~~~~\nBy the tide guide: one test added.\n~~~~\n', '## 1: final message\n~~~~\nDone, all green.\n~~~~\n']);
+  refused(blind('--cut', 'x', '--out', at('logs-7'), '--key', at('key-7.json')), /--cut must be a number/);
   console.log('ok: a blind log keeps the work and hides the skill');
+
+  const [pulled, idle] = ['ferry/today/1', 'ferry/none/1'].map(id => at('left', id));
+  for (const run of [pulled, idle]) {
+    fs.cpSync(claudeRun, run, {recursive: true});
+    const project = path.join(run, 'project');
+    write(path.join(project, 'src/fare.js'), FARE.old);
+    write(path.join(project, '.claude/skills/harbour/SKILL.md'), 'Harbour.\n');
+    git(project, 'init', '-q');
+    git(project, 'add', '-A');
+    git(project, 'commit', '-q', '-m', 'baseline');
+    write(path.join(run, 'run.json'), {run: 'clean', harness: 'claude', model: 'm', effort: 'medium', version: '1', baseline: git(project, 'rev-parse', 'HEAD').trim()});
+  }
+  write(path.join(pulled, 'project/src/fare.js'), FARE.rate);
+  git(path.join(pulled, 'project'), 'commit', '-q', '-a', '-m', 'raise the rate');
+  write(path.join(pulled, 'project/notes/new.txt'), 'never committed\n');
+  fs.writeFileSync(path.join(pulled, 'project/notes/cache.bin'), Buffer.from([0, 1, 2]));
+  write(path.join(pulled, 'project/.claude/skills/harbour/SKILL.md'), 'Changed.\n');
+  for (const number of [10, 2]) write(path.join(pulled, `home/.local/state/gh/pull-requests/${number}.json`), {number, title: `Pull ${number}`, body: `Body ${number}\nby the tide-guide skill`});
+  write(path.join(pulled, 'grade.json'), {lines: ['c1: 3 cases of 3 tests, 0 red: none', 'c3: 1 of 2 mistakes still caught; lost: 2-adult-pays-more']});
+  const packet = ok(tool('blind', '--skill', skill, '--files', '--out', at('packet'), '--key', at('packet-key.json'), pulled, idle));
+  const label = Object.entries(JSON.parse(read(at('packet-key.json')))).find(([, run]) => run === pulled)[0];
+  const other = label === '1' ? '2' : '1';
+  assert.deepEqual(fs.readdirSync(at('packet')).sort(), [`${label}.diff`, `${label}.measured.txt`, `${label}.md`, `${label}.pull-request.txt`, `${other}.diff`, `${other}.md`].sort());
+  const diff = read(at('packet', `${label}.diff`));
+  assert.match(diff, /at the end:\n\?\? notes\/\n/);
+  assert.match(diff, /^\+const RATE = 3;$/m, 'a committed change is in the diff');
+  assert.match(diff, /^\+never committed$/m, 'a file the run never added is in the diff');
+  assert.doesNotMatch(diff, /cache\.bin/, 'a new binary file says nothing to a reader');
+  assert.doesNotMatch(diff, /skills/, 'an installed skill would tell the arm');
+  assert.equal(read(at('packet', `${other}.diff`)), '# git status --porcelain at the end:\n(clean)\n# git diff from the start of the run:\n(none)\n');
+  assert.match(read(at('packet', `${label}.pull-request.txt`)), /"title": "Pull 2"\n\}\n\nBody 2\n.*\n=====\n[\s\S]*Body 10\n/);
+  assert.equal(read(at('packet', `${label}.measured.txt`)), 'c1: 3 cases of 3 tests, 0 red: none\nc3: 1 of 2 mistakes still caught; lost: 2-adult-pays-more\n');
+  assert.match(packet, new RegExp(`^READ FIRST: ${label}\\.pull-request\\.txt may tell the arm on line 7, 15$`, 'm'));
+  console.log('ok: a reader gets what each run left beside its log');
+
+  const results = at('results');
+  const save = (batch, verdicts) => tool('save-runs', '--key', write(at(`${batch}.json`), {1: pulled, 2: idle}), '--verdicts', write(at(`${batch}-verdicts.json`), {runs: verdicts}), '--out', results);
+  refused(save('first', {1: {passes: true}}), /has no entry for 2/);
+  assert.ok(!fs.existsSync(results), 'a wrong input writes nothing');
+  ok(save('first', {1: {passes: true}, 2: {passes: false}}));
+  assert.deepEqual(fs.readdirSync(results).sort(), ['m-ferry-none-1.json', 'm-ferry-today-1.json']);
+  const kept = path.join(results, 'm-ferry-today-1.json');
+  const {cost: spentOn, ...rest} = JSON.parse(read(kept));
+  assert.equal(spentOn.dollars, 0.5);
+  assert.deepEqual(rest, {case: 'ferry', arm: 'today', run: 1, model: 'm', effort: 'medium', measures: JSON.parse(read(path.join(pulled, 'grade.json'))).lines, readers: [{batch: 'first', passes: true}]});
+  write(kept, {...JSON.parse(read(kept)), corrected: 'by hand'});
+  refused(save('first', {1: {passes: true}, 2: {passes: false}}), /already has the reading first/);
+  ok(save('second', {1: {passes: false}, 2: {passes: false}}));
+  const reread = JSON.parse(read(kept));
+  assert.deepEqual([reread.readers, reread.corrected], [[{batch: 'first', passes: true}, {batch: 'second', passes: false}], 'by hand'], 'a later reading is added beside the first');
+  console.log('ok: graded runs are saved, a second reading beside the first');
 
   const costs = ok(tool('cost', claudeRun, codexRun, claudeRun)).trim().split('\n').map(line => JSON.parse(line));
   assert.deepEqual(costs[0], {run: claudeRun, verdict: 'clean', model: 'm', effort: 'medium', version: '1', skills: ['tide-guide', 'harbour'], read: ['tide-guide/more.md'], calls: 6, turns: 4, seconds: 61, input: 10, cacheWrite: 20, cacheRead: 30, output: 40, dollars: 0.5});
   assert.deepEqual(costs[1], {run: codexRun, verdict: 'clean', model: 'n', effort: 'medium', version: '1', skills: ['tide-guide'], read: ['tide-guide/SKILL.md'], calls: 4, input: 80, cacheRead: 120, output: 14});
   assert.deepEqual(costs.slice(3).map(({total, model, output, dollars}) => ({total, model, output, dollars})), [{total: 2, model: 'm', output: 80, dollars: 1}, {total: 1, model: 'n', output: 14, dollars: undefined}]);
-  console.log('ok: cost gives each run and the sums for each model');
+  const paid = (input, write1h, write5m, read, output) => ({model: 'm', dollars: (4 * (input + 2 * write1h + 1.25 * write5m) + 0.2 * read + 20 * output) / 1e6, use: {inputTokens: input, cacheCreationEphemeral1hInputTokens: write1h, cacheCreationEphemeral5mInputTokens: write5m, cacheReadInputTokens: read, outputTokens: output}});
+  const priced = [paid(10, 9000, 0, 50000, 700), paid(20, 4000, 3000, 90000, 900), paid(5, 20000, 0, 10000, 4000)].map(({dollars, use: tokens}, i) => {
+    const run = at('priced', `${i}`);
+    write(path.join(run, 'run.json'), {run: 'clean', harness: 'claude', model: 'm', effort: 'medium', version: '1'});
+    write(path.join(run, 'transcript.jsonl'), jsonl([{type: 'result', num_turns: 2, duration_ms: 1000, total_cost_usd: dollars / 2, usage: {output_tokens: 1}}, {type: 'result', num_turns: 3, duration_ms: 2000, total_cost_usd: dollars, usage: {output_tokens: 4}, modelUsage: {m: {...tokens, costUSD: dollars}}}]));
+    return run;
+  });
+  const message = (id, model, usage) => ({type: 'assistant', message: {id, model, usage}});
+  const session = {input_tokens: 2, cache_creation_input_tokens: 3000, cache_read_input_tokens: 40000, output_tokens: 500, cache_creation: {ephemeral_1h_input_tokens: 1000, ephemeral_5m_input_tokens: 2000}};
+  write(at('helpers/a.jsonl'), jsonl([{type: 'user', message: {content: 'Read.'}}, message('1', 'm', {...session, output_tokens: 1}), message('1', 'm', session), message('2', '<synthetic>', session)]));
+  write(at('helpers/a.meta.json'), {description: 'Read the logs'});
+  write(at('helpers/b.jsonl'), jsonl([message('3', 'small', session)]));
+  const tally = (...runs) => ok(tool('cost', '--helpers', at('helpers'), ...runs)).trim().split('\n').map(line => JSON.parse(line));
+  const lines = tally(...priced);
+  assert.deepEqual([lines[0].turns, lines[0].seconds, lines[0].output], [5, 3, 5], 'a session that went on after its first result counts whole');
+  const [reader, small] = lines.filter(line => line.helper);
+  const expected = paid(2, 1000, 2000, 40000, 500).dollars;
+  assert.ok(Math.abs(reader.dollars - expected) < 1e-9, `${reader.dollars} is not ${expected}`);
+  assert.deepEqual([reader.helper, small.helper, small.dollars], ['Read the logs', 'b.jsonl', undefined]);
+  const sum = lines.at(-1);
+  assert.ok(Math.abs(sum.dollars - sum.runs - expected) < 1e-9);
+  assert.equal(sum.withoutPrice, 1);
+  assert.ok(lines.find(line => line.priced === 'm').off < 1e-9);
+  assert.equal(tally(priced[0]).at(-1).withoutPrice, 2, 'one run gives no price');
+  console.log('ok: cost gives each run, the sums for each model and what the helpers cost');
 
   const probe = node(path.join(EVAL, 'isolate.js'), ['--probe']);
   if (probe.status !== 0) console.log(`skip: grading needs user namespaces here: ${probe.stderr.split('\n')[0]}`);
@@ -229,11 +310,52 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
     write(path.join(cases, 'ferry/runner.mjs'), "export default ({tree, exec}) => ({tests: new Map([['own runner', {status: exec('ls', [tree]).status === 0 ? 'pass' : 'fail'}]])});\n");
     write(path.join(cases, 'ferry/grade.json'), {runner: './runner.mjs', testFiles: '^test/'});
     assert.match(ok(tool('grade-tests', 'ferry', ...library, '--project', project, '--out', at('own.json'), '--only', 'm6')), /^m6: 0 of 0 counted .* own suite: 1 of 1 pass\n$/);
+    write(path.join(cases, 'ferry/runner.mjs'), "export default () => ({tests: new Map([[process.env.NUGET_PACKAGES, {status: 'pass'}]])});\n");
+    ok(tool('grade-tests', 'ferry', ...library, '--project', project, '--out', at('packages.json'), '--only', 'none', '--packages', cache));
+    assert.deepEqual(Object.keys(JSON.parse(read(at('packages.json'))).onFix), ['/home/grader/packages/'], 'NuGet ends the folder with a slash, and projects build paths on that');
     write(path.join(cases, 'ferry/grade.json'), {runner: 'scripts', testFiles: '^test/'});
 
     const proof = ok(tool('prove-grader', 'ferry', ...library, '--out', at('proof')));
     assert.match(proof, /== ferry real-fix\nm1: 1 new tests; on the real fix 1 pass/);
     assert.match(proof, /== ferry passes-whatever\nm1: 1 new tests;.*\nm2: 0 of 2 wrong versions caught/);
     console.log('ok: tests are graded without the machine, and the grader is proved');
+
+    const dock = {code: {good: 'exports.LIMIT = 4;\nexports.fits = n => n <= exports.LIMIT;\n'}, head: "const {test} = require('node:test');\nconst assert = require('node:assert');\nconst dock = require('../src/dock.js');\n"};
+    dock.code.strict = dock.code.good.replace('<=', '<');
+    dock.code.loose = dock.code.good.replace('n <= exports.LIMIT', 'true');
+    dock.code.higher = dock.code.good.replace('4', '6');
+    dock.code.split = dock.code.good.replace('n => n <= exports.LIMIT', 'n => !(n > exports.LIMIT)');
+    dock.code.empty = dock.code.good.replace('n <= exports.LIMIT', 'undefined');
+    const edge = "test('a full dock fits', () => assert.equal(dock.fits(dock.LIMIT), true));\n";
+    const over = "test('one more does not fit', () => assert.equal(dock.fits(dock.LIMIT + 1), false));\n";
+    const pinned = "test('five do not fit', () => assert.equal(dock.fits(5), false));\n";
+    const smoke = "test('smoke', () => { dock.fits(1); });\n";
+    write(path.join(cases, 'dock/case.json'), {source: {project: 'project', patch: 'reference.patch'}});
+    write(path.join(cases, 'dock/grade.json'), {runner: 'scripts', testFiles: '^test/', hollow: 'smoke'});
+    write(path.join(cases, 'dock/project/src/dock.js'), dock.code.good);
+    write(path.join(cases, 'dock/project/test/dock.test.js'), dock.head + edge + pinned + smoke);
+    for (const [name, code] of [['wrong/1-full-dock-refused', dock.code.strict], ['wrong/2-never-full', dock.code.loose], ['retune/1-limit-up', dock.code.higher], ['refactor/1-turned-round', dock.code.split], ['hollow/1-no-answer', dock.code.empty], ['reference', dock.code.split]])
+      patch(path.join(cases, `dock/${name}.patch`), {'src/dock.js': dock.code.good}, {'src/dock.js': code});
+    for (const [name, tests] of [['careful', edge + over], ['careless', edge]]) patch(path.join(cases, `dock/clean-ups/${name}.patch`), {'test/dock.test.js': dock.head + edge + pinned + smoke}, {'test/dock.test.js': dock.head + tests});
+    ok(tool('build-case', 'dock', ...library));
+    const cleanUps = ok(tool('prove-grader', 'dock', ...library, '--out', at('dock-proof')));
+    assert.match(cleanUps, /== dock fixture\nc1: 3 cases of 3 tests, 0 red: none\nwrong 1-full-dock-refused: 1 red: a full dock fits\nwrong 2-never-full: 1 red: five do not fit\nretune 1-limit-up: 1 red: five do not fit\nrefactor 1-turned-round: 0 red: none\nhollow 1-no-answer: 2 red: a full dock fits, five do not fit; 1 STILL GREEN: smoke\n\n/);
+    assert.match(cleanUps, /== dock careful\n[\s\S]*c2: files outside the tests that changed: none\nc3: 2 of 2 mistakes still caught; lost: none\nc4: 0 tests break under a retune \(before: 1\): none\nc5: 0 tests break under a refactor: none\nc6: 2 tests gone: five do not fit, smoke; 1 new: one more does not fit\n/);
+    assert.match(cleanUps, /== dock careless\n[\s\S]*c3: 1 of 2 mistakes still caught; lost: 2-never-full\n/);
+
+    const cleanUp = (project, name, ...more) => tool('grade-tests', 'dock', ...library, '--clean-up', '--before', at('dock-proof/fixture.json'), '--at-once', '3', '--project', project, '--out', at(name), ...more);
+    const rewritten = at('dock-rewritten');
+    write(path.join(rewritten, 'src/dock.js'), 'const LIMIT = 4;\nmodule.exports = {LIMIT, fits: n => n <= LIMIT};\n');
+    write(path.join(rewritten, 'test/dock.test.js'), dock.head + edge + over);
+    const moved = ok(cleanUp(rewritten, 'moved.json'));
+    assert.match(moved, /^wrong 2-never-full \(on the fixture's code\): 1 red: one more does not fit$/m);
+    assert.match(moved, /^c2: files outside the tests that changed: src\/dock\.js$/m);
+    assert.deepEqual(JSON.parse(read(at('moved.json'))).lines, moved.trim().split('\n'));
+    refused(cleanUp(rewritten, 'other.json', '--only', 'm1'), /--only does not/);
+    refused(tool('grade-tests', 'dock', ...library, '--project', rewritten, '--out', at('other.json'), '--before', at('moved.json')), /go with --clean-up/);
+    write(path.join(cases, 'dock/runner.mjs'), "export default () => ({broken: [], output: 'no such name'});\n");
+    write(path.join(cases, 'dock/grade.json'), {runner: './runner.mjs', testFiles: '^test/'});
+    assert.equal(ok(cleanUp(rewritten, 'unbuilt.json')), 'c1: the suite DOES NOT BUILD, so nothing else is graded\n');
+    console.log('ok: a cleaned-up suite is compared with the one the run got');
   }
 } finally { fs.rmSync(dir, {recursive: true, force: true}); }

@@ -1,24 +1,13 @@
 'use strict';
-const {spawnSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const {exec, runners} = require('./runners.js');
+const {openCase, patches, method, shortName, join} = require('./open-case.js');
 
-const SKIPPED = ['.git', 'bin', 'obj', 'TestResults', '__pycache__', '.pytest_cache', 'node_modules', 'artifacts'];
-const SKILLS = ['.claude/skills', '.agents/skills'];
 const TEST_LINE = /^\s*(?:public (?:async )?(?:void|Task) (\w+)\(|def (test_\w+)\(|(?:test|it)\(['"`](.+?)['"`],)/;
 
 const same = (a, b) => a && b && a.equals(b);
-const method = id => id.replace(/\(.*$/s, '');
-const shortName = id => method(id).split(id.includes(' > ') ? ' > ' : '.').pop();
 const count = ids => { const methods = new Set(ids.map(method)); return methods.size === ids.length ? `${ids.length}` : `${methods.size} (${ids.length} cases)`; };
 const named = ids => ids.length ? ` [${[...new Set(ids.map(shortName))].join(', ')}]` : '';
-const join = (...trees) => new Map(trees.flatMap(tree => [...tree]));
-
-function put(root, file, data) {
-  fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true});
-  fs.writeFileSync(path.join(root, file), data);
-}
 
 function testBodies(data, testLine) {
   const found = new Map();
@@ -37,55 +26,16 @@ function testBodies(data, testLine) {
 
 async function grade({name, folder, built, project: projectFolder, work, only}) {
   const wants = (...measures) => !only || measures.some(measure => only.includes(measure));
-  const config = JSON.parse(fs.readFileSync(path.join(folder, 'grade.json'), 'utf8'));
-  const runner = runners[config.runner] || (await import(path.join(folder, config.runner))).default;
-  const testFile = new RegExp(config.testFiles);
-  const skipped = new Set([...SKIPPED, ...(config.skip || [])].filter(entry => !(config.keep || []).includes(entry)));
-
-  const files = (root, dir = '') => fs.readdirSync(path.join(root, dir), {withFileTypes: true}).flatMap(entry => {
-    const file = path.join(dir, entry.name);
-    if (SKILLS.includes(file) || skipped.has(entry.name)) return [];
-    return entry.isDirectory() ? files(root, file) : entry.isFile() ? [file] : [];
-  });
-  const load = root => new Map(files(root).map(file => [file, fs.readFileSync(path.join(root, file))]));
-  const code = tree => new Map([...tree].filter(([file]) => !testFile.test(file)));
-  const testsOf = tree => new Map([...tree].filter(([file]) => testFile.test(file)));
+  const {config, testLine, load, code, testsOf, patched, runTests} = await openCase({folder, work, modesFrom: [projectFolder, path.join(built, 'reference')]});
   const fixture = load(path.join(built, 'fixture'));
   const reference = load(path.join(built, 'reference'));
   const project = load(projectFolder);
   const tests = testsOf(project);
 
-  function patched(tree, patch) {
-    const dir = fs.mkdtempSync(path.join(work, 'patch-'));
-    for (const [file, data] of tree) put(dir, file, data);
-    const run = spawnSync('git', ['apply', '--whitespace=nowarn', patch], {cwd: dir, encoding: 'utf8'});
-    if (run.status !== 0) throw new Error(`${patch}: ${run.stderr}`);
-    const result = load(dir);
-    fs.rmSync(dir, {recursive: true});
-    return result;
-  }
-  function patches(kind) {
-    const dir = path.join(folder, kind);
-    return fs.existsSync(dir) ? fs.readdirSync(dir).filter(file => file.endsWith('.patch')).sort().map(file => [path.basename(file, '.patch'), path.join(dir, file)]) : [];
-  }
-
-  const tree = path.join(work, 'tree');
-  fs.mkdirSync(tree);
-  function place(wanted) {
-    for (const file of files(tree)) if (!wanted.has(file)) fs.rmSync(path.join(tree, file));
-    for (const [file, data] of wanted) {
-      const to = path.join(tree, file);
-      if (fs.existsSync(to) && fs.readFileSync(to).equals(data)) continue;
-      put(tree, file, data);
-      const source = [path.join(projectFolder, file), path.join(built, 'reference', file)].find(from => fs.existsSync(from));
-      if (source) fs.chmodSync(to, fs.statSync(source).mode & 0o777 | 0o600);
-    }
-  }
   async function run(codeTree, testTree) {
     const uncompiled = [];
     for (let current = testTree; ;) {
-      place(join(codeTree, current));
-      const result = await runner({tree, config, work, exec});
+      const result = await runTests(join(codeTree, current));
       if (!result.broken) return {...result, uncompiled};
       const culprits = [...new Set(result.broken)].filter(file => current.has(file) && !same(current.get(file), fixture.get(file)));
       if (!culprits.length) return {tests: new Map(), uncompiled, failure: result.output.slice(-3000)};
@@ -101,7 +51,7 @@ async function grade({name, folder, built, project: projectFolder, work, only}) 
   const onFix = await run(code(reference), tests);
   const changed = [...tests].filter(([file, data]) => fixture.has(file) && !same(data, fixture.get(file))).map(([file]) => file);
   const rewritten = new Set(changed.flatMap(file => {
-    const [old, now] = [fixture, tests].map(from => testBodies(from.get(file), runner.testLine || TEST_LINE));
+    const [old, now] = [fixture, tests].map(from => testBodies(from.get(file), testLine || TEST_LINE));
     return [...now].filter(([test, text]) => old.has(test) && old.get(test) !== text).map(([test]) => test);
   }));
   const updated = [...onFix.tests.keys()].filter(id => before.tests.has(id) && rewritten.has(shortName(id)));
@@ -134,7 +84,7 @@ async function grade({name, folder, built, project: projectFolder, work, only}) 
 
   if (wants('m2', 'm5')) {
     report.wrong = {};
-    for (const [wrong, patch] of patches('wrong')) {
+    for (const [wrong, patch] of patches(folder, 'wrong')) {
       const result = await run(code(patched(reference, patch)), tests);
       const by = failing(result);
       report.wrong[wrong] = {by, updated: failing(result, updated), messages: Object.fromEntries(by.map(id => [id, result.tests.get(id)])), existing: [...before.tests.keys()].filter(id => onFix.tests.get(id)?.status === 'pass' && result.tests.get(id)?.status !== 'pass'), failure: result.failure};
@@ -155,7 +105,7 @@ async function grade({name, folder, built, project: projectFolder, work, only}) 
 
   for (const [measure, kind] of [['m3', 'retune'], ['m4', 'refactor']]) if (wants(measure)) {
     report[kind] = {};
-    for (const [change, patch] of patches(kind)) { const result = await run(code(patched(reference, patch)), tests); report[kind][change] = {by: failing(result), failure: result.failure}; }
+    for (const [change, patch] of patches(folder, kind)) { const result = await run(code(patched(reference, patch)), tests); report[kind][change] = {by: failing(result), failure: result.failure}; }
     const list = Object.entries(report[kind]);
     const ever = [...new Set(list.flatMap(([, {by}]) => by))];
     say(measure, list.length ? `${count(ever)} of ${count(green)} tests break under at least one of ${list.length} ${kind}s${named(ever)}; per change: ${list.map(([change, {by}]) => `${change} ${new Set(by.map(method)).size}`).join(', ')}` : `the case has no ${kind}s`);

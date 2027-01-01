@@ -1,9 +1,19 @@
 # hskills
 
-My personal collection of agent skills, gathered from different sources.
+My personal collection of agent skills, for Claude Code, Codex and OpenCode. Some are my own, some are adapted from other people's. I use them for Unity games, C# libraries, web apps and agentic workflows.
 
-For core links, user-scope packs, personal project links or link repair, read
-[Personal skill links](docs/user-install.md).
+The aim is an agent that decides well on its own, given as little text as that takes. [Principles](docs/principles.md) says what that means for a skill.
 
-For project selection, release pinning and the Unity sync resolver hand-off,
-see [Project skills and the resolver contract](docs/project-install.md).
+- **Core** is useful in any project.
+- **Packs** are optional add-ons for one kind of work, such as Unity or C#.
+
+[`collection.json`](collection.json) lists which skills each holds, and each skill's folder under [`skills/`](skills/) opens with what it is for. Once installed, `/guide` suggests a workflow for the job at hand.
+
+## Install
+
+- **For yourself, from a checkout:** [Personal skill links](docs/user-install.md).
+- **For a project, pinned to a release:** [Project skills and the resolver contract](docs/project-install.md).
+
+## Work on it
+
+Start at [AGENTS.md](AGENTS.md), whether you are a person or an agent. It says what to read for each kind of change and what to run before a push.

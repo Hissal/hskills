@@ -14,7 +14,6 @@ What a skill folder in this collection holds, and the check that keeps the tree 
 - [Line endings](#line-endings)
 - [Copied skills](#copied-skills)
 - [The collection check](#the-collection-check)
-- [agnix (on trial)](#agnix-on-trial)
 - [Adding a rule](#adding-a-rule)
 - [Adding a fixture](#adding-a-fixture)
 
@@ -236,7 +235,6 @@ It exits 1 on any `FAIL`; warnings never fail the run. Rules:
 | `expensive-workflow` | fail | a skill on the manifest's `expensive` list is model-invoked and is not `code-review` or `research` |
 | `core-names-pack` | fail | a text file in a core skill other than `setup-project` and the core guide names a pack skill from the manifest (see [Extension points](#extension-points)) |
 | `id-stability` | warn | an ID at the last release tag is gone, or a folder at the tag now carries a different ID |
-| `agnix` | warn | an agnix error or warning; agnix missing, not the pinned version, or failing to run (on trial: see [agnix (on trial)](#agnix-on-trial)) |
 | `copied-file-safety` | fail | a text file in a lock-listed copied skill contains hidden Unicode controls or a Windows, macOS or Linux personal home path; reports the line and, for Unicode, the code point |
 | `automatic-guide-sync` | fail | a skill in the onboarding pack's folder differs from what `node scripts/onboarding/generate.js` writes from the core guide: its `SKILL.md` body or a bundled file differs from the core guide's, one guide bundles a file the other lacks, or its frontmatter or Codex gate file is not the generated one; silent until both guides exist |
 | `delivery-procedure-sync` | fail | the delivery skills' copies of `references/DELIVERY.md` (in `full-stop` and `full-send`) are not byte-identical, which fails both copies; fails a delivery skill that lacks its copy while the other has one; otherwise silent |
@@ -255,25 +253,12 @@ node scripts/gates/test/run.js
 
 Every change to the check keeps both green: the runner, and the check on the real tree.
 
-The runner calls the check inside its own process, once per case, so a case costs no Node start. A rule therefore reads its environment variables when it checks, not when its file loads, and keeps nothing between two checks. A case that sets `agnix` runs `node scripts/check/check.js <fixture>` as a child process instead, which covers the command line, its exit code and how the check starts agnix.
+The runner calls the check inside its own process, once per case, so a case costs no Node start. A rule therefore reads its environment variables when it checks, not when its file loads, and keeps nothing between two checks. The plugin and gate suites run `node scripts/check/check.js <fixture>` as a child process, which covers the command line and its exit code.
 
 - `node scripts/check/test/run.js --only <text>` runs only the fixture cases whose name contains the text, and none of the other suites. Use it to repeat one failing case. It prints that the run was partial; the run a push needs is the one without it.
 - `node scripts/check/test/run.js --spawn` runs every case as a child process. Use it when a case passes one way and fails the other.
 
 The fixture runner also runs the `constraints` floor guard's contract cases, [`scripts/floor-guard/test/cases.js`](../scripts/floor-guard/test/cases.js), against real git repositories; `node scripts/floor-guard/test/run.js` runs them alone.
-
-Run `npm ci` before the check and its fixtures to install pinned agnix; real-agnix cases then run rather than skip.
-
-## agnix (on trial)
-
-[agnix](https://github.com/agent-sh/agnix) lints harness format mechanics beside the collection's own rules ([#93](https://github.com/Hissal/hskills/issues/93)). The check runs the version pinned in `package.json` as its `agnix` rule.
-
-- **Scope and rules off**: [`.agnix.toml`](../.agnix.toml) scopes it to Claude Code and Codex. It turns off `CX-SK-001`, `XP-SK-001`, and for good the wording-opinion rules: every `PE-*`, `AGM-002`, `AGM-004` and `CC-MEM-017`. `CC-MEM-005` to `009` and `CDX-AG-004` are off too: the pinned version has retired them, so they are not listed. Their size replacements, `CC-MEM-014` and `CDX-AG-009`/`010`, stay on.
-- **Autofix**: never run. The check passes no fix flag, and its fixture runner fails any case where the check changed a file.
-- **Output**: agnix errors and warnings print as `WARN <file>:<line> [agnix] <agnix rule> ...`; its info-level advice is not printed. A missing agnix, a version other than the pin, or a failed run is one warning on `package.json`. Nothing agnix reports fails the run.
-- **Trial**: decided in [#77, owner answer 10](https://github.com/Hissal/hskills/issues/77#issuecomment-6509966712). The owner judges agnix after its first run over the first real batch of skills, then promotes it to failing (the rule's level becomes `fail`) or drops it (the rule, `.agnix.toml` and the pin go). The collection's own rules stay either way.
-- **Decision**: pending. Record the owner's promote-or-drop decision here, with its date and issue link.
-- **Bumping the pin**: change `package.json`, run `npm install`, and re-check `.agnix.toml` against agnix's changelog, since releases retire and rename rules.
 
 ## Adding a rule
 

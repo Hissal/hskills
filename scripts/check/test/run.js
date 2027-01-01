@@ -19,8 +19,6 @@ for (let i = 0; i < argv.length; i++) {
 const allCases = require('./cases');
 const cases = flags.only === null ? allCases : allCases.filter((c) => c.name.includes(flags.only));
 const check = require('../check');
-const agnixRule = require('../rules/agnix');
-const agnixStub = require('./agnix-stub');
 const { git, write, tempDir } = require('../../test-util');
 if (flags.only === null) {
   require('./temp-cases');
@@ -32,23 +30,20 @@ if (flags.only === null) {
 
 const CHECK = path.join(__dirname, '..', 'check.js');
 const REPO = path.join(__dirname, '..', '..', '..');
-const STUB = path.join(__dirname, 'agnix-stub.js');
-const REAL_AGNIX = path.join(__dirname, '..', '..', '..', 'node_modules', 'agnix', 'bin', 'agnix');
 const FINDING = /^(FAIL|WARN) (.+?)(?::\d+)? \[([\w-]+)\] /;
 let failed = 0;
 let passed = 0;
 let skipped = 0;
 
 function runCheck(c, dir, env) {
-  if (flags.spawn || c.agnix) return spawnSync(process.execPath, [CHECK, dir], { encoding: 'utf8', env });
-  const saved = { env: Object.assign({}, process.env), log: console.log, exec: agnixRule.exec };
+  if (flags.spawn) return spawnSync(process.execPath, [CHECK, dir], { encoding: 'utf8', env });
+  const saved = { env: Object.assign({}, process.env), log: console.log };
   const out = [];
   let status;
   let stderr = '';
   for (const name of Object.keys(process.env)) if (!(name in env)) delete process.env[name];
   Object.assign(process.env, env);
   console.log = (...args) => out.push(util.format(...args));
-  agnixRule.exec = (bin, args) => agnixStub.reply(args, process.env.AGNIX_STUB);
   try {
     status = check.run(dir);
   } catch (e) {
@@ -56,7 +51,6 @@ function runCheck(c, dir, env) {
     stderr = e.stack;
   } finally {
     console.log = saved.log;
-    agnixRule.exec = saved.exec;
     for (const name of Object.keys(process.env)) if (!(name in saved.env)) delete process.env[name];
     Object.assign(process.env, saved.env);
   }
@@ -68,11 +62,6 @@ const key = (level, rule, file) => level.toLowerCase() + ' ' + rule + ' ' + file
 const scratch = tempDir('hskills-check-test-');
 try {
   cases.forEach((c, i) => {
-    if (c.agnix === 'real' && !fs.existsSync(REAL_AGNIX)) {
-      skipped++;
-      console.log('SKIP ' + c.name + ' (agnix not installed: npm ci)');
-      return;
-    }
     const dir = path.join(scratch, String(i));
     fs.mkdirSync(dir);
     git(dir, ['init', '-q']);
@@ -97,12 +86,7 @@ try {
     }
     const dirty = c.clean ? spawnSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' }).stdout.trim() : '';
 
-    const env = Object.assign({}, process.env, { HSKILLS_CHECK_AGNIX: STUB, AGNIX_STUB: '' });
-    if (c.agnix === 'real') delete env.HSKILLS_CHECK_AGNIX;
-    else if (c.agnix === 'missing') env.HSKILLS_CHECK_AGNIX = path.join(dir, 'no-agnix-here.js');
-    else if (c.agnix) env.AGNIX_STUB = JSON.stringify(c.agnix);
-    Object.assign(env, c.env);
-
+    const env = Object.assign({}, process.env, c.env);
     const written = Object.fromEntries(Object.keys(Object.assign({}, c.committed, c.files)).filter((f) => fs.existsSync(path.join(dir, ...f.split('/')))).map((f) => [f, fs.readFileSync(path.join(dir, ...f.split('/')))]));
     const res = runCheck(c, dir, env);
     const got = res.stdout.split('\n').map((l) => l.match(FINDING)).filter(Boolean).map((m) => key(m[1], m[3], m[2])).sort();

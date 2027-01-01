@@ -39,7 +39,6 @@ module.exports = [
   require('./core-names-pack'),
 
   require('./id-stability'),
-  require('./agnix'),
   require('./copied-file-safety'),
 
   require('./automatic-guide-sync'),

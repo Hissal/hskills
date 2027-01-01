@@ -7,7 +7,7 @@ const {tempDir, testRunDir} = require('../../test-util');
 const root = process.env.KEEP_PLUGIN_FIXTURE ? fs.mkdtempSync(path.join(path.dirname(testRunDir()), 'plugins-124-')) : tempDir('plugins-124-');
 const repo = path.resolve(__dirname, '../../..');
 function write(p, data) { fs.mkdirSync(path.dirname(path.join(root,p)), {recursive:true}); fs.writeFileSync(path.join(root,p), data); }
-function run(p) { return spawnSync(process.execPath,[path.join(repo,p),root],{encoding:'utf8',env:{...process.env,HSKILLS_CHECK_AGNIX:path.join(repo,'scripts/check/test/agnix-stub.js')}}); }
+function run(p) { return spawnSync(process.execPath,[path.join(repo,p),root],{encoding:'utf8'}); }
 function json(p) { return JSON.parse(fs.readFileSync(path.join(root,p),'utf8')); }
 try {
  spawnSync('git',['init','-q',root]);

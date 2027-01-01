@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
+const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const { tempDir, testRunDir } = require('../../test-util');
 const { guardCheckout } = require('./doubles');
@@ -104,7 +105,7 @@ fs.symlinkSync = function(target, dest, type) {
       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(f.home, '.hskills/plugins.json'))).hosts, []);
     }
   }],
-  ['combined selections and steering survive guard uninstall', f => {
+  ['combined selections survive guard uninstall', f => {
     const project = path.join(f.home, 'project');
     fs.mkdirSync(project, { recursive: true });
     assert.equal(spawnSync('git', ['-C', project, 'init']).status, 0);
@@ -113,16 +114,16 @@ fs.symlinkSync = function(target, dest, type) {
     const settings = path.join(f.home, '.claude/settings.json');
     fs.mkdirSync(path.dirname(settings), { recursive: true });
     fs.writeFileSync(settings, '{}');
-    f.run(1, 'install', ['--pack', 'study', '--skill', 'beta', '--project', project, '--owner-steering']);
+    f.run(0, 'install', ['--pack', 'study', '--skill', 'beta', '--project', project]);
     const before = fs.readFileSync(f.record, 'utf8');
     const guard = JSON.parse(fs.readFileSync(path.join(f.home, '.hskills/guard.json')));
     assert.ok(guard.settings.some(s => s.path === settings && s.backup === settings + '.before-command-guard'));
-    f.run(1); f.run(1, 'doctor');
+    f.run(0); f.run(0, 'doctor');
     assert.equal(fs.readFileSync(f.record, 'utf8'), before);
     f.run(0, 'uninstall');
     assert.equal(fs.readFileSync(f.record, 'utf8'), before);
     const record = JSON.parse(before);
-    for (const entry of [...record.links, ...record.steering])
+    for (const entry of record.links)
       assert.equal(fs.realpathSync(entry.path), fs.realpathSync(entry.target));
     assert.equal(fs.readFileSync(settings + '.before-command-guard', 'utf8'), '{}');
     assert.equal(fs.existsSync(path.join(f.home, '.agents/command-guard/adapters/codex.js')), false);
@@ -250,52 +251,7 @@ fs.symlinkSync = function(target, dest, type) {
     fs.writeFileSync(path.join(f.home, '.agents/command-guard/adapters/claude-code.js'), '');
     f.run(1, 'doctor'); assert.match(f.last.stdout, /FAIL.*denies/);
   }],
-  ...['file', 'directory', 'link', 'dangling link'].map(kind => ['preserves unrecorded steering ' + kind, f => {
-    const dest = path.join(f.home, '.claude/CLAUDE.md');
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    if (kind === 'file') fs.writeFileSync(dest, 'mine');
-    else if (kind === 'directory') fs.mkdirSync(dest);
-    else fs.symlinkSync(path.join(f.repo, kind === 'link' ? 'steering.md' : 'missing'), dest, 'file');
-    const before = fs.lstatSync(dest);
-    f.run(1, 'install', ['--owner-steering']);
-    assert.match(f.last.stdout, /CONFLICT unrecorded steering/);
-    assert.equal(fs.lstatSync(dest).ino, before.ino);
-    if (kind === 'file') assert.equal(fs.readFileSync(dest, 'utf8'), 'mine');
-    if (kind.includes('link')) assert.equal(fs.readlinkSync(dest), path.join(f.repo, kind === 'link' ? 'steering.md' : 'missing'));
-    assert.equal(JSON.parse(fs.readFileSync(f.record)).steering.length, 2);
-  }]),
-  ['copies when file symlinks are denied and doctor detects drift without repairing it', f => {
-    const preload = path.join(f.repo, 'deny-file-links.cjs');
-    fs.writeFileSync(preload, `const fs = require('fs');
-const original = fs.symlinkSync;
-fs.symlinkSync = function(target, dest, type) {
-  if (type === 'file') throw Object.assign(new Error('permission denied'), { code: 'EPERM' });
-  return original.apply(this, arguments);
-};
-`);
-    f.nodeArgs = ['--require', preload];
-    f.run(1, 'install', ['--owner-steering']);
-    const record = fs.readFileSync(f.record, 'utf8');
-    const entries = JSON.parse(record).steering;
-    assert.deepEqual(entries.map(e => e.type), ['copy', 'copy', 'copy']);
-    for (const e of entries) assert.equal(fs.readFileSync(e.path, 'utf8'), 'personal steering\n');
-    f.run(1);
-    assert.equal(fs.readFileSync(f.record, 'utf8'), record);
-    fs.writeFileSync(path.join(f.repo, 'steering.md'), 'updated source');
-    f.run(1, 'doctor');
-    assert.match(f.last.stdout, /DOCTOR steering copy drift/);
-    f.run(1);
-    assert.equal(fs.readFileSync(entries[0].path, 'utf8'), 'personal steering\n');
-    assert.equal(fs.readFileSync(f.record, 'utf8'), record);
-    fs.writeFileSync(path.join(f.repo, 'steering.md'), 'personal steering\n');
-    fs.writeFileSync(entries[2].path, 'local edit');
-    f.run(1, 'doctor');
-    assert.match(f.last.stdout, /copy drift/);
-    f.run(1);
-    assert.equal(fs.readFileSync(entries[2].path, 'utf8'), 'local edit');
-  }],
-
-  ['steering is untouched at all three destinations without opt-in', f => {
+  ['personal steering files are never created or changed', f => {
     const names = ['.claude/CLAUDE.md', '.codex/AGENTS.md', '.config/opencode/AGENTS.md'];
     f.run(0);
     for (const name of names) {
@@ -307,50 +263,129 @@ fs.symlinkSync = function(target, dest, type) {
     f.run(1);
     for (const name of names) assert.equal(fs.readFileSync(path.join(f.home, name), 'utf8'), 'mine');
   }],
-  ['old two-target opt-in record gains native steering without changing existing targets', f => {
-    const old = ['.claude/CLAUDE.md', '.codex/AGENTS.md'].map(name => {
-      const dest = path.join(f.home, name);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.symlinkSync(path.join(f.repo, 'steering.md'), dest, 'file');
-      return { path: dest, target: path.join(f.repo, 'steering.md'), type: 'symlink' };
-    });
-    const inodes = old.map(e => fs.lstatSync(e.path).ino);
-    fs.mkdirSync(path.dirname(f.record), { recursive: true });
-    fs.writeFileSync(f.record, JSON.stringify({ version: 1, links: [], ownerSteering: true, steering: old }));
-    const external = path.join(f.repo, 'external-config');
-    f.env = { ...process.env, XDG_CONFIG_HOME: external };
-    f.run(1);
-    const migrated = JSON.parse(fs.readFileSync(f.record));
-    assert.deepEqual(migrated.steering.slice(0, 2), old);
-    assert.deepEqual(old.map(e => fs.lstatSync(e.path).ino), inodes);
-    assert.equal(migrated.steering.length, 3);
-    assert.equal(fs.realpathSync(path.join(f.home, '.config/opencode/AGENTS.md')), path.join(f.repo, 'steering.md'));
-    assert.equal(fs.existsSync(external), false);
-    const before = fs.readFileSync(f.record, 'utf8');
-    f.run(1);
-    assert.equal(fs.readFileSync(f.record, 'utf8'), before);
-  }],
-  ['native personal steering survives opt-in and a remembered rerun', f => {
-    const dest = path.join(f.home, '.config/opencode/AGENTS.md');
+  ...['link', 'dangling link', 'copy', 'own file', 'missing'].map(kind => ['an old record of a steering ' + kind + ' leaves the file alone and installs', f => {
+    const dest = path.join(f.home, '.claude/CLAUDE.md');
+    const target = path.join(f.repo, 'old-steering.md');
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, 'native personal rules');
-    for (const extra of [['--owner-steering'], []]) {
-      f.run(1, 'install', extra);
-      assert.match(f.last.stdout, /CONFLICT unrecorded steering target: .*opencode/);
-      assert.equal(fs.readFileSync(dest, 'utf8'), 'native personal rules');
-      assert.equal(JSON.parse(fs.readFileSync(f.record)).steering.length, 2);
+    if (kind === 'link') fs.writeFileSync(target, 'old text');
+    if (kind.includes('link')) fs.symlinkSync(target, dest, 'file');
+    else if (kind !== 'missing') fs.writeFileSync(dest, kind === 'copy' ? 'old text' : 'mine');
+    const look = () => {
+      const info = fs.lstatSync(dest, { throwIfNoEntry: false });
+      if (!info) return null;
+      return [info.ino, info.mtimeMs, info.isSymbolicLink() ? fs.readlinkSync(dest) : fs.readFileSync(dest, 'utf8')];
+    };
+    const before = look();
+    const digest = crypto.createHash('sha256').update('old text').digest('hex');
+    const entry = { path: dest, target, ...(kind === 'copy' || kind === 'own file' ? { type: 'copy', digest } : { type: 'symlink' }) };
+    const old = JSON.stringify({ version: 1, links: [], ownerSteering: true, steering: [entry] });
+    fs.mkdirSync(path.dirname(f.record), { recursive: true });
+    fs.writeFileSync(f.record, old);
+    const named = () => f.last.stdout.split('\n').filter(l => l.startsWith('STEERING') && l.endsWith(dest)).length;
+    const notes = { missing: 0, 'dangling link': 2 }[kind] ?? 1;
+
+    f.run(0);
+    assert.equal(named(), notes);
+    assert.deepEqual(look(), before);
+    const record = JSON.parse(fs.readFileSync(f.record));
+    assert.deepEqual(Object.keys(record).sort(), ['links', 'version']);
+    assert.equal(record.links.length, 2);
+
+    fs.writeFileSync(f.record, JSON.stringify({ ...record, ownerSteering: true, steering: [entry] }));
+    const unread = fs.readFileSync(f.record, 'utf8');
+    for (const command of ['doctor', 'uninstall']) {
+      f.run(0, command);
+      assert.equal(named(), notes);
+      assert.deepEqual(look(), before);
+      assert.equal(fs.readFileSync(f.record, 'utf8'), unread);
+    }
+    f.run(0);
+    f.run(0);
+    assert.equal(named(), 0);
+    assert.deepEqual(look(), before);
+  }]),
+  ['an old record naming all three steering files, or a broken list of them, leaves them alone', f => {
+    const files = ['.claude/CLAUDE.md', '.codex/AGENTS.md', '.config/opencode/AGENTS.md'].map(name => path.join(f.home, name));
+    for (const file of files) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, 'mine');
+    }
+    fs.mkdirSync(path.dirname(f.record), { recursive: true });
+    const entries = files.map(file => ({ path: file, target: path.join(f.repo, 'old-steering.md'), type: 'symlink' }));
+    for (const steering of [entries, [null, { path: 7 }, entries[0], entries[0]], 'broken']) {
+      fs.writeFileSync(f.record, JSON.stringify({ version: 1, links: [], ownerSteering: 'yes', steering }));
+      for (const root of f.targets) fs.rmSync(root, { recursive: true, force: true });
+      f.run(1);
+      assert.doesNotMatch(f.last.stdout + f.last.stderr, /CONFLICT|FAIL install/);
+      for (const root of f.targets) assert.ok(fs.existsSync(path.join(root, 'alpha')));
+      for (const file of files) assert.equal(fs.readFileSync(file, 'utf8'), 'mine');
+      assert.equal('steering' in JSON.parse(fs.readFileSync(f.record)), false);
     }
   }],
-  ['steering opt-in links all three targets and survives a no-flag rerun', f => {
-    f.run(1, 'install', ['--owner-steering']);
-    for (const name of ['.claude/CLAUDE.md', '.codex/AGENTS.md', '.config/opencode/AGENTS.md'])
-      assert.equal(fs.realpathSync(path.join(f.home, name)), path.join(f.repo, 'steering.md'));
-    assert.match(f.last.stdout, /ALLOW: .*CLAUDE\.md/);
-    assert.match(f.last.stdout, /ALLOW: .*steering\.md/);
-    const before = fs.readFileSync(f.record, 'utf8');
-    assert.equal(JSON.parse(before).ownerSteering, true);
+
+  ...['each personal file', 'a respelled path', 'the folder above'].map(kind => ['refuses a record that lists ' + kind + ' as a skill link', f => {
+    const files = ['.claude/CLAUDE.md', '.codex/AGENTS.md', '.config/opencode/AGENTS.md'].map(name => path.join(f.home, name));
+    const target = path.join(f.repo, 'old-steering.md');
+    for (const file of files) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.symlinkSync(target, file, 'file');
+    }
+    const alias = path.join(f.repo, 'home-alias');
+    fs.symlinkSync(f.home, alias, process.platform === 'win32' ? 'junction' : 'dir');
+    const claims = kind === 'each personal file' ? files
+      : kind === 'a respelled path' ? [path.join(alias, '.codex/AGENTS.md'), f.home + '/.claude/../.claude/CLAUDE.md']
+        : [path.join(f.home, '.claude'), path.join(f.home, '.config')];
+    fs.mkdirSync(path.dirname(f.record), { recursive: true });
+    for (const claim of claims) {
+      const text = JSON.stringify({ version: 1, links: [{ path: claim, target, type: 'symlink' }], ownerSteering: true, steering: [null] });
+      fs.writeFileSync(f.record, text);
+      for (const command of ['install', 'doctor', 'uninstall']) {
+        f.run(1, command);
+        assert.match(f.last.stderr, /personal CLAUDE\.md or AGENTS\.md; nothing was changed/);
+        assert.equal(f.last.stdout, '');
+      }
+      for (const file of files) assert.equal(fs.readlinkSync(file), target);
+      assert.equal(fs.readFileSync(f.record, 'utf8'), text);
+      assert.equal(fs.existsSync(f.targets[0]), false);
+    }
+  }]),
+  ...['write', 'rename'].map(step => ['a record ' + step + ' that fails leaves the old record readable', f => {
+    f.run(0);
+    const old = JSON.stringify({ ...JSON.parse(fs.readFileSync(f.record)), ownerSteering: true, steering: [] });
+    fs.writeFileSync(f.record, old);
+    const preload = path.join(f.repo, 'fail-record.cjs');
+    fs.writeFileSync(preload, `const fs = require('fs');
+const { writeFileSync, renameSync } = fs;
+const stop = () => { throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); };
+const isRecord = file => String(file).includes('install.json');
+fs.writeFileSync = function(file, text, ...rest) {
+  if (${step === 'write'} && isRecord(file)) { writeFileSync(file, text.slice(0, 20)); stop(); }
+  return writeFileSync.call(this, file, text, ...rest);
+};
+fs.renameSync = function(from, to) {
+  if (${step === 'rename'} && isRecord(to)) stop();
+  return renameSync.call(this, from, to);
+};
+`);
+    f.nodeArgs = ['--require', preload];
     f.run(1);
-    assert.equal(fs.readFileSync(f.record, 'utf8'), before);
+    assert.match(f.last.stderr, /FAIL install: disk full/);
+    assert.equal(fs.readFileSync(f.record, 'utf8'), old);
+    assert.deepEqual(fs.readdirSync(path.dirname(f.record)).filter(name => name.startsWith('install.json')), ['install.json']);
+    f.nodeArgs = [];
+    f.run(0, 'doctor');
+    f.run(0);
+    assert.equal('steering' in JSON.parse(fs.readFileSync(f.record)), false);
+  }]),
+  ['an old steering path that cannot exist stops no command', f => {
+    const text = JSON.stringify({ version: 1, links: [], steering: [{ path: path.join(f.home, 'x'.repeat(5000)) }, { path: path.join(f.home, 'a\0b') }] });
+    fs.mkdirSync(path.dirname(f.record), { recursive: true });
+    for (const command of ['doctor', 'uninstall', 'install']) {
+      fs.writeFileSync(f.record, text);
+      if (command === 'doctor') { f.run(1, command); assert.doesNotMatch(f.last.stderr, /ENAMETOOLONG|null bytes/); }
+      else f.run(0, command);
+    }
+    assert.equal(JSON.parse(fs.readFileSync(f.record)).links.length, 2);
   }],
 
   ['refuses an empty ownership record without installing', (f) => {
@@ -458,7 +493,6 @@ function runCase(name) {
         assert.equal(this.last.status, status, this.last.stdout + this.last.stderr);
       },
     };
-    fs.writeFileSync(path.join(repo, 'steering.md'), 'personal steering\n');
     f.manifest(['skills/core/alpha']);
     test(f);
     return 0;

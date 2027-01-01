@@ -27,8 +27,7 @@ function splitFrontmatter(text) {
   return { frontmatter: lines.slice(1, end), fmLine: 2, body: lines.slice(end + 1), bodyLine: end + 2 };
 }
 
-function links(text, { rooted = false } = {}) {
-  const out = [];
+function unfenced(text, visit) {
   let fence = null;
   text.split(/\r?\n/).forEach((raw, i) => {
     const f = raw.match(/^\s{0,3}(`{3,}|~{3,})/);
@@ -37,18 +36,44 @@ function links(text, { rooted = false } = {}) {
       else if (f[1][0] === fence) fence = null;
       return;
     }
-    if (fence) return;
-    const line = raw.replace(/`[^`]*`/g, '');
+    if (!fence) visit(raw, i + 1);
+  });
+}
+
+function links(text, { inPage = false } = {}) {
+  const out = [];
+  unfenced(text, (raw, number) => {
+    const line = raw.replace(/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, '');
     const found = [];
     for (const m of line.matchAll(/\]\(\s*(<[^>]*>|[^)\s]+)[^)]*\)/g)) found.push(m[1]);
     const def = line.match(/^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)/);
     if (def) found.push(def[1]);
     for (let t of found) {
-      t = t.replace(/^<|>$/g, '').replace(/[#?].*$/, '');
-      if (!t || /^[a-z][a-z0-9+.-]*:/i.test(t) || (!rooted && (t.startsWith('/') || t.startsWith('\\')))) continue;
-      try { t = decodeURIComponent(t); } catch (e) {}
-      out.push({ target: t, line: i + 1 });
+      t = t.replace(/^<|>$/g, '');
+      const anchor = decode((t.match(/#(.*)$/) || [])[1] || '');
+      t = t.replace(/[#?].*$/, '');
+      if ((!t && !(inPage && anchor)) || /^[a-z][a-z0-9+.-]*:/i.test(t) || t.startsWith('/') || t.startsWith('\\')) continue;
+      out.push({ target: decode(t), anchor, line: number });
     }
+  });
+  return out;
+}
+
+function decode(text) {
+  try { return decodeURIComponent(text); } catch (e) { return text; }
+}
+
+function anchors(text) {
+  const out = new Set();
+  unfenced(text, (line) => {
+    for (const m of line.matchAll(/<a\s[^>]*\b(?:id|name)="([^"]+)"/g)) out.add(m[1]);
+    const heading = line.match(/^\s{0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$/);
+    if (!heading) return;
+    const slug = heading[1].replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '').replace(/ /g, '-');
+    let unique = slug;
+    for (let n = 1; out.has(unique); n++) unique = slug + '-' + n;
+    out.add(unique);
   });
   return out;
 }
@@ -82,7 +107,6 @@ function load(root) {
   let manifest;
   let release;
   let releaseLoaded = false;
-  let releasedNames;
   return {
     get manifest() {
       if (!manifest) manifest = files.includes(require('./manifest').FILE)
@@ -95,10 +119,6 @@ function load(root) {
     get release() {
       if (!releaseLoaded) { release = require('./release').lastRelease(root); releaseLoaded = true; }
       return release;
-    },
-    get releasedNames() {
-      if (!releasedNames) releasedNames = require('./release').releasedNames(root);
-      return releasedNames;
     },
     files,
     skills,
@@ -125,7 +145,8 @@ function load(root) {
       });
       return out;
     },
-    links: (file) => links(text(file)).map((l) => Object.assign(l, { path: path.posix.normalize(path.posix.join(path.posix.dirname(file), l.target.replace(/\\/g, '/'))) })),
+    anchors: (file) => anchors(text(file)),
+    links: (file, options) => links(text(file), options).map((l) => Object.assign(l, { path: path.posix.normalize(path.posix.join(path.posix.dirname(file), l.target.replace(/\\/g, '/'))) })),
   };
 }
 

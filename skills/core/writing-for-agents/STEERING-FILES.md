@@ -10,7 +10,7 @@ A line stays only when it passes the **text gate**, all three tests:
 2. An agent was seen getting it wrong without the line.
 3. No skill, hook, check or configuration file could carry it instead.
 
-There is no line target. The length is whatever survives the gate, line by line; a short file full of lines that fail it is still too long. The 500-token tripwire governs only the core always-on file (the personal steering source) and sets no budget for a project's steering files.
+There is no line target. The length is whatever survives the gate, line by line; a short file full of lines that fail it is still too long.
 
 ## Writing or editing one
 
@@ -35,6 +35,6 @@ There is no line target. The length is whatever survives the gate, line by line;
 
 ## Both harnesses in one repo
 
-When a repo is used by both Claude and Codex (or another `AGENTS.md` reader), put the content in `AGENTS.md`. `CLAUDE.md` holds one line, `@AGENTS.md`, which imports it, so both harnesses read one source of truth.
+When a repo is used by both Claude and Codex (or another `AGENTS.md` reader), put the content in `AGENTS.md`. Beside each `AGENTS.md`, add a `CLAUDE.md` that holds one line, `@AGENTS.md`, which imports it, so both harnesses read one source of truth. Without the import, Claude reads `AGENTS.md` only while no `CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or above it, so one person's uncommitted `CLAUDE.local.md` drops the file without a warning.
 
 Write that `CLAUDE.md` as a real file, never as a symlink to `AGENTS.md`: on Windows, a git checkout without symlink support turns the link into a one-line text file holding the target's name, and Claude reads the word `AGENTS.md` instead of the file.

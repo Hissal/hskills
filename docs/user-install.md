@@ -16,7 +16,6 @@ Install links the manifest's core list into `~/.claude/skills` and
 `~/.agents/skills`. Checkout edits are live. Membership comes from
 [`collection.json`](../collection.json); an empty selection creates no skill links.
 For optional packs or project links, see [Personal extras](#personal-extras).
-For personal steering, see [Owner-only personal steering](#owner-only-personal-steering).
 The default install manages core skills and the command guard; skill plugins
 remain separate. See [Command guard and recovery](#command-guard-and-recovery)
 for registration, ownership and recovery.
@@ -97,6 +96,12 @@ recorded targets fail doctor. Conflicts and doctor failures exit nonzero.
 There is no automatic rollback of successful links if another entry conflicts;
 the record retains successful writes. Use one installer process at a time.
 
+The installer never writes your personal `CLAUDE.md` or `AGENTS.md`. An older
+version could link or copy them and kept them in the record. Every command now
+leaves those files alone and names each one it finds in an old record, and the
+next install drops them from the record. If one is a link to a file that is
+gone, the command says so: put your own file there.
+
 Linux and macOS use directory symlinks. Windows tries a directory symlink,
 then a junction if Windows refuses permission or support for symlinks. Each
 created link reports its type, also retained in the record and doctor output.
@@ -129,49 +134,12 @@ A renamed skill keeps its ID and gets a new name and folder: `tdd` is now
 No route edits your own files. Change the old name yourself wherever a
 project's `AGENTS.md`, `CLAUDE.md` or docs use it.
 
-## Owner-only personal steering
+## Claude's PR attribution setting
 
-Only the owner should opt in:
-
-```sh
-node scripts/install/install.js install --owner-steering
-```
-
-This links the checkout's root `steering.md` to `~/.claude/CLAUDE.md`,
-`~/.codex/AGENTS.md` and OpenCode V2's native
-`~/.config/opencode/AGENTS.md`. All destinations use the selected `--home`;
-the installer's existing OpenCode mapping is independent of `XDG_CONFIG_HOME`.
-The ownership record remembers the opt-in; later installs without the flag
-manage all three files, including adding the native target to an older two-target
-record. Without opt-in, no steering file is touched.
-The [approved native steering policy and global probe](https://github.com/Hissal/hskills/blob/archive/research-2027-01/research/opencode-install-125.md#approved-native-global-steering-2026-10-31)
-supersede the historical Claude fallback assumption.
-The source follows the current user text: the naming convention and the labels-in-reports line. The unidentifiable historical
-tooling-note requirement was [retired in #118](https://github.com/Hissal/hskills/issues/118#issuecomment-6543671754).
-
-An existing unrecorded entry is a conflict, even a link to this source.
-Move it aside yourself once, preserving any text you need, then rerun.
-The installer never replaces an unrecorded file, directory or dangling link.
-A replaced recorded entry is preserved and fails doctor.
-
-The installer tries a file symlink on every OS. If permission or support
-prevents it, it creates an exclusive copy and records its content digest.
-Doctor runs after install and on demand, reporting missing or replaced links
-and any difference between a copy and its source. It also detects local copy
-edits. Copies are not refreshed automatically: preserve local edits, move the
-copy aside, then rerun install to recreate the missing recorded entry.
-Switching checkouts with existing steering entries reports a source conflict;
-keep using the recorded checkout or move the entries aside before reinstalling.
-
-During migration, manually empty Claude Code's PR attribution setting
-(`attribution.pr`) so the PR skill supplies the single attribution footer.
+Empty Claude Code's PR attribution setting (`attribution.pr`) yourself, so the
+PR skill supplies the single attribution footer.
 Keep commit co-author trailers (`attribution.commit`) enabled.
 The installer does not change either setting.
-
-Native Windows verification covers all three file-symlink targets, remembered
-opt-in, conflicts, and copy drift after fixture-injected link refusal. For
-retained results and the unrun actual OS-refusal case, read
-[Windows owner-steering evidence](https://github.com/Hissal/hskills/blob/archive/research-2027-01/docs/evidence/windows-install-2026-10-31.md#owner-steering-119).
 
 ## Isolated verification
 
@@ -240,8 +208,8 @@ For human recovery, stop sessions, repair and reinstall, or run:
 node scripts/install/install.js uninstall
 ```
 
-This removes the recorded guard; core, pack and project skill links and owner
-steering remain installed. Restart sessions.
+This removes the recorded guard; core, pack and project skill links remain
+installed. Restart sessions.
 After uninstall there is no guard protection. Removal approves no individual
 command. Agents must report failures, not disable or bypass the guard.
 

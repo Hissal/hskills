@@ -54,7 +54,7 @@ module.exports = [
   { name: 'a new, unstaged skill is checked beside committed ones', committed: skill('skills/core/alpha'), files: skill('skills/core/beta', { body: 'Read [x](X.md).\n' }), expect: ['fail missing-file skills/core/beta/SKILL.md'] },
   { name: 'a committed skill is checked', committed: skill('skills/core/alpha', { body: 'Read [x](X.md).\n' }), expect: ['fail missing-file skills/core/alpha/SKILL.md'] },
   { name: 'ignored files are not checked', files: tree(skill('skills/core/alpha'), { '.gitignore': 'scratch/\n', 'scratch/a.txt': 'x\r\n' }, skill('scratch/skills/core/z', { body: 'Read [x](X.md).\n' })), expect: [] },
-  { name: 'SKILL.md files outside skills/ are not skills', files: skill('docs/examples/alpha', { body: 'Read [x](X.md).\n' }), expect: [] },
+  { name: 'SKILL.md files outside skills/ are not skills', files: skill('examples/alpha', { body: 'Read [x](X.md).\n' }), expect: [] },
 
   { name: 'CRLF in a text file fails', files: { 'README.md': '# x\r\nbody\r\n' }, expect: ['fail crlf-line-ending README.md'] },
   { name: 'LF neighbour passes', files: { 'README.md': '# x\nbody\n' }, expect: [] },
@@ -79,6 +79,18 @@ module.exports = [
   { name: 'a reference linking a missing file fails', files: skill('skills/core/alpha', { body: 'Read [ref](REF.md).\n', files: { 'REF.md': '# Ref\n\nThen [more](sub/MORE.md).\n' } }), expect: ['fail missing-file skills/core/alpha/REF.md'] },
   { name: 'a link to an ignored file fails', files: tree(skill('skills/core/alpha', { body: 'Read [notes](NOTES.md).\n', files: { 'NOTES.md': '# n\n' } }), { '.gitignore': 'NOTES.md\n' }), expect: ['fail missing-file skills/core/alpha/SKILL.md'] },
   { name: 'URLs, anchors and code examples are not file names', files: skill('skills/core/alpha', { body: 'See [docs](https://example.com/x.md), [below](#below), `[x](MISSING.md)`.\n\n```md\n[x](ALSO-MISSING.md)\n```\n\n## below\n' }), expect: [] },
+  { name: 'a link quoted in a double-backtick code span is not a link', files: skill('skills/core/alpha', { body: 'Write ``[`x`](MISSING.md)``.\n' }), expect: [] },
+  ...['AGENTS.md', 'README.md', 'CLAUDE.md', 'docs/agents/a.md', 'research/a.md', 'hooks/guard/README.md', 'scripts/README.md'].map((file) => (
+    { name: 'a broken link in ' + file + ' fails', files: { [file]: 'See [x](missing.md).\n' }, expect: ['fail doc-links ' + file] })),
+  { name: 'a doc link to a missing heading fails, in the page and in another file', files: { 'docs/a.md': '# A\n\n[x](#gone), [y](b.md#gone)\n', 'docs/b.md': '# B\n\n```\n# gone\n```\n' }, expect: ['fail doc-links docs/a.md', 'fail doc-links docs/a.md'] },
+  { name: 'doc links to files, folders, headings and URLs pass', files: {
+    'docs/a.md': '# A\n\n[x](#two-words--more-c), [y](../docs/b.md#same-1), [z](#kept), [root](../), [dir](sub/), [code](sub/x.js#L9), [web](https://example.com/gone.md#x)\n\n## Two words & more: `C#`\n\n<a id="kept"></a>\n',
+    'docs/b.md': '## Same\n\n## Same\n', 'docs/sub/x.js': 'x\n' }, expect: [] },
+  { name: 'broken links in doc examples, fixtures and other files are not this rule', files: {
+    'docs/a.md': '`[x](gone.md)`\n\n```\n[x](gone.md)\n```\n', 'scripts/eval/fixture/project/README.md': '[x](gone.md)\n', 'scripts/notes.md': '[x](gone.md)\n' }, expect: [] },
+  { name: 'a skill name that differs from its folder fails', files: skill('skills/core/alpha', { fm: { name: ' beta' } }), expect: ['fail skill-name skills/core/alpha/SKILL.md'] },
+  { name: 'a skill with no name fails', files: skill('skills/core/alpha', { fm: { name: null } }), expect: ['fail skill-name skills/core/alpha/SKILL.md'] },
+  { name: 'a quoted skill name that matches its folder passes', files: skill('skills/core/alpha', { fm: { name: ' "alpha" # kept' } }), expect: [] },
   { name: 'a link leaving the skill folder is not this rule', files: skill('skills/core/alpha', { body: 'See [other](../beta/SKILL.md).\n' }), expect: [] },
 
   { name: 'a SKILL.md body over 500 lines warns', files: skill('skills/core/alpha', { body: lines(501) }), expect: ['warn skill-body-length skills/core/alpha/SKILL.md'] },
@@ -125,52 +137,18 @@ module.exports = [
   { name: 'an unreadable disable-model-invocation fails', files: skill('skills/core/alpha', { fm: { 'disable-model-invocation': ' yes' } }), expect: ['fail harness-gates skills/core/alpha/SKILL.md'] },
   { name: 'both gates wrong fail once each', files: skill('skills/packs/web/beta', { fm: { 'disable-model-invocation': ' true' }, gate: null, openai: null }), expect: ['fail harness-gates skills/packs/web/beta/SKILL.md', 'fail harness-gates skills/packs/web/beta/agents/openai.yaml'] },
 
-  { name: 'agnix errors and warnings print as warnings and exit zero', files: tree(skill('skills/core/alpha'), { 'AGENTS.md': '# a\n' }),
-    agnix: { diagnostics: [{ level: 'error', rule: 'AS-004', file: 'skills/core/alpha/SKILL.md', line: 2, message: 'bad name' }, { level: 'warning', rule: 'XP-007', file: 'AGENTS.md', line: 1, message: 'too big' }] },
-    expect: ['warn agnix skills/core/alpha/SKILL.md', 'warn agnix AGENTS.md'] },
-  { name: 'agnix info diagnostics are not printed', files: skill('skills/core/alpha'),
-    agnix: { diagnostics: [{ level: 'info', rule: 'AS-020', file: 'skills/core/alpha/SKILL.md', line: 3, message: 'advice' }] }, expect: [] },
-  { name: 'agnix findings on files outside the collection are dropped', files: tree(skill('skills/core/alpha'), { '.gitignore': 'scratch/\n', 'scratch/x.md': '# x\n' }),
-    agnix: { diagnostics: [{ level: 'error', rule: 'AS-004', file: 'scratch/x.md', line: 1, message: 'bad' }] }, expect: [] },
-  { name: 'agnix not installed warns and exits zero', files: skill('skills/core/alpha'), agnix: 'missing', expect: ['warn agnix package.json'] },
-  { name: 'an agnix version other than the pin warns', files: skill('skills/core/alpha'), agnix: { version: '0.0.1' }, expect: ['warn agnix package.json'] },
-  { name: 'agnix output that is not JSON warns and exits zero', files: skill('skills/core/alpha'), agnix: { raw: 'thread panicked' }, expect: ['warn agnix package.json'] },
-  { name: 'real agnix: a clean skill passes', files: skill('skills/core/alpha'), agnix: 'real', expect: [] },
-  { name: 'real agnix: a fixable error warns and the skill is left as written', files: skill('skills/core/alpha', { fm: { name: ' Alpha_Bad' } }), agnix: 'real',
-    expect: ['warn agnix skills/core/alpha/SKILL.md', 'warn agnix skills/core/alpha/SKILL.md'] },
-  { name: 'real agnix: a Claude Code skill rule warns', files: skill('skills/core/alpha', { fm: { 'allowed-tools': ' Read, Bash' } }), agnix: 'real', expect: ['warn agnix skills/core/alpha/SKILL.md'] },
-  { name: 'real agnix: wording-opinion PE rules are off', files: tree(skill('skills/core/alpha'), { 'CLAUDE.md': '# Project\n\nWrite clean code. Be helpful and accurate.\n\nNever use var.\n' }), agnix: 'real', expect: [] },
 ];
 
 module.exports.push({
   name: 'tripwire figures print even for an empty collection',
   files: {}, expect: [],
-  output: ['TRIPWIRE core: 0 tokens', 'TRIPWIRE always-on: not measured (file absent from collection: steering.md)'],
-});
-module.exports.push({
-  name: 'the steering source crossing 500 tokens warns by default',
-  files: { 'steering.md': 'x'.repeat(2001) },
-  expect: ['warn idle-cost steering.md'],
-  output: ['TRIPWIRE always-on: 500.25 tokens'],
-});
-module.exports.push({
-  name: 'the steering source within 500 tokens is measured by default and passes',
-  files: { 'steering.md': 'x'.repeat(2000) },
-  expect: [],
-  output: ['TRIPWIRE always-on: 500 tokens'],
+  output: ['TRIPWIRE core: 0 tokens'],
 });
 module.exports.push({
   name: 'core description and when_to_use cross 1000 tokens and only warn',
   files: skill('skills/core/alpha', { fm: { description: ' ' + 'x'.repeat(4000), when_to_use: ' yyyy' } }),
   expect: ['warn idle-cost skills/core'],
   output: ['TRIPWIRE core: 1001 tokens'],
-});
-module.exports.push({
-  name: 'always-on text crossing 500 tokens warns and exits zero',
-  alwaysOnPath: 'fixture-steering.txt',
-  files: { 'fixture-steering.txt': 'x'.repeat(2001) },
-  expect: ['warn idle-cost fixture-steering.txt'],
-  output: ['TRIPWIRE always-on: 500.25 tokens'],
 });
 module.exports.push({
   name: 'pack costs aggregate within each pack and warn independently',
@@ -183,21 +161,14 @@ module.exports.push({
 });
 module.exports.push({
   name: 'exact thresholds pass and user-invoked and external skills do not count',
-  alwaysOnPath: 'fixture-steering.txt',
   files: tree(
-    { 'fixture-steering.txt': 'x'.repeat(2000) },
     skill('skills/core/alpha', { fm: { description: ' "' + 'x'.repeat(3996) + '"', when_to_use: " 'yyyy'" } }),
     skill('skills/core/beta', { fm: { description: ' ' + 'x'.repeat(8000), 'disable-model-invocation': ' true # explicit gate' } }),
     skill('skills/packs/web/gamma', { fm: { description: ' >-\n  ' + 'x'.repeat(4000), 'disable-model-invocation': ' false' } }),
     skill('fixtures/skills/core/external', { fm: { description: ' ' + 'x'.repeat(8000) } }),
     skill('skills/packs/empty/delta', { fm: { description: ' ' + 'x'.repeat(8000), 'disable-model-invocation': ' true' } })),
   expect: [],
-  output: ['TRIPWIRE core: 1000 tokens', 'TRIPWIRE pack/web: 1000 tokens', 'TRIPWIRE pack/empty: 0 tokens', 'TRIPWIRE always-on: 500 tokens'],
-});
-module.exports.push({
-  name: 'an absent configured always-on source is not measured and passes',
-  alwaysOnPath: 'missing-steering.txt', files: {}, expect: [],
-  output: ['TRIPWIRE always-on: not measured (file absent from collection: missing-steering.txt)'],
+  output: ['TRIPWIRE core: 1000 tokens', 'TRIPWIRE pack/web: 1000 tokens', 'TRIPWIRE pack/empty: 0 tokens'],
 });
 module.exports.push({ name: 'missing schema fails', files: skill('skills/core/alpha', { fm: { metadata: '\n  agent-skills-sync.id: "hissal.hskills/alpha"' } }), expect: ['fail skill-metadata skills/core/alpha/SKILL.md'] });
 
@@ -461,7 +432,7 @@ module.exports.push(
   { name: 'an onboarding pack of two skills fails plugin output', files: tree(skill('skills/packs/onboarding/alpha'), skill('skills/packs/onboarding/beta'), manifest([], { onboarding: ['skills/packs/onboarding/alpha', 'skills/packs/onboarding/beta'] }), published({ onboarding: ['alpha', 'beta'] })), expect: ['fail plugin-output collection.json'] },
   { name: 'an onboarding pack of one skill passes plugin output', files: tree(skill('skills/packs/onboarding/alpha'), manifest([], { onboarding: ['skills/packs/onboarding/alpha'] }), published({ onboarding: ['alpha'] })), expect: [] },
 );
-module.exports.push(...require('./release-steering-cases')({ skill }));
+module.exports.push(...require('./release-version-cases'));
 module.exports.push(...require('./schema-examples-cases')({ skill }));
 const routed = (row, head) => skill('skills/core/guide', { body: 'Read [routes](ROUTES.md) for the other workflows.\n', files: { 'ROUTES.md': (head || '| Situation | Recommend |\n|---|---|\n') + row + '\n' } });
 const badRoute = ['fail guide-route-target skills/core/guide/ROUTES.md'];

@@ -6,6 +6,8 @@ module.exports = [
   require('./crlf-line-ending'),
   require('./description-colon'),
   require('./missing-file'),
+  require('./doc-links'),
+  require('./skill-name'),
   require('./skill-body-length'),
   require('./reference-contents'),
   require('./reference-unlinked'),
@@ -29,7 +31,6 @@ module.exports = [
   require('./catalog-totals'),
   require('./release-config'),
   require('./release-version'),
-  require('./steering-paths'),
   require('./plugin-output'),
   require('./pack-membership'),
   require('./plugin-paths'),
@@ -40,7 +41,6 @@ module.exports = [
   require('./core-names-pack'),
 
   require('./id-stability'),
-  require('./agnix'),
   require('./copied-file-safety'),
 
   require('./automatic-guide-sync'),

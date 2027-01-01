@@ -4,7 +4,6 @@ What a skill folder in this collection holds, and the check that keeps the tree 
 
 - [Skill tree](#skill-tree)
 - [Collection manifest](#collection-manifest)
-- [Personal steering source](#personal-steering-source)
 - [Skill folder](#skill-folder)
 - [Frontmatter](#frontmatter)
 - [Harness gates](#harness-gates)
@@ -15,7 +14,6 @@ What a skill folder in this collection holds, and the check that keeps the tree 
 - [Line endings](#line-endings)
 - [Copied skills](#copied-skills)
 - [The collection check](#the-collection-check)
-- [agnix (on trial)](#agnix-on-trial)
 - [Adding a rule](#adding-a-rule)
 - [Adding a fixture](#adding-a-fixture)
 
@@ -26,7 +24,7 @@ One skill tree serves both install routes (folder and plugin):
 - core skills: `skills/core/<skill>/`
 - pack skills: `skills/packs/<pack>/<skill>/`
 
-Vendor baselines, licences and scripts sit outside the skill tree; the manifest and the always-on source sit at the root.
+Vendor baselines, licences and scripts sit outside the skill tree; the manifest sits at the root.
 
 ## Collection manifest
 
@@ -68,30 +66,6 @@ entries without a skill. It is silent when the manifest is absent in a fixture
 collection. `pack-membership` fails a skill listed in neither core nor a pack, or
 in more than one; plugin-list agreement and onboarding cardinality are
 `plugin-output`'s (see [Generated plugin lists](#generated-plugin-lists)).
-
-## Personal steering source
-
-[`steering.md`](../steering.md) at the repository root is the owner's personal
-always-on steering source, shared by Claude Code and Codex. It is separate
-from this repository's contributor instructions in `AGENTS.md`.
-
-For owner installation, conflicts or drift verification, read
-[Owner-only personal steering](user-install.md#owner-only-personal-steering).
-
-Attribution belongs to the comment and PR skills, per [the superseding owner
-decision](https://github.com/Hissal/hskills/issues/88#issuecomment-6512311352),
-and is absent from this source. For line admission and the measured source snapshot, read
-[#118 evidence](https://github.com/Hissal/hskills/blob/archive/research-2027-01/research/steering-source-118.md). The current text (the naming
-convention and the labels-in-reports line) is authoritative; the historical
-tooling-note requirement was [retired](https://github.com/Hissal/hskills/issues/118#issuecomment-6543671754).
-The source is user scope: it is linked into `~/.claude/CLAUDE.md` and the
-global `AGENTS.md` and loaded in every project, so no path in it resolves
-against this repository. The `steering-paths` rule therefore fails any relative
-or root-absolute Markdown link (link with an absolute URL instead; in-page
-`#anchors` pass) and does not check paths in
-code. It also fails a `/skill` or `$skill` command for a skill that any release
-tag carried and no skill carries now. The always-on tripwire (#92) measures
-this file by default; see [Idle-cost tripwires](#idle-cost-tripwires).
 
 ## Skill folder
 
@@ -233,6 +207,8 @@ It exits 1 on any `FAIL`; warnings never fail the run. Rules:
 | `crlf-line-ending` | fail | a text file has a CRLF line ending |
 | `description-colon` | fail | an unquoted `description` contains `: ` |
 | `missing-file` | fail | a Markdown link or clearly bundled code-span path names a missing file inside the skill folder |
+| `doc-links` | fail | a relative link in `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `research/` or a `README.md` under `hooks/` or `scripts/` names a missing file, or a heading its Markdown target does not have; fixture folders, code spans and fenced examples are skipped |
+| `skill-name` | fail | a skill's frontmatter `name` is missing or differs from its folder name |
 | `skill-body-length` | warn | a `SKILL.md` body over 500 lines |
 | `reference-contents` | warn | a reference over 100 lines with no contents list |
 | `reference-unlinked` | warn | a reference not linked straight from `SKILL.md` (`NOTICE.md` excepted) |
@@ -257,12 +233,10 @@ It exits 1 on any `FAIL`; warnings never fail the run. Rules:
 | `plugin-paths` | fail | a skill listed in a plugin declares `paths:` |
 | `plugin-requirements` | fail | a plugin skill's requirement resolves outside its plugin (plus core, for a pack) |
 | `release-version` | fail | a plugin manifest version differs from the last release tag, or from the newer version a release PR records in `.release-please-manifest.json`; silent until the first release tag |
-| `steering-paths` | fail | `steering.md` has a relative or root-absolute Markdown link (it is user scope, so links must be absolute URLs), or names a `/skill` or `$skill` command (optionally `<plugin>:`-qualified) for a skill that any `v*` release tag carried and no skill carries now |
 | `harness-gates` | fail | a Codex or OpenCode gate is missing, unreadable or disagrees with `disable-model-invocation` |
 | `expensive-workflow` | fail | a skill on the manifest's `expensive` list is model-invoked and is not `code-review` or `research` |
 | `core-names-pack` | fail | a text file in a core skill other than `setup-project` and the core guide names a pack skill from the manifest (see [Extension points](#extension-points)) |
 | `id-stability` | warn | an ID at the last release tag is gone, or a folder at the tag now carries a different ID |
-| `agnix` | warn | an agnix error or warning; agnix missing, not the pinned version, or failing to run (on trial: see [agnix (on trial)](#agnix-on-trial)) |
 | `copied-file-safety` | fail | a text file in a lock-listed copied skill contains hidden Unicode controls or a Windows, macOS or Linux personal home path; reports the line and, for Unicode, the code point |
 | `automatic-guide-sync` | fail | a skill in the onboarding pack's folder differs from what `node scripts/onboarding/generate.js` writes from the core guide: its `SKILL.md` body or a bundled file differs from the core guide's, one guide bundles a file the other lacks, or its frontmatter or Codex gate file is not the generated one; silent until both guides exist |
 | `delivery-procedure-sync` | fail | the delivery skills' copies of `references/DELIVERY.md` (in `full-stop` and `full-send`) are not byte-identical, which fails both copies; fails a delivery skill that lacks its copy while the other has one; otherwise silent |
@@ -281,25 +255,14 @@ node scripts/gates/test/run.js
 
 Every change to the check keeps both green: the runner, and the check on the real tree.
 
-The runner calls the check inside its own process, once per case, so a case costs no Node start. A rule therefore reads its environment variables when it checks, not when its file loads, and keeps nothing between two checks. A case that sets `agnix` runs `node scripts/check/check.js <fixture>` as a child process instead, which covers the command line, its exit code and how the check starts agnix.
+The runner calls the check inside its own process, once per case, so a case costs no Node start. A rule therefore reads its environment variables when it checks, not when its file loads, and keeps nothing between two checks. The plugin and gate suites run `node scripts/check/check.js <fixture>` as a child process, which covers the command line and its exit code.
 
 - `node scripts/check/test/run.js --only <text>` runs only the fixture cases whose name contains the text, and none of the other suites. Use it to repeat one failing case. It prints that the run was partial; the run a push needs is the one without it.
 - `node scripts/check/test/run.js --spawn` runs every case as a child process. Use it when a case passes one way and fails the other.
 
 The fixture runner also runs the `constraints` floor guard's contract cases, [`scripts/floor-guard/test/cases.js`](../scripts/floor-guard/test/cases.js), against real git repositories; `node scripts/floor-guard/test/run.js` runs them alone.
 
-Run `npm ci` before the check and its fixtures to install pinned agnix; real-agnix cases then run rather than skip.
-
-## agnix (on trial)
-
-[agnix](https://github.com/agent-sh/agnix) lints harness format mechanics beside the collection's own rules ([#93](https://github.com/Hissal/hskills/issues/93)). The check runs the version pinned in `package.json` as its `agnix` rule.
-
-- **Scope and rules off**: [`.agnix.toml`](../.agnix.toml) scopes it to Claude Code and Codex. It turns off `CX-SK-001`, `XP-SK-001`, and for good the wording-opinion rules: every `PE-*`, `AGM-002`, `AGM-004` and `CC-MEM-017`. `CC-MEM-005` to `009` and `CDX-AG-004` are off too: the pinned version has retired them, so they are not listed. Their size replacements, `CC-MEM-014` and `CDX-AG-009`/`010`, stay on.
-- **Autofix**: never run. The check passes no fix flag, and its fixture runner fails any case where the check changed a file.
-- **Output**: agnix errors and warnings print as `WARN <file>:<line> [agnix] <agnix rule> ...`; its info-level advice is not printed. A missing agnix, a version other than the pin, or a failed run is one warning on `package.json`. Nothing agnix reports fails the run.
-- **Trial**: decided in [#77, owner answer 10](https://github.com/Hissal/hskills/issues/77#issuecomment-6509966712). The owner judges agnix after its first run over the first real batch of skills, then promotes it to failing (the rule's level becomes `fail`) or drops it (the rule, `.agnix.toml` and the pin go). The collection's own rules stay either way.
-- **Decision**: pending. Record the owner's promote-or-drop decision here, with its date and issue link.
-- **Bumping the pin**: change `package.json`, run `npm install`, and re-check `.agnix.toml` against agnix's changelog, since releases retire and rename rules.
+Run `npm ci` before the fixture runner: it tests the release dry run, which needs the pinned release-please.
 
 ## Adding a rule
 
@@ -340,20 +303,14 @@ excludes a skill. Bodies, reference files and skills outside the collection's
 core and pack tree contribute nothing. Quoting and block-scalar markers are
 syntax rather than listing text.
 
-The always-on source is `steering.md` by default, the
-[personal steering source](#personal-steering-source).
-`HSKILLS_ALWAYS_ON_PATH` overrides it with another repository-relative path.
-When the file is absent from the checked collection, the check prints “not
-measured” with the reason and continues successfully.
-
-The `idle-cost` warning fires above 500 tokens for the always-on source,
-1,000 for core descriptions, or 1,000 for one pack's descriptions. Equality
+The `idle-cost` warning fires above 1,000 tokens for core descriptions, or
+1,000 for one pack's descriptions. Equality
 passes; warnings leave the exit code zero unless another rule fails.
 When it warns, cut something, or raise the figure on purpose.
 
-Tripwire fixtures may set `alwaysOnPath` and assert figure text with `output`
-(an array of expected stdout substrings); the runner clears an inherited
-always-on setting for other fixtures.
+Tripwire fixtures assert figure text with `output` (an array of expected
+stdout substrings).
+
 ## Skill identity and hard requirements
 
 Author identity once, in string-valued `metadata` in `SKILL.md`:

@@ -25,7 +25,7 @@ Stop at a safe boundary. No irreversible step may be half-done: a migration, a p
 
 ## What goes in
 
-Describe state, not actions: what is true now, not the history of how it got there. The reader should not replay the session.
+Describe state, not actions: what is true now, not the history of how it got there.
 
 Do not duplicate content already captured in other artifacts (specs, plans, ADRs, issues, commits, diffs). Reference them by path or URL instead.
 
@@ -40,7 +40,7 @@ Tag every State item with how you know it:
 Mark every decision with whose it is:
 
 - **user's**: the user stated or approved it. Quote or link where.
-- **agent's**: you chose it and the user has not approved it. The next agent follows it and reports it.
+- **agent's**: you chose it and the user has not approved it. It is provisional: the next agent may change it and says so.
 - **pending**: only the user can decide it. The conversation, the repo and the linked artifacts do not answer it, and a wrong guess would be costly to undo or would build the wrong thing.
 
 Every pending item interrupts the user, so settle the rest before you write: take the option you would have recommended and mark it **agent's**. Work found along the way that the user did not ask for is an **agent's** decision to leave it out, reported at the end. When unsure whose a decision is, mark it **agent's**, never **user's**.
@@ -102,7 +102,7 @@ Leave out any section with nothing in it, except Delivery, which is always fille
 The user handed this work over to be done. Start now and carry it through to **Delivery**.
 
 - Call the Skill tool for each skill under **Skills to load** before the step it is named for.
-- Decisions marked **user's** are settled. Follow those marked **agent's** too, unless the code proves one wrong; then take the better option and report the change.
+- Decisions marked **user's** are settled. Those marked **agent's** are provisional: change one when you find a better option, and report it.
 - Ask the user only when you reach one of these, after finishing the work it does not block:
   - a **pending** decision;
   - an action that cannot be undone or that reaches outside the repo, which neither Delivery nor a **user's** decision covers, such as a merge, a release or a deletion;
@@ -112,7 +112,7 @@ The user handed this work over to be done. Start now and carry it through to **D
 - Trust the trail to find your way, then verify each inherited claim on the real artifact (the file, the run, the issue) before relying on it.
 ```
 
-Each Pointers line says what matters at that location, never the path alone. Skills to load names each skill the next agent calls the Skill tool for and the step it comes before. List only skills the agent can call itself: its Skill tool cannot load a user-invoked one.
+Skills to load names each skill the next agent calls the Skill tool for and the step it comes before. List only skills the agent can call itself: its Skill tool cannot load a user-invoked one.
 
 ## Destination
 

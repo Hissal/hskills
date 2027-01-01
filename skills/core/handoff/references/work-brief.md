@@ -45,7 +45,7 @@ Leave out any section with nothing in it, except Delivery, which is always fille
 
 ## Constraints
 
-- <what must hold: compatibility, scope limits, things not to touch, and why>
+- [**user's**|**agent's**] <what must hold: compatibility, scope limits, things not to touch, and why>
 
 ## Decisions
 
@@ -67,7 +67,7 @@ A request to do this work covers it through **Delivery**: start, and carry it th
 
 - Read the current issue, its comments and the artifacts it links before acting; the brief may be stale. Continue from the state you find, not the state written here, and do not replay finished steps.
 - Check each inherited claim against the repository and the real artifact (the file, the run, the issue) before relying on it.
-- Decisions marked **user's** are settled. Follow those marked **agent's** too, unless the code proves one wrong; then take the better option and report the change.
+- Decisions and constraints marked **user's** are settled. Those marked **agent's** are provisional: change one when you find a better option, and report it.
 - Ask the user only when you reach one of these, after finishing the work it does not block:
   - a **pending** decision;
   - an action that cannot be undone or that reaches outside the repo, which neither Delivery nor a **user's** decision covers, such as a merge, a release or a deletion;
@@ -78,7 +78,7 @@ A request to do this work covers it through **Delivery**: start, and carry it th
 
 ## Where it goes
 
-- **Tracker**: by default the brief goes to the issue tracker the project's configuration names (the tracker file linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`), using the commands that file gives. Search it for an open issue that already tracks this work. When one does, add the brief to it as a comment, so its body, comments and history stay as they were. Post that comment through the `commenting` skill; when `commenting` is not installed, open it with the note `> 🤖 **<model> on behalf of @<user>**` yourself, `> [!NOTE]` on the line above it. When none does, file the brief through the `issue` skill, which chooses its labels; when `issue` is not installed, file it yourself under the `needs-triage` role's label, because the user has not seen its text. When more than one issue could fit, ask which.
+- **Tracker**: by default the brief goes to the issue tracker the project's configuration names (the tracker file linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`), using the commands that file gives. Search it for an open issue that already tracks this work. When one does, add the brief to it as a comment, so its body, comments and history stay as they were. Post that comment through the `commenting` skill; when `commenting` is not installed, open it with the note `> 🤖 **<model> on behalf of @<user>**` yourself, `> [!NOTE]` on the line above it. When none does, file the brief through the `issue` skill, which chooses its labels; when `issue` is not installed, file it yourself: a brief the user has not seen gets the `needs-triage` and `agent-autofiled` labels and opens with the note above, and one they approved gets `ready-for-agent` when nothing is left that only they can decide, `ready-for-human` when a human must then do the work, else `needs-triage`. When more than one issue could fit, ask which.
 - **Thread or subagent**: when the arguments start with a destination word, the brief goes there instead, as `SKILL.md`'s Destination says: it seeds the new thread, or becomes the subagent's brief. It is written to the temporary directory and not filed to the tracker.
 - **Standalone document**: when the user asks for a document, or the project names no tracker, write the brief to the path the user names, else to the OS temporary directory as for the continuation document, readable only by the user as `SKILL.md` says, named `brief-<project>-<YYYYMMDD-HHMM>.md`. Say when it went there because no tracker is configured.
 

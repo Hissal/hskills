@@ -83,7 +83,7 @@ The user confirms in one batch: yes, or which proposals and assumptions to chang
 
 ### 6. Publish
 
-Publish the spec to the project issue tracker with the `ready-for-agent` label, or `needs-triage` when the user wants it published while a decision only they can make is open. Give the user the link.
+Publish the spec to the project issue tracker and give the user the link. Label it `ready-for-agent`, or `ready-for-human` when a human must do the work. When the user wants it published while they still have to evaluate the work or make a decision only they can make, label it `needs-triage`.
 
 When a later decision of the user's departs from the spec, amend its text and comment with the reason: a stale spec misleads whoever reads it next.
 

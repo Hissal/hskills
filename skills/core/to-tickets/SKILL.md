@@ -37,7 +37,6 @@ Break the work into **tracer bullet** tickets.
 - Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, NOT a horizontal slice of one layer
 - A completed slice is demoable or verifiable on its own
 - Each slice is sized to fit in a single fresh context window
-- Any prefactoring should be done first
 
 </vertical-slice-rules>
 
@@ -87,12 +86,12 @@ Iterate until the user approves the breakdown.
 
 Publish the approved tickets. **How** depends on the tracker the project's configuration names; the tickets are the same either way, only the shape of the blocking edges changes:
 
-- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md` (unless the configuration names another folder), numbered from `01` in dependency order (blockers first). One ticket per file, never a single combined file. Each opens with `# <NN>: <title>` and a `Status:` line holding its role below, and always has "Blocked by", listing numbers and titles.
+- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md` (unless the configuration names another folder), numbered from `01` in dependency order (blockers first). Each opens with `# <NN>: <title>` and a `Status:` line holding its role below, and always has "Blocked by", listing numbers and titles.
 - **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. If the source was an existing issue, make each ticket its sub-issue (tracker doc's operation).
 
 Before creating each ticket, search the tracker for it once more; one found since the quiz is shown to the user instead of duplicated. An existing issue changes only as the user approved in the quiz.
 
-Label each ticket `ready-for-agent` when nothing is left that only the owner, here the user, can decide and an agent can take it, whether or not it is blocked; `ready-for-human` when a human must do the work; `needs-triage` while a decision is open.
+Label each ticket, blocked or not, by what is left: `ready-for-agent` when nothing is left that only the owner, here the user, can decide; `ready-for-human` when that holds and a human must do the work; `needs-triage` when they still have to evaluate the work or make a decision only they can make.
 
 Leave the parent issue open. Where the user's answers in the quiz depart from its text, amend that text and comment with the reason; change nothing else in it.
 

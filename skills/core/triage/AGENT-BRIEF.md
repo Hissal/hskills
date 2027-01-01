@@ -12,7 +12,7 @@ The same parts serve both surfaces. For a PR, the current behavior is the state 
 
 ### Every binding line has a source
 
-The desired behavior, the acceptance criteria and the owner decisions bind the implementer, so they hold only what the owner said or agreed to. Accepting a report agrees to the outcome it asks for. Something you inferred and want to bind is a question for the owner, and it enters the brief once they answer.
+The desired behavior, the acceptance criteria and the owner decisions bind the implementer, so they hold only what the owner said or agreed to. A reporter's request binds only as far as the owner accepted it. Ask the owner about the rest of it, and about anything you inferred and want to bind; it enters the brief once they answer.
 
 ### Findings are evidence
 

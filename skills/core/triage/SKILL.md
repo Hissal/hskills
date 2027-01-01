@@ -20,11 +20,6 @@ Resolve a bare `#42` by the tracker config's rule, whether or not PRs are in sco
 
 Post every comment during triage through the `commenting` skill, passing `during triage` as its context suffix, so each opens with the note `> 🤖 **<model> on behalf of @<user>**, during triage`. When `commenting` is not installed, open each comment with that note yourself, `> [!NOTE]` on the line above it.
 
-## Reference docs
-
-- [AGENT-BRIEF.md](AGENT-BRIEF.md): the parts of an agent brief, and what may stand in each
-- [OUT-OF-SCOPE.md](OUT-OF-SCOPE.md): how the `.out-of-scope/` knowledge base works
-
 ## Roles
 
 Two **category** roles:
@@ -57,7 +52,7 @@ Every triaged issue should carry exactly one category role and one state role. I
 
 Each role's label is the role's own name, unless the project's triage-labels file (the one its `## Agent skills` block links) gives another.
 
-State transitions: an issue filed with nothing left that only the owner can decide enters at `ready-for-agent` or `ready-for-human`. `needs-triage` applies only when something is left to evaluate; from there an issue moves to `needs-info`, `ready-for-agent`, `ready-for-human`, or `wontfix`. `needs-info` returns to `needs-triage` once the reporter replies. The owner can override at any time; flag transitions that look unusual and ask before proceeding.
+State transitions: an issue filed with nothing left that only the owner can decide enters at `ready-for-agent` or `ready-for-human`. `needs-triage` applies only while the owner has something to evaluate or a decision only they can make; from there an issue moves to `needs-info`, `ready-for-agent`, `ready-for-human`, or `wontfix`. `needs-info` returns to `needs-triage` once the reporter replies. The owner can override at any time; flag transitions that look unusual and ask before proceeding.
 
 ## Invocation
 
@@ -74,7 +69,7 @@ Put every decision triage asks of the owner (step 2's category and state recomme
 
 Triage settles what only the owner can decide and proves the problem is real; the implementer chooses the fix. So ask, before you write a brief, about:
 
-- anything you inferred that the implementer should be held to;
+- anything the implementer should be held to that you inferred, or that the reporter asked for and the owner has not accepted;
 - the constraint that may stand behind a reporter's guess at the fix or its size, such as a release date;
 - a fix or a size the owner named that, by your findings, leaves the cause in place: tell them so first.
 

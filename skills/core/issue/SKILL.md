@@ -42,7 +42,7 @@ Post each comment through the `commenting` skill. When it is not installed, open
 2. **A label already decided wins.** When the calling skill, the workflow or the user has set the state label, use it.
 3. **Otherwise choose by what is left to decide:**
    - Nothing is left that only the owner can decide: `ready-for-agent`, or `ready-for-human` when a human must do the work. The body takes [these parts](#a-ready-issue).
-   - A decision or an evaluation is still open: `needs-triage`.
+   - The owner still has to evaluate the work, or make a decision only they can make: `needs-triage`.
    - Waiting on a fact from someone: `needs-info`.
 
 Create any of these labels the tracker lacks, under the mapping's string, before filing.
@@ -95,7 +95,7 @@ What someone using the system sees once the work is done, with any output format
 
 ### Check it for private details
 
-Read the title and the whole body, quoted logs and code included, for secrets and private details: tokens, keys, personal paths, email addresses, internal hostnames, and anything from a source more private than the tracker: a private repo's name, its PR or issue numbers, SHAs, timestamps, thread titles or quotes. Remove each secret, and restate private evidence in general terms ("seen 4 times across two projects"); ask the user when that changes what the issue says. The tracker keeps a body's edit history, so a detail removed after filing stays readable.
+Read the title and the whole body, quoted logs and code included, for secrets (tokens, keys, passwords, connection strings), personal paths, email addresses, internal hostnames, machine names, and anything from a source more private than the tracker: a private repo's name, its file and script names, its PR or issue numbers, SHAs, timestamps, thread titles or quotes. Remove each secret, and restate private evidence in general terms ("seen 4 times across two projects"); ask the user when that changes what the issue says. The tracker keeps a body's edit history, so a detail removed after filing stays readable.
 
 ## 4. File and confirm
 

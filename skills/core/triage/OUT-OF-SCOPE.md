@@ -1,9 +1,6 @@
 # Out-of-Scope Knowledge Base
 
-The `.out-of-scope/` directory in a repo stores persistent records of rejected feature requests. It serves two purposes:
-
-1. **Institutional memory**: why a feature was rejected, so the reasoning isn't lost when the issue is closed
-2. **Deduplication**: when a new issue comes in that matches a prior rejection, the skill can surface the previous decision instead of re-litigating it
+The `.out-of-scope/` directory in a repo records each rejected feature request and why, so a similar request meets that decision instead of a new debate.
 
 - [Directory structure](#directory-structure)
 - [File format](#file-format)
@@ -91,7 +88,7 @@ The owner may:
 
 Only when an **enhancement** (not a bug) is *rejected* as `wontfix`. This applies to enhancement PRs exactly as it does to issues: a rejected PR is recorded here so the same request doesn't return as fresh code.
 
-Do **not** write here when something is closed as `wontfix` because it's **already implemented**. That's a built feature, not a rejected one; recording it would poison the dedup checks with false rejections. Instead, the closing comment points to where the feature already lives.
+Do **not** write here when something is closed as `wontfix` because it's **already implemented**. Recording it would poison the dedup checks with false rejections. Instead, the closing comment points to where the feature already lives.
 
 The flow:
 

@@ -13,7 +13,7 @@ One contract for every agent you start: who may start it, what it runs on, what 
 
 Done when every agent you started has a resolved choice in the dispatch summary of your final report, a standalone brief, and a return you checked against the real tree, or a blocked dispatch you reported.
 
-Invoked with the argument `setup` (`/delegating setup`), you write the owner's personal delegation policy with them instead: read [policy setup](references/SETUP.md) and follow it in place of the steps below. Read it only in that mode.
+Invoked with the argument `setup` (`/delegating setup`), you write the owner's personal delegation policy with them instead: read [policy setup](references/SETUP.md) and follow it in place of the steps below.
 
 ## 1. Take the caller's contract
 
@@ -25,6 +25,8 @@ Name each agent's kind before starting it:
 
 - A **role agent** plays a part the caller relies on for judgment (implementer, reviewer, researcher). It may start helpers and run the workflows its own role calls for, never an agent for a peer role.
 - A **helper** runs one narrow errand and returns facts. It starts no agent.
+
+A run is unattended when the owner is away: they say so, a question gets no answer, or the run is meant to go on without them (headless, delegated, `full-stop`) and they have not been answering in it.
 
 The same rules bind you when you are yourself a dispatched agent. A helper, or a role agent that would need an agent for a peer role, returns that need to its parent instead.
 
@@ -38,7 +40,7 @@ Resolve selection before transport, so the native tool's model list never quietl
 
 **A share of your own job is not a new role.** When you split the job you were given, each agent that does a part of it runs on your own model and harness, at your own effort, and the policy is not read for it: you were chosen for that job. The policy picks agents for a different job: a reviewer for work you or your agents wrote, an implementer when you only coordinate, a helper's errand. So agents that divide a review of someone else's work are shares, though each is a reviewer. Explicit instructions, and a calling skill that asks for diversity, still win.
 
-For every other agent, explicit instructions win over the personal delegation policy for whatever they name; the policy then decides the rest. Read the policy at `~/.config/hskills/delegation.json`:
+For every other agent, the personal delegation policy decides what explicit instructions leave open. Read it at `~/.config/hskills/delegation.json`:
 
 - **No file**: select automatically. That is normal, so suggest nothing.
 - **A file**: check it against the [policy schema](references/policy.schema.json), then select each agent's choice by matching, order or pool, effort and fallback as the [policy guide](references/POLICY.md) says. Its selector examples ([ordered](references/policy-examples/ordered.json), [pool](references/policy-examples/pool.json), [workflow override](references/policy-examples/workflow-override.json)) are illustrations, never assignments. A rule whose choices are exhausted asks before going outside its list unless the policy sets `autoFallback`; unattended, the blocked dispatch is preserved and reported.
@@ -46,7 +48,7 @@ For every other agent, explicit instructions win over the personal delegation po
 
 Project facts and the host's real limits bind every policy choice: no rule widens authority, isolation or a concurrency limit.
 
-- **Automatic** (no explicit instruction, and no policy rule matching): choose from suitable available models. Suitable means strong enough for the role's difficulty: a small fast model can run a simple helper, difficult work and final reviews need a frontier model. Your own model family is an acceptable default.
+- **Automatic** (no explicit instruction, and no policy rule matching): choose from suitable available models. Suitable means strong enough for the role's difficulty: a small fast model can run a simple helper, difficult work and final reviews need a frontier model.
 - **Family names** ("Opus", "GPT Sol") resolve against the live catalog to the newest suitable stable version, from advertised IDs and reliable version information. A preview or experimental variant only when named. Surface an ambiguity you cannot resolve.
 - **Diversity groups** are selected together, never one agent at a time. Prefer different model families, then different lines within one family. The same model through two harnesses is not diversity. A model too weak for the role stays out, whatever its family. Preferred diversity unavailable: reuse a model and report it. Required diversity unavailable: the dispatch is blocked.
 - **Effort**: low for simple quick work, medium for normal work, high for difficult work, unless the policy's `effortDefaults` replace them. xhigh only with an exceptional reason, stated in the summary. max only on the user's explicit instruction or a policy entry naming it; never raise effort to max on your own. A policy rule's effort counts as explicit. Map the intent to the harness's own control, reading the levels each model takes from a live listing, and reporting a limitation when none shows them: equal option names do not mean equal effort or cost. An automatic default may take the nearest level or the model's fixed behaviour, reported as such, and never lands upward on max. An explicit effort with no supported equivalent makes that choice unavailable.
@@ -66,11 +68,11 @@ When no host delegation reaches an allowed choice, run that harness's headless C
 
 A quota or rate-limit failure makes that choice unavailable until the reset it reports: report it and move on, never retry in a loop. Cancel every task already dispatched to it in this group, the failed ones included: a host such as T3 resumes a failed task when the limit resets, and it then runs against a stale tree. When the fallback loses diversity the policy prefers or requires, say so in the dispatch summary.
 
-A choice no transport reaches is unavailable (step 3). Permission and sandbox modes are never assumed equal across harnesses because their labels match; a child runs at or below the authority the brief grants. Each fresh review round is a new delegated task carrying the complete context (brief, prior findings, responses, open objections), never a continuation of the last reviewer's conversation.
+Permission and sandbox modes are never assumed equal across harnesses because their labels match; a child runs at or below the authority the brief grants. Each fresh review round is a new delegated task carrying the complete context (brief, prior findings, responses, open objections), never a continuation of the last reviewer's conversation.
 
 ## 5. Write the brief
 
-The brief is the agent's whole world: it sees nothing else. Write it for the weakest executor that might run it: exact paths, current-code excerpts where they matter, exact commands. Pass large artifacts (diffs, specs, logs) as file paths, not pasted text. When the agent runs in another checkout (a worktree, a delegated child, a CLI in another folder), every path the brief names must exist there, and uncommitted material (new files and uncommitted edits) goes as a file outside the checkout.
+The brief is the agent's whole world: it sees nothing else. So it must stand alone: the outcome, the limits, the reasons, and the facts the agent cannot find itself, with exact paths. Leave the method to the agent, and dictate a step or a command only where no other will do. Pass large artifacts (diffs, specs, logs) as file paths, not pasted text. When the agent runs in another checkout (a worktree, a delegated child, a CLI in another folder), every path the brief names must exist there, and uncommitted material (new files and uncommitted edits) goes as a file outside the checkout.
 
 Every brief carries this core:
 
@@ -80,7 +82,7 @@ Role: <role agent: may start helpers and run the workflows this role calls for, 
 Objective: <the outcome, in one or two sentences>
 Authority: <what this agent may do, from the invoking workflow, and where it must stay out: scope, files to leave alone, isolation from step 2. Say plainly whether it may edit and whether it may start jobs (a test run, a build, an eval batch). Running on another harness grants nothing more>
 Stop when: <a condition anyone can check, naming the check, with its command when there is one>
-Unattended: at a decision with a reversible default, take the default and list it as a ruling. Stop and return blocked for an action outside Authority, a premise that proves false, or an unresolved decision.
+Unattended: at a decision this brief leaves open, take the option you judge best and list it as a ruling. Where the brief is wrong about a cause or a fix, do what the cause needs and say how it differs. An owner decision you would only have made differently stands: say what you prefer. Hold a choice that cannot be undone once it takes effect, and an owner decision you truly think is wrong: do everything that does not depend on it, then return blocked with the option you recommend and the reason. Return blocked at once when the objective no longer makes sense, and needs more scope for an action outside Authority.
 Return: <from step 7: the calling skill's shape plus the core lines it lacks, or else the default shape>
 ```
 
@@ -92,20 +94,20 @@ Add the defaults that fit, before `Unattended`:
   Waiting: Never end your turn to wait. Before your Return, wait for every job you start (a test run, an eval batch, an Editor run) to end, whether it passes or fails, with foreground calls: run the job in the foreground, or start it in the background and run a foreground loop that exits when the job's process exits, within the shell tool's own time limit, repeated until the job ends or Stop when's limit passes. A Monitor, a background-task notification or `t3_background_wait` is not a wait: each still ends your turn, and your parent is woken.
   ```
 
-  On every harness tested, each turn the agent ends reaches you as a result or a wake-up, so an agent that ends its turn to wait wakes you for nothing; T3's `t3_background_wait` only delays that wake-up to the job's end. Evidence and tested versions: `research/child-waits-314.md` in the `Hissal/hskills` GitHub repo.
+  Each turn the agent ends reaches you as a result or a wake-up, so an agent that ends its turn to wait wakes you for nothing.
 - **When Authority lets the agent edit**:
 
   ```md
   Never weaken, skip, delete or narrow a test to make it pass.
-  When the objective cannot be met correctly without changing something this brief does not name, make that change, whatever its size. Return needs more scope instead only when Authority rules it out, or it alters an interface that code outside this repository calls, stored data or another project's code.
+  When the objective cannot be met correctly without changing something this brief does not name, make that change, whatever its size. Return needs more scope instead only when Authority rules it out, or when it reaches another project's code, stored data or an interface that code outside this repository calls and Authority does not cover that.
   ```
 
 - **When you have something to put in them**: `Skills to call: <skill names the agent calls, e.g. testing, verifying>` and `Extension points: <the parent's pack-guide sentences, verbatim; never the answers>`.
 - **When the agent needs a user-invoked skill**, and the human's request or the workflow they started names that skill for this agent: its skill tool cannot call one, so load it with the brief. On a host that expands mentions (T3 Code, for every child but a Codex one), end the brief with a line holding `$<name>`, whitespace on each side, followed only by that skill's arguments: the host loads the skill and passes the text after the mention as its arguments. Use one such mention per brief; only the last is loaded in full. For a Codex child, and on any other host, give the skill's resolved `SKILL.md` path to read instead. Expansion grants nothing: never mention a user-invoked skill nobody asked for.
 
-Write every other skill name in a brief or a task title inside backticks, and when the agent may quote skill names, end the Return line with `Write skill names in backticks.` A host that expands mentions loads a bare `$<name>` wherever it delivers the text, your own completion notices included. Evidence and tested versions: `research/skill-mentions-389.md` in the `Hissal/hskills` GitHub repo.
+Write every other skill name in a brief or a task title inside backticks, and when the agent may quote skill names, end the Return line with `Write skill names in backticks.` A host that expands mentions loads a bare `$<name>` wherever it delivers the text, your own completion notices included.
 
-Write no field as `none`: a field with nothing to say is left out.
+Leave out a field with nothing to say.
 
 A calling skill may add fields or replace any default; the core stays. A caller's field that means the same as a core field under another name (a `Boundary` saying what the agent may do, a `Return shape`) is that core field. Add a core line only where the caller leaves the field out entirely.
 
@@ -125,7 +127,7 @@ For example: `implementer: Claude Opus 5.5 on Claude Code, high effort, via a T3
 - **Transport** is the host tool in plain words ("a T3 thread", "a Claude Code subagent") or the CLI command. Leave out tool parameters and mode names such as `existing_worktree`.
 - **Why this choice** is the shortest true source: `you asked`, `a share of my own job`, `policy <rule, e.g. rules[1]>`, or `automatic: <no policy | no matching rule>`.
 
-Add a `Note:` sentence under an agent's line only when something differs from what the reader would expect: the model or effort that ran differs from the one requested or from the policy's default, it could not be confirmed, a choice fell back or went outside the policy's list, diversity was asked for and reused or lost, or the caller left out a hint you decided. Say the difference and its cause in one sentence. When nothing differs, the line stands alone: never report what went as expected, such as diversity nobody asked for or a confirmation that matched.
+Add a one-sentence `Note:` under an agent's line only when something differs from what the reader would expect: the model or effort that ran differs from the one requested or from the policy's default, it could not be confirmed, a choice fell back or went outside the policy's list, diversity was asked for and reused or lost, or the caller left out a hint you decided. When nothing differs, the line stands alone.
 
 ## 7. Check the return
 
@@ -137,22 +139,22 @@ Every return carries the core: exactly one state (`done`, `blocked` or `needs mo
   Status: done | blocked | needs more scope
   Evidence: <what shows the state: commands and results, files, quoted lines>
   Blocked on / scope needed: <only when not done>
-  Rulings: <each reversible default taken, with its reason; only when any were>
+  Rulings: <each open decision you settled, with its reason and the alternatives; each departure from the brief's cause or fix; each owner decision you followed but would have made differently; only when any were>
   ```
 
-- **It defines none**: use this default as written. It already carries the core, so add nothing to it and invent no fields for it:
+- **It defines none**: use this default as written, with nothing added:
 
   ```md
   Status: done | blocked | needs more scope
   Changed: <paths, or none>
   Seen to fail: <commands and results>
   Seen to pass: <commands and results>
-  Rulings: <each reversible default taken, with its reason; only when any were>
+  Rulings: <each open decision you settled, with its reason and the alternatives; each departure from the brief's cause or fix; each owner decision you followed but would have made differently; only when any were>
   Blocked on / scope needed: <only when not done>
   ```
 
 A return is **failed** when it is missing a state or evidence, or is outside the shape its brief asked for. A turn end such as an interim "still waiting" note is not a return. A Claude agent on T3 or a background Claude Code `Agent` with background work still running is resumed when that work ends (Claude Code's notice says the agent stopped with background work still running; on T3 the note itself says so): end your turn at once with no reply and no tool call. Otherwise it is a failed dispatch: continue the agent with a message telling it to wait inside its turn, or dispatch again.
 
-A return is evidence, never the result. Check the real diff and run the checks yourself through `verifying` before calling the work done. A missing return, a failed one, and a `blocked` or `needs more scope` one are not done, whatever else the return carries: a gap is not a pass. Confirm the model and effort that actually ran from the run's own record where it names them, and report them; say so when they differ from what you requested.
+A return is evidence, never the result. Check the real diff and run the checks yourself through `verifying` before calling the work done. A missing return, a failed one, and a `blocked` or `needs more scope` one are not done, whatever else the return carries.
 
 Carry every ruling into your final report, and onto the ticket when the work comes from one. Needs more scope goes to whoever owns the scope; you widen nothing on the agent's behalf.

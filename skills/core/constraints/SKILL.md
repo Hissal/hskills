@@ -34,10 +34,7 @@ It diffs the merge base against the working tree, untracked files included, and 
 | 2 | could not run: a blocker, never a pass |
 | 3 | findings and no violation: neither red nor a pass |
 
-For each finding, make the proper fix where one exists, then run the guard again. A finding stands only when the flagged move is itself the correct change. State each one that stands under a `## Floor findings` heading in the pull request body, the one place it is written down: its rule and location, what you did, why, and the alternative you weighed. Deleted tests with the same cause may share one entry, which gives that cause once and lists every location.
-
-- **With the owner present**, also tell them at task end, and wait for their answer before you call the work done.
-- **With no owner present**, such as a headless or delegated run, finish the work, open the pull request and hand it back as finished.
+The guard prints what to do with each finding it leaves, and `verifying` holds the same rule.
 
 Its data file sits beside the copy, with the same name and `.json`. The guard reads only this file. It holds:
 

@@ -1,14 +1,12 @@
 # Definition of done
 
-One fixed bar, the same for every change, checked before anyone says done. A task's acceptance criteria ask whether this is the right thing; this bar asks whether it is finished. Done needs both, and deadline pressure does not move the bar.
-
-Ship and release claims add the project's ship-readiness answer from its pack guides (step 2 of the skill) on top of this bar.
+One fixed bar, the same for every change, checked before anyone says done. A task's acceptance criteria ask whether this is the right thing; this bar asks whether it is finished. Done needs both.
 
 ## Correctness
 
 - Every acceptance criterion of the task is checked against the diff or a run.
 - The changed behaviour was seen running; a compile or type check alone does not show it.
-- When the change alters behaviour, a test covers the new behaviour and is green. For a fixed bug, that test was also seen red without the fix.
+- Changed behaviour that is worth a test has one, and it is green. `testing` decides what is worth one: critical paths, complex logic, behaviour the change puts at risk, and a rule that reads two ways, never a value someone may retune. A fixed bug's test was also seen red without the fix.
 - The existing checks that cover the change are green on the final tree.
 - The failure paths and boundary inputs the change touches behave correctly too.
 
@@ -30,7 +28,5 @@ Ship and release claims add the project's ship-readiness answer from its pack gu
 
 ## Evidence
 
-- Every claim in the handback carries a status word and names its tree.
-- The floor guard ran on the final tree and each finding it left is stated, as step 6 of the skill says, or the report says none is configured.
-- What was not checked is named, with the reason.
+- The handback meets the skill's own done line: claims, checks, floor guard and what was not checked.
 - A change that needs a person's approval before merge or release has it, or the handback says it is pending.

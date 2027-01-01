@@ -13,6 +13,8 @@ A claim is what you say about the work; evidence is what you showed. Say only wh
 
 Done when every claim you hand back carries its evidence and a status word, every check you ran has its command, tree and real exit code recorded, the floor guard has run on the final tree when the project configures one, each finding it left is stated, and what you did not check is named with the reason.
 
+The owner is away when they say so, when a question gets no answer, or in a run meant to go on without them (headless, delegated, `full-stop`) unless they have been answering in it.
+
 ## 1. List the claims
 
 Write down each claim you are about to make (done, fixed, passing, faster, "the delegate finished") and the evidence the table asks for. Read [the definition of done](references/DEFINITION-OF-DONE.md) before any completion claim. Read [a reported number is a claim](references/NUMBERS.md) before you report, trust or act on any measured number.
@@ -35,7 +37,7 @@ A delegate's report is a claim on the lowest rung of the [evidence ladder](#evid
 
 `verifying` owns which checks run. Take the project's checks from its check-commands file, linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`: each command, what it checks and its cost tier. With no such file, take the commands from the project's own build and CI configuration and say where they came from.
 
-Start from the cheapest check that covers what the change can reach at runtime, and climb a tier only when the cheaper check cannot reach the failure mode in question. Enter an expensive gate (a full suite, a full build, a device or browser run, another agent's review) when the change needs it; a skill mentioning the gate is no reason to enter it. A rule kept for reproducibility, safety or irreversible cost is part of covering the change.
+Start from the cheapest check that covers what the change can reach at runtime, and climb a tier only when the cheaper check cannot reach the failure mode in question. Enter an expensive gate (a full suite, a full build, a device or browser run) when the change needs it; a skill mentioning the gate is no reason to enter it. A rule kept for reproducibility, safety or irreversible cost is part of covering the change.
 
 Ask the project's listed pack guides for checking a change compiles or works. Before a ship or release claim, ask them for ship-readiness for this kind of project. Before measuring, ask them for measuring performance for this stack. A pack answer is knowledge for this check and never starts a pack workflow; when no guide answers, carry on with these rules.
 
@@ -60,7 +62,7 @@ A failure is the branch's fault unless you show otherwise. Showing otherwise mea
 - **In-branch failure:** stop the work that builds on it, then fix it or report it as a blocker.
 - **A declared suite cannot run:** the claims it would back are unvalidated. Report the blocker in prose with its command, tree and exit code.
 - **Pre-existing failure:** keep its fix out of the branch's change.
-  - Unattended: put it on the PR's **Not done** line with the evidence that it is pre-existing (base commit, command, exit code, what failed) and the owner's choice it waits on, as below, and carry on.
+  - With the owner away: put it on the PR's **Not done** line with the evidence that it is pre-existing (base commit, command, exit code, what failed) and the owner's choice it waits on, as below, and carry on.
   - With the owner present: put the choice to them: fix it in a separate commit, record it, or knowingly skip it.
 
 ## 6. Floor guard at task end
@@ -74,8 +76,8 @@ When the check-commands file names a floor-guard command, run it at task end on 
 
 For each `FINDING:` line, make the proper fix where one exists, then run the guard again. A finding stands only when the flagged move is itself the correct change. State each one that stands under a `## Floor findings` heading in the pull request body, the one place it is written down: its rule and location, what you did, why, and the alternative you weighed. Deleted tests with the same cause may share one entry, which gives that cause once and lists every location.
 
-- **With the owner present**, also tell them at task end, and wait for their answer before you call the work done.
-- **With no owner present**, such as a headless or delegated run, finish the work, open the pull request and hand it back as finished.
+- **With the owner present**, also tell them at task end, and wait for their answer before you call the work done. Silence leaves the work waiting; it does not make them away.
+- **With the owner away**, finish the work, open the pull request and hand it back as finished.
 
 ## 7. Report
 
@@ -90,12 +92,11 @@ Give each claim one status word:
 A red check is reported as failed, with its command, tree and exit code. A check that cannot run leaves its claims unvalidated, and the report names the blocker in prose. A claim the evidence contradicts, such as a delegate's "done" against a diff that lacks part of the task, is reported as failed with that evidence.
 
 - List each check as command, tree, exit code and counts.
-- Say what was not investigated, and why.
 - Give observed numbers exactly as measured. Give projections as rough magnitudes ("tens of milliseconds", "a few times slower"), never as precise figures.
 
 Running as a delegate, hand back the evidence and any follow-up needs; the parent owns the recommendations the user sees.
 
-When changed installation, public entry points or quickstart behaviour leave a consequential consumer scenario unproven by these producer-side checks, ask the project's listed pack guides for ship-readiness for this kind of project, and at handback suggest the fresh-consumer review they name, with the package, version and scenario. When no guide names one, report that scenario as **unvalidated**. The required checks still complete, or the report says plainly that verification is incomplete.
+When changed installation, public entry points or quickstart behaviour leave a consequential consumer scenario unproven by these producer-side checks, ask the project's listed pack guides for ship-readiness for this kind of project, and at handback suggest the fresh-consumer review they name, with the package, version and scenario. When no guide names one, report that scenario as **unvalidated**.
 
 ## Evidence ladder
 

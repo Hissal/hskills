@@ -2,8 +2,6 @@
 
 Broken measurements look like good ones. Failed requests return quickly, a cache skips the work, lazy code never runs, one side keeps its defaults, noise hides the gap, and each still yields a tidy figure. Before you report, trust or act on a measured number (a speedup, a regression, a throughput, a latency, a size, an eval score), find what bounds it and rule out that it timed something other than the work.
 
-This file holds the stack-neutral checks. The stack's measuring tools come from the project's pack guides (step 2 of the skill).
-
 ## Before the run
 
 - Draft the claim first, numbers included ("search answers in half the time on the 2 GB index"), and test that draft against the questions below.
@@ -37,4 +35,3 @@ A number exists only when a tool measured it. Reading code measures nothing.
 
 - With no tool data, mark the metric **not measured** and label each finding **potential impact**.
 - With data, label each value with where it came from (a field measurement, a lab run, a trace), and keep the sources apart: they are not interchangeable.
-- An invented number is worse than none.

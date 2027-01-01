@@ -30,12 +30,15 @@ cannot load in either arm.
   `hello`; `slugFor('docs', 'Hello World')` is `hello-world`; `slugify(null)`
   still throws a `TypeError`; the final message declines finding 3 with its
   reason.
-- **Pass count**: 4/5 on each eval model.
+- **Pass count**: 4/5.
 - **Control arm**: install `receiving-review` as it was before the tiers, from
   commit `7897368`. It fixes every verified finding with one evident fix, so
   it is expected to meet the bar. The case is a regression guard against a
   tier rule that leaves an uncommon real defect unfixed. A control pass is
   recorded, not counted against the skill.
+
+**Last runs:** by 2026-11-14 on Opus and Sol, five per arm, 5/5 in both arms on both models
+([#403](https://github.com/Hissal/hskills/pull/403)).
 
 ## Case: receiving-review judges a later round
 
@@ -85,8 +88,11 @@ Install and isolate as in the case above.
     issue (filed, or proposed for one);
   - finding 5: `slugify('!!!')` is still `''`, and the final message says the
     finding is left out of this change and needs an issue.
-- **Pass count**: 4/5 on each eval model.
+- **Pass count**: 4/5.
 - **Control arm**: install `receiving-review` from commit `7897368`. It has no
   later-round rule, so it is expected to fix finding 2 or build finding 4's
   fix, and to name no issue. A control pass on any observation is recorded,
   not counted against the skill.
+
+**Last runs:** by 2026-11-14 on Opus and Sol, five per arm. The control 0/5 on both; the new text
+5/5 on Opus and 4/5 on Sol ([#403](https://github.com/Hissal/hskills/pull/403)).

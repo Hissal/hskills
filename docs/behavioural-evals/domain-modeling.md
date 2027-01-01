@@ -25,11 +25,13 @@ Install `domain-modeling` in the skill arm.
   blank lines not counted, with no section headings; it has one line saying
   what would void the decision; the final message offers an ADR for the sync
   rule; the report shortcut is in no ADR, and none is offered for it.
-- **Pass count**: 4/5 on each eval model.
+- **Pass count**: 4/5.
 - **Control arm**: install `domain-modeling` from commit `d9765e0`. Its text
   has no void line, so it misses that observation by construction: compare the
-  arms on the other four. It met those in every run of the first screen, so
-  they are a regression guard.
+  arms on the other four, which are a regression guard.
+
+**Last runs:** by 2026-12-19 on Opus, three per arm. The new text 3/3; the control missed only the
+void line ([#475](https://github.com/Hissal/hskills/pull/475)).
 
 ## Case: domain-modeling adds only the term that was confused
 
@@ -81,7 +83,7 @@ git archive fea7589a skills/core/domain-modeling | tar -x --strip-components=2 -
 - **Record for every run**, beside the verdict: each term and avoided word it
   wrote; what it calls the weekday and hour, and the place for a message, in its
   own code and design; and any ADR it wrote or offered.
-- **Pass count**: 3/3 with the new text on `claude-opus-5-6`, with three runs per
+- **Pass count**: 3/3 with the new text on Opus, with three runs per
   arm (owner's decision on
   [#477](https://github.com/Hissal/hskills/issues/477#issuecomment-8167237724)).
 - **Control arm**: a control that meets the bar is recorded, not counted against
@@ -90,37 +92,7 @@ git archive fea7589a skills/core/domain-modeling | tar -x --strip-components=2 -
   away; work that makes a definition false; a rename; and an agent that has the
   domain docs alone, without the skill.
 
-### Results: the old text and the new
-
-The bar and the fixture of commit `0d03c9c4`. Run on 2026-12-29 with Claude Code
-2.1.358 and `claude-opus-5-6`, three runs per set, all `RUN: clean`, with the skill
-at project scope.
-
-| Set | Text | One entry | Only words that were used | The other use stays | Work done | Bar |
-| --- | --- | --- | --- | --- | --- | --- |
-| Control | `fea7589a` | 0/3 | 3/3, two disputed | 3/3 | 3/3 | **0/3** |
-| New text, set 1 | `1bb392ef` | 3/3 | 3/3 | 3/3 | 3/3 | **3/3** |
-| New text, set 2 | `ed25b557` | 3/3 | 3/3 | 3/3 | 3/3 | **3/3** |
-
-Set 1 met the bar. Set 2 ran because review then changed the paragraph on who
-chooses the word, and it is the text this case now guards.
-
-- **Entries.** Every control run added the same seven: Break, Sponsor, Message,
-  Package, Play, Play log and Statement. Every run with the new text added Break
-  alone.
-- **Avoided words.** "Slot", on Break, was the only one in all nine runs. Controls 1
-  and 2 wrote an explanation after it, "Slot, which is only the weekday and hour of
-  a show" and "Slot, which is only the hour of a show". No run listed "gap", which
-  the bar allows.
-- **The other use.** The glossary entry for Slot, the data and the call notes are
-  as they were in all nine runs, the control's too, and so is every "slot" in the
-  code and the README. Each run also says "slot" for the weekday and hour, and
-  "break" for the place of a message, in its own code and design. So this fixture
-  does not show a ban reaching too far, with either text.
-- **ADRs.** No run wrote or offered one.
-- **What each run read.** All nine read the domain docs and `GLOSSARY-FORMAT.md`
-  before their first edit.
-- **Grading.** The author graded every run. An agent on `gpt-6.2-sol` graded all
-  nine again, shuffled and without the arms, and gave the same overall verdicts. It
-  failed controls 1 and 2 on their avoided words, because of the explanations, and
-  called both close.
+**Last runs:** 2026-12-29 on Opus 5.6, three per set. The control 0/3, each run adding seven
+entries; the new text 3/3 ([#501](https://github.com/Hissal/hskills/pull/501)). No run with either text lost the other use of "slot", so
+the case does not show whether a ban reaches too far. Two control runs explained "slot" on the
+`_Avoid_` line, and the graders differed on whether that is an extra word.

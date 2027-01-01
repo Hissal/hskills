@@ -1,85 +1,84 @@
-# Releases and commit convention
+# Names and releases
 
-The [owner decision](https://github.com/Hissal/hskills/issues/78#issuecomment-6510537918)
-sets one version for the collection, including pack-only changes. Use
-Conventional Commits: `<type>(<optional scope>): <lowercase imperative description>`,
-with no trailing period and at most 72 characters. Scopes are free-form; use the
-pack name for pack-only changes, for example `feat(unity-pack): add guidance`.
-Use the same title convention for PRs and issues and `type/kebab-case-description`
-for branches.
+How to name things here, what a merge does, how to ship a release, and what to do when one goes wrong.
 
-Before 1.0, breaking changes (`!` or a `BREAKING CHANGE:` footer) bump minor;
-`feat` and `fix` bump patch. The first release is `0.1.0`. The owner chooses
-when to move to 1.0. Release-please groups unreleased commits into a release PR;
-each releasable commit contributes to the single next version, rather than
-creating one release per commit. Default changelog sections include Features,
-Bug Fixes and breaking-change notes. Other types alone may not trigger a release.
+The collection has one version, packs included ([owner's decision](https://github.com/Hissal/hskills/issues/78#issuecomment-6510537918)). [release-please](https://github.com/googleapis/release-please) works it out from the merged pull requests.
 
-## Maintaining release inputs
+## Names
 
-When adding a Claude or Codex plugin manifest, add a typed `json` entry to the
-root package's `extra-files` in `release-please-config.json`, with its repository
-path and `jsonpath: "$.version"`. The `release-config` check catches omissions.
-The marketplace lists sources and has no version field to stamp.
-`skills/core/constraints/scripts/version.json` has its own hand-kept entry.
-It holds the floor guard's version. When the guard installs a copy into a
-project, it writes a stamp line at the top of the copy with that version and
-a hash of the copy, which `--compare` reads to tell an outdated copy from an
-edited one. So each release must set the release's version there. The separate
-`release-version` check fails when a manifest's version differs from the last
-release tag; on a release PR it expects the newer version recorded in the
-release manifest instead.
+- **Commit, pull request and issue titles**: Conventional Commits, `type(scope): description`, with a lowercase imperative and no period at the end. A change to one skill takes that skill as its scope.
+- **Branches**: `type/kebab-description`.
 
-Keep the release manifest empty until the first release PR: seeding it with
-`0.1.0` would describe an existing release and could skip the first version.
-`version.txt` is the simple strategy's version file. All plugin stamps happen
-inside the release PR, alongside the changelog and release manifest update.
+A pull request lands as one squash commit with its title and an empty body. So its title is its line in the release notes, unless the body holds a release notes block.
 
-Before merging a release PR, run:
+## Release notes
 
-```
-npm ci
-node scripts/onboarding/generate.js
-node scripts/release/dry-run.js
-node scripts/check/test/run.js
-node scripts/check/check.js
+Someone who uses the skills reads the notes to learn what changed in each one. A pull request that changes what several skills do therefore carries this block in its body, one line per skill, each saying what someone using that skill will notice:
+
+```text
+BEGIN_COMMIT_OVERRIDE
+fix(triage): ask the owner about what a reporter requested (#123)
+
+fix(handoff): let the next session change an agent's own choices (#123)
+END_COMMIT_OVERRIDE
 ```
 
-Use Node 22 or newer (also used by CI). The onboarding generator regenerates
-the automatic guide from the core guide so the release tag carries it
-([#175](https://github.com/Hissal/hskills/issues/175)); when it changes
-a file, commit the change to the release PR before merging. The check fails on
-a stale automatic guide either way. The offline dry run builds release-please
-candidates from synthetic Conventional Commits and applies the actual proposed
-manifest updaters in memory. It verifies the initial version, pack feature, fix
-and breaking bumps, plus preservation of other manifest fields. It makes no
-GitHub requests and writes no release artifacts.
+- **End every line with the pull request's number**, `(#<number>)`. It makes the link in the notes, and only a title gets it by itself. So complete the block once the pull request is open and has its number.
+- **One line stands for all of them** when it is one change that touches many skills slightly, such as a rename or a sweep of small inconsistencies.
+- **No block** for a pull request about one skill: its title is the line.
+- **The block replaces the title**, so it covers everything in the pull request that belongs in the notes, a breaking change with its `!` included. Leave `docs`, `chore` and `test` lines out.
+- **Write the opening marker only to open the block.** release-please reads from its first appearance in the body, so a sentence that names it turns the rest of that sentence into the notes, and the pull request drops out of them.
 
-## GitHub operation
+Put the block in a code fence under a `## Patch notes` heading, before the body's last line. Its format is [release-please's](https://github.com/googleapis/release-please#how-can-i-fix-release-notes).
 
-The workflow runs on pushes to the default branch, currently `main`, with
-repository contents and pull-request write permissions. It uses the repository
-GITHUB_TOKEN. Enable Actions' permission to create pull requests in repository
-settings before relying on it. GitHub does not trigger ordinary PR workflows
-from PRs opened with GITHUB_TOKEN; run the collection checks independently on
-the proposed release head before merging. Update the workflow branch filter if
-the default branch changes.
+**To correct a line after the merge and before the release**, edit the merged pull request's body: add the block or change it. The notes are rebuilt at the next merge, or now with:
 
-Merging a release PR allows the next workflow run to create its GitHub release
-and `v<version>` tag. A tag identifies the committed catalog at that revision;
-verify generated catalog and automatic guide outputs before approving the PR.
-Guard plugin acceptance remains incomplete under #121; release stamping does
-not establish live hook trust or cross-platform behavior.
+```sh
+gh run rerun "$(gh run list --workflow release-please.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
 
-Configuration semantics: [release-please manifest documentation](https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md)
-and [action token behavior](https://github.com/googleapis/release-please-action#other-actions-on-release-please-prs)
-(read 2026-10-30).
+After the release, edit the GitHub release and `CHANGELOG.md` by hand.
 
-Generated skill manifests participate in the same release stamp as the guard.
-The generator maintains their typed JSON `extra-files` entries; release PRs
-update those versions alongside `version.txt`. For membership changes or
-regeneration, follow [Generated files](collection-files.md#generated-files).
+## What a merge does
 
-The offline dry run accepts an optional collection root for temporary fixture
-verification. The plugin CLI fixture applies actual release-please updaters to
-its generated core, pack and onboarding manifests through that seam.
+Each push to `main` runs the **Release please** workflow. It opens or rewrites one release pull request, `chore(main): release <version>`, which holds the changelog and the new version in every file that carries it.
+
+| Merged since the last release | Before 1.0, the version's |
+| --- | --- |
+| A breaking change, `!` or a `BREAKING CHANGE:` footer | minor part goes up |
+| `feat` or `fix` | patch part goes up |
+| Only other types | no release pull request |
+
+## Ship a release
+
+The owner decides when.
+
+1. **Read the notes** in the release pull request and [correct any line](#release-notes) that would puzzle someone who uses the skills.
+2. **Approve its CI.** A workflow's own token opened the pull request, so its checks wait as `action_required` until someone approves them, and it cannot merge without them. Each merge to `main` rewrites the pull request and its checks wait again, so approve once nothing else is about to merge:
+
+   ```sh
+   gh run list --branch release-please--branches--main --status action_required --limit 1 --json databaseId,headSha
+   gh api -X POST repos/Hissal/hskills/actions/runs/<run id>/approve
+   ```
+
+   The run holds the collection check, its tests, the release dry run and the security scan, on Linux and Windows.
+3. **Merge it** once every check on its head passes, the security scan included: the branch rule does not require the scan.
+4. **See it land.** The workflow runs once more and makes the `v<version>` tag and the GitHub release. Done when `gh release view` shows the new version.
+
+To choose the version yourself, such as 1.0.0, put a footer under a line in a release notes block: an empty line, then `Release-As: 1.0.0`.
+
+## When it goes wrong
+
+- **No release pull request.** Only types that release nothing have merged, or the last release pull request still has the label `autorelease: pending`, so release-please thinks that release is unfinished. Look at the workflow's log, and take the label off only when its tag and release exist.
+- **A check fails on the release pull request.** Fix it on `main` with an ordinary pull request. release-please rewrites its own branch, so a commit there is lost.
+- **`release-version` fails.** A plugin manifest did not get the new version, because `release-please-config.json` has no `extra-files` entry for it. See below.
+- **No tag after the merge.** Rerun the workflow with the command under [Release notes](#release-notes).
+- **A bad release is out.** Fix it and ship the next version. Projects pin a tag and the commit it names, so a tag never moves.
+
+## Files that carry the version
+
+`extra-files` in `release-please-config.json` lists them, and the `release-config` check fails when a plugin manifest is missing there. `node scripts/plugins/generate.js` keeps the entries for the skill plugins ([Generated files](collection-files.md#generated-files)). Add any other plugin manifest by hand, as `type: json` with `jsonpath: "$.version"`.
+
+`skills/core/constraints/scripts/version.json` has an entry of its own: the floor guard stamps that version into the copy it installs in a project, and `--compare` reads it there.
+
+`node scripts/release/dry-run.js` builds release candidates from made-up commits without the network and checks every entry. CI runs it on each pull request.

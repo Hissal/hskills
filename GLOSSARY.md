@@ -39,11 +39,11 @@ _Avoid_: prompt
 A self-contained handoff of a piece of work for a future session or teammate, including its current state, requested outcome and unresolved questions. It can describe investigated work or new work without requiring a completed diagnosis or design.
 
 **Return**:
-What a dispatched agent hands back when it ends: one checkable state (done, blocked, or needs more scope), the evidence behind it, and each default it took without asking, in the shape its dispatch brief asked for.
+What a dispatched agent hands back when it ends: one checkable state (done, blocked, or needs more scope), the evidence behind it, and each ruling it took, in the shape its dispatch brief asked for.
 _Avoid_: report, result, output
 
 **Ruling**:
-A reversible default an agent took without asking, with its reason, listed so its owner can overturn it.
+A choice an agent lists so that the owner can overturn it: an open decision it settled, a departure from the cause or fix its brief named, or an owner decision it followed while preferring another. It is the agent's; what the owner settles is an owner decision.
 _Avoid_: assumption, decision
 
 ## Building the collection

@@ -34,7 +34,7 @@ Match the evidence to the change:
 
 - **A sentence or a small fix** needs no eval runs, unless the eval docs name a case to rerun for that text. Runs in the numbers we can afford cannot show what one sentence does. Watch it in real use.
 - **A rewrite, a trim or a new skill whose effect is in doubt** gets a [`skill-eval`](../.claude/skills/skill-eval/SKILL.md), when the owner asks for one. Cases come from real work, and at least one is held back so the text is not fitted to them.
-- When the [eval models](trigger-evals.md#eval-models) disagree about which text is better, Opus decides.
+- [Evals](evals.md) holds the rules for running one, and says who decides when the models disagree.
 
 ## Copied skills
 

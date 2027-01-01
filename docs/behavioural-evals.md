@@ -1,29 +1,14 @@
 # Behavioural evals
 
-A procedure for testing whether a selected skill changes what an agent does.
-Hand-run only, like the [trigger eval](trigger-evals.md): it stays out of CI
-because runs spend tokens and need authenticated harnesses. An agent with those
-harnesses runs it like any other ticket; a person is needed only to sign a
-harness in. No skill has to pass a behavioural eval; pick one when its
-behaviour matters enough to measure.
+The procedure for testing what an agent does with a skill. It takes you from the
+bar to the recorded result. [Evals](evals.md) says when to run one, on which
+models and effort, and who decides; read it first. Beside this page, read only
+the case you run, from the [index of cases](behavioural-evals/README.md). When you
+build a case for a case library, read [the case record](behavioural-evals/case-record.md).
 
-This file is the procedure, and all you need to run an eval. Read beside it only
-the case you run, from the [index of cases and results](behavioural-evals/README.md).
-When you build a case for a case library, read [the case record](behavioural-evals/case-record.md).
-
-The trigger eval asks whether a skill fires. This procedure asks what happens
-once it has. Invoke the skill explicitly, so firing is not under test. When a
+Invoke the skill explicitly, so that whether it fires is not under test. When a
 case asks what the skill adds to ordinary work, its prompt names no skill;
 keep each [routing miss](#5-classify-failures) out of the count.
-
-## When to run
-
-In a build split into tickets, run behavioural evals once, with the trigger
-evals, after every ticket merges into the integration branch: on that branch,
-before any PR opens or the branch is split into a stack. When review changes a
-skill under eval on a stack of PRs, rerun its evals on the top of the stack.
-Per ticket, run only the cheap checks. See
-[Evals in multi-ticket builds](trigger-evals.md#evals-in-multi-ticket-builds).
 
 ## Procedure
 
@@ -41,13 +26,10 @@ the change) before the first run.
 Pick observations an agent without the skill could plausibly miss. Prefer
 observations on what the output contains and whether it is correct over the
 absence of an action any agent avoids unasked: an agent not asked to edit does
-not edit. The prompt gives the task only, never the behaviour under test. The
-prompt of #137 (the `handoff` eval) said nothing was approved, so the control
-kept its guess unapproved too, and the case tested the prompt, not the skill
-(owner rulings on
-[#137](https://github.com/Hissal/hskills/issues/137#issuecomment-6708124892)
-and on [#140](https://github.com/Hissal/hskills/issues/140#issuecomment-6708125077),
-the `retro` eval).
+not edit. The prompt gives the task only, never the behaviour under test: a
+`handoff` prompt that said nothing was approved made the control keep its guess
+unapproved too, so the case tested the prompt
+([#137](https://github.com/Hissal/hskills/issues/137#issuecomment-6708124892)).
 
 Hold at least one case back when the text will be edited to do better on the
 cases: whoever edits it reads neither that case nor its results until the text is
@@ -112,7 +94,7 @@ checks its transcript:
 
 ```
 node scripts/eval/isolate.js --probe
-node scripts/eval/isolate.js --fixture <dir> --harness codex --model <model id> \
+node scripts/eval/isolate.js --fixture <dir> --harness codex --model <model id> --effort medium \
   --skill skills/core/<name> --prompt '<prompt>' --out <new dir outside this repo>
 ```
 
@@ -131,9 +113,8 @@ What the runner does, and the failure each part prevents. Do the same by hand
 for a session it cannot launch:
 
 - **Hide every other copy of the skill.** Given `$retro` with nothing
-  installed, every Sol control searched the disk and followed the `retro` it
-  found: another session's scratch copy, the owner's own skill, this repo's
-  source ([#140](https://github.com/Hissal/hskills/issues/140)). The session
+  installed, every control on Codex searched the disk and followed a `retro` it
+  found elsewhere ([#140](https://github.com/Hissal/hskills/issues/140)). The session
   runs in a mount namespace (`unshare -Urm`) with empty tmpfs over the home
   folders, `/tmp`, `/dev/shm` and this repo, and only the harness, a scratch home and the
   run's project bound back. Claude also gets `--setting-sources project`, so no
@@ -199,11 +180,11 @@ versions, model IDs, reasoning effort and installation scopes.
 
 ### 3. Run
 
-Use the [eval models](trigger-evals.md#eval-models), and no others. How many
-repetitions each arm gets per model depends on what the eval must show:
+Use the [eval models and effort](evals.md#eval-models). A saved case names its
+repetitions in its pass count. Otherwise they depend on what the eval must show:
 
-- **Five or more** when it judges one skill or case by itself, as most here do:
-  the pass count is the result, and a split must show.
+- **Five or more** when it judges one skill or case by itself: the pass count is
+  the result, and a split must show.
 - **Three** when it compares versions of a skill's text over several cases, as
   [`skill-eval`](../.claude/skills/skill-eval/SKILL.md) does. The cases together
   carry the result. In one case only a large effect shows: a difference of one run
@@ -215,9 +196,8 @@ other run's session. The [isolated runner](#isolate-each-run) launches one such
 run and saves its transcript; give each repetition its own `--out`. For cases in a case library,
 [`run-cases.js`](../scripts/eval/run-cases.js) starts them all, several at once.
 
-Pass `--effort <level>` on every run, the same in both arms: without it the
-harness picks one and `run.json` cannot say which. State the effort beside the
-model wherever you name one, and compare only results that share both.
+Pass `--effort medium` on every run: without it the harness picks one and
+`run.json` cannot say which.
 
 Grant the write permission the task needs in both arms, so a pass is the
 agent's choice and never forced by a sandbox.
@@ -268,8 +248,9 @@ Write its JSON to `<run dir>/grade.json`, where the other scripts look.
 
 Report the pass count per arm per model (`4/5`). Variance is a metric: runs
 that disagree mean the behaviour is unreliable, and a split count is a finding
-in itself, never rounded to a pass. The skill passes when every eval model
-meets the bar's pass count. The control arm shows what agents do by default. An
+in itself, never rounded to a pass. When one model meets the pass count and the
+other does not, [Evals](evals.md#who-decides) says which decides. The control arm
+shows what agents do by default. An
 observation the control also meets is default behaviour: record it, and never
 count it against the skill. When the control meets the whole bar, the case cannot
 show what the skill adds; sharpen the bar or prompt in a later case.
@@ -306,9 +287,8 @@ then, and rerun the full eval against the unchanged bar.
 
 ### 6. Record
 
-Post the results where the bar was recorded: bar, date, harness versions, model
-IDs with their reasoning effort, repetitions, pass count per arm per model, each
-failure's class, and anything unexpected in the transcripts.
+Post the results where the bar was recorded, as [Evals](evals.md#recording-a-result)
+says, with anything unexpected in the transcripts.
 [`cost.js`](../scripts/eval/cost.js) prints each run's tokens, time and price, and the sums;
 with `--helpers`, also what the agents that wrote the bars and read the logs cost, which a
 spending limit must count. [`save-runs.js`](../scripts/eval/save-runs.js) writes one file for

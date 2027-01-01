@@ -5,16 +5,16 @@ For code that relies on something Unity or a package keeps private: a member rea
 ## Using a private part
 
 1. **Look for a public way first**, at the repo's versions. Without one you may use the private part, also when you work alone.
-2. **Record the place** in [the list](#the-list), in the same change. A place that comes to rely on more gets its entry updated.
+2. **Record the place** in [the list](#the-list), in the same change. Keep the entry true when the place later changes or moves, and remove it with the place.
 3. **Name it in your report**: the place, the private part, and why no public way does the job.
 
 ## The list
 
-`AGENTS.md` or `CLAUDE.md` says where it is. When neither does, use the list the project's docs already hold, or start one at `docs/unity-internals.md` with your entry. Then add this line there, with the list's path, because an agent that updates Unity may never load this guide:
+`AGENTS.md` or `CLAUDE.md` says where it is. When neither does, use the list the project's docs already hold, or start one at `docs/unity-internals.md` with your entry. Then add this line to `AGENTS.md` or `CLAUDE.md`, with the list's path, because an agent that updates Unity may never load this guide:
 
 > Before you update Unity or a package, read `docs/unity-internals.md`: the code that relies on their private parts, and how to check it.
 
-A new list takes this shape, one entry per place:
+A new list takes this shape, one entry per place. A list the project already has keeps its own, and gets the opening paragraph if it does not say what to do after an update:
 
 ```markdown
 # Private parts of Unity and packages
@@ -34,7 +34,7 @@ When nothing would show the break, make the code log it or add a test, so **How 
 
 ## Updating Unity or a package
 
-Find the list as above, and follow its opening lines.
+Find the list as above and follow its opening paragraph, or the one in the shape above when it has none.
 
 ## Reviewing or scoring a change
 

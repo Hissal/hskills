@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.5.0](https://github.com/Hissal/hskills/compare/v0.4.0...v0.5.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **install:** remove the --owner-steering option and leave personal steering files alone ([#526](https://github.com/Hissal/hskills/issues/526))
+
+### Features
+
+* **install:** remove the --owner-steering option and leave personal steering files alone ([#526](https://github.com/Hissal/hskills/issues/526)) ([10e524b](https://github.com/Hissal/hskills/commit/10e524b2e36ad5534b784df232b33727a9c84bd2))
+
+
+### Bug Fixes
+
+* **babysit-pr:** finish the independent work before asking about a held decision ([#525](https://github.com/Hissal/hskills/issues/525)) ([915dea5](https://github.com/Hissal/hskills/commit/915dea574dccd183091f2b6e1ae49df88b5a8883))
+* **delegating:** let agents settle open choices and report them, and return before work reaches another project ([#525](https://github.com/Hissal/hskills/issues/525)) ([915dea5](https://github.com/Hissal/hskills/commit/915dea574dccd183091f2b6e1ae49df88b5a8883))
+* **diagnosing-bugs:** stop offering an incident review ([#542](https://github.com/Hissal/hskills/issues/542)) ([9531608](https://github.com/Hissal/hskills/commit/9531608b8b2fea18b05d7ae5cfc2706a22bc909c))
+* **full-send:** hand over a ready pull request when only a check by a person is left ([#525](https://github.com/Hissal/hskills/issues/525)) ([915dea5](https://github.com/Hissal/hskills/commit/915dea574dccd183091f2b6e1ae49df88b5a8883))
+* **full-stop:** ask at once about a decision of yours it thinks is wrong, when you have been answering ([#525](https://github.com/Hissal/hskills/issues/525)) ([915dea5](https://github.com/Hissal/hskills/commit/915dea574dccd183091f2b6e1ae49df88b5a8883))
+* **handoff:** let the next session change an agent's own choices ([#527](https://github.com/Hissal/hskills/issues/527)) ([e79c33d](https://github.com/Hissal/hskills/commit/e79c33d41836f555d99e4aa7e68dc35c6c721d36))
+* **implement-spec:** leave out tickets that are not ready for an agent, and deliver the rest when one decision is held ([#525](https://github.com/Hissal/hskills/issues/525)) ([915dea5](https://github.com/Hissal/hskills/commit/915dea574dccd183091f2b6e1ae49df88b5a8883))
+* **implement:** build the fix the cause needs, and wait only for what cannot be undone ([#525](https://github.com/Hissal/hskills/issues/525)) ([915dea5](https://github.com/Hissal/hskills/commit/915dea574dccd183091f2b6e1ae49df88b5a8883))
+* **install:** keep the ownership record readable when writing it is interrupted ([#526](https://github.com/Hissal/hskills/issues/526)) ([10e524b](https://github.com/Hissal/hskills/commit/10e524b2e36ad5534b784df232b33727a9c84bd2))
+* **issue:** mark an issue ready when nothing is left that only you can decide ([#527](https://github.com/Hissal/hskills/issues/527)) ([e79c33d](https://github.com/Hissal/hskills/commit/e79c33d41836f555d99e4aa7e68dc35c6c721d36))
+* **receiving-review:** hold a fix that cannot be undone or goes against your decision, in every review round ([#525](https://github.com/Hissal/hskills/issues/525)) ([915dea5](https://github.com/Hissal/hskills/commit/915dea574dccd183091f2b6e1ae49df88b5a8883))
+* **setup-project:** offer the vendor skills you settled on from its own list instead of a page that can move ([#534](https://github.com/Hissal/hskills/issues/534)) ([5e62a78](https://github.com/Hissal/hskills/commit/5e62a78b9900cb18a1c475594efbb2c0d87df8b7))
+* **skills:** remove contradictions and dead references ([#528](https://github.com/Hissal/hskills/issues/528)) ([d136a79](https://github.com/Hissal/hskills/commit/d136a795edf0449fcd3648d186ff4413c13b6d73))
+* **to-spec:** use a shorter template that keeps findings, your decisions and assumptions apart ([#527](https://github.com/Hissal/hskills/issues/527)) ([e79c33d](https://github.com/Hissal/hskills/commit/e79c33d41836f555d99e4aa7e68dc35c6c721d36))
+* **to-tickets:** show the acceptance criteria before publishing, with the inferred ones marked ([#527](https://github.com/Hissal/hskills/issues/527)) ([e79c33d](https://github.com/Hissal/hskills/commit/e79c33d41836f555d99e4aa7e68dc35c6c721d36))
+* **triage:** ask you before a reporter's request becomes binding ([#527](https://github.com/Hissal/hskills/issues/527)) ([e79c33d](https://github.com/Hissal/hskills/commit/e79c33d41836f555d99e4aa7e68dc35c6c721d36))
+* **verifying:** ask for a test only where one is worth having, and keep waiting for your answer on a floor guard finding ([#525](https://github.com/Hissal/hskills/issues/525)) ([915dea5](https://github.com/Hissal/hskills/commit/915dea574dccd183091f2b6e1ae49df88b5a8883))
+* **writing-for-agents:** say to quote a description that contains a colon and a space ([#541](https://github.com/Hissal/hskills/issues/541)) ([aa9aba9](https://github.com/Hissal/hskills/commit/aa9aba9c90f942c2f36570aacc302665b2e15c09))
+
 ## [0.4.0](https://github.com/Hissal/hskills/compare/v0.3.1...v0.4.0) (2027-01-01)
 
 

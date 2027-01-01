@@ -291,7 +291,7 @@ try {
     const [versions, commentVersions] = [template, rule].map(text => [text, newWordings[0](text), newWordings[1](newWordings[0](text))]);
     for (const [name, texts, asWritten] of [
       ['code-comments.md', commentVersions, text => text],
-      ['csharp.md', versions, text => swap(text, '**Versions.** No versioned claims.\n\n', '')],
+      ['csharp.md', versions, text => text],
     ]) {
       const shippedFile = `${collection}/skills/setup/${name}`;
       for (const text of texts) { write(shippedFile, text); commit(`${name} changed`); }

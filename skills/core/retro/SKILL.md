@@ -126,19 +126,11 @@ These name an invocation for the owner; never run them.
 
 ## Reference
 
-### Implementation vs Review
-
-Remember that all work goes through two stages: implementation and review. The implementation agent has the most **context pressure**. They are responsible for exploration, writing code, and debugging failures.
-
-The review agent has the least context pressure - it receives a diff, so no exploration needed. It often does not need to write code or debug.
-
-This means that the review agent should be responsible for imposing coding standards, not the implementation agent.
-
 ### Files
 
 You have access to several files in the repo:
 
 - `CLAUDE.md`/`AGENTS.md`: these files are pushed to the context window of any agent working in this repo. Change them only through a steering-line candidate: the text gate and `writing-for-agents`' steering-files reference decide what belongs.
-- The style guide: the project's chosen coding-style guidance, read during review, not implementation. Find it through the style-guide pointer in the `## Agent skills` block. When there is no pointer, say so and suggest `/setup-project`.
+- The style guide: the project's chosen coding-style guidance, read before coding and again in review. Find it through the style-guide pointer in the `## Agent skills` block. When there is no pointer, say so and suggest `/setup-project`.
 - Docs: use docs as references files, pointed to by other files. Look for existing docs before writing new ones.
 - Skills: use skills for docs (since their description goes into the agent's context window), or for user-invoked commands. Follow the advice in the `writing-for-agents` skill.

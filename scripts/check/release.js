@@ -19,9 +19,8 @@ function lastRelease(root) {
 
   const ls = git(root, ['ls-tree', '-r', '-z', '--name-only', tag + '^{commit}', '--', 'skills']);
   if (ls.status !== 0) throw new Error('git ls-tree failed at ' + tag + ': ' + ls.stderr.toString('utf8').trim());
-  const all = new Set(ls.stdout.toString('utf8').split('\0').filter(Boolean));
-  const paths = [...all].filter((f) => /^skills\/(.+\/)?SKILL\.md$/.test(f));
-  if (!paths.length) return { tag, skills: [], paths: all };
+  const paths = ls.stdout.toString('utf8').split('\0').filter((f) => /^skills\/(.+\/)?SKILL\.md$/.test(f));
+  if (!paths.length) return { tag, skills: [] };
 
   const cat = git(root, ['cat-file', '--batch'], paths.map((p) => tag + ':' + p).join('\n') + '\n');
   if (cat.status !== 0) throw new Error('git cat-file failed at ' + tag + ': ' + cat.stderr.toString('utf8').trim());
@@ -38,7 +37,7 @@ function lastRelease(root) {
     const { id, errors } = parseMetadata(splitFrontmatter(text).frontmatter);
     if (id && !errors.length) skills.push({ dir: path.posix.dirname(skillMd), skillMd, id });
   }
-  return { tag, skills, paths: all };
+  return { tag, skills };
 }
 
 function releasedNames(root) {

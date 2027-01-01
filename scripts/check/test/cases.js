@@ -94,8 +94,8 @@ module.exports = [
   { name: 'a missing guide reference fails', files: skill('skills/packs/web/web-guide', { body: '## Needs\n\n| Need | Target |\n|---|---|\n| Testing | [Tests](TESTS.md) |\n' }), expect: ['fail missing-file skills/packs/web/web-guide/SKILL.md', 'fail guide-needs-target skills/packs/web/web-guide/SKILL.md'] },
   { name: 'guide needs resolve own files and same-pack skills and defer vendor guidance', files: tree(skill('skills/packs/web/web-guide', { body: '## Needs\n\n| Need | Target |\n|---|---|\n| Tests | [Tests](TESTS.md) |\n| Review | `skill: web-review` |\n| API | vendor-guidance: project-selected API documentation |\n', files: { 'TESTS.md': '# Tests\n' } }), skill('skills/packs/web/web-review')), expect: [] },
   { name: 'a guide cannot resolve a skill in another pack', files: tree(skill('skills/packs/web/web-guide', { body: '| Need | Target |\n|---|---|\n| Tests | `skill: test-review` |\n' }), skill('skills/packs/unity/test-review')), expect: ['fail guide-needs-target skills/packs/web/web-guide/SKILL.md'] },
-  { name: 'a pack guide with routes cannot use paths', files: skill('skills/packs/web/web-guide', { fm: { paths: ' ["**/*.js"]' }, body: 'When routes are requested, read [routes](ROUTES.md).\n', files: { 'ROUTES.md': '| Situation | Invocation |\n|---|---|\n| Review web code | `/web-review` |\n' } }), expect: ['fail guide-routes-paths skills/packs/web/web-guide/SKILL.md'] },
-  { name: 'a pack guide with routes and no paths passes', files: skill('skills/packs/web/web-guide', { body: 'When routes are requested, read [routes](ROUTES.md).\n', files: { 'ROUTES.md': '| Situation | Invocation |\n|---|---|\n| Review web code | `/web-review` |\n' } }), expect: [] },
+  { name: 'a pack guide with routes cannot use paths', files: tree(skill('skills/packs/web/web-guide', { fm: { paths: ' ["**/*.js"]' }, body: 'When routes are requested, read [routes](ROUTES.md).\n', files: { 'ROUTES.md': '| Situation | Invocation |\n|---|---|\n| Review web code | `/web-review` |\n' } }), skill('skills/packs/web/web-review')), expect: ['fail guide-routes-paths skills/packs/web/web-guide/SKILL.md'] },
+  { name: 'a pack guide with routes and no paths passes', files: tree(skill('skills/packs/web/web-guide', { body: 'When routes are requested, read [routes](ROUTES.md).\n', files: { 'ROUTES.md': '| Situation | Invocation |\n|---|---|\n| Review web code | `/web-review` |\n' } }), skill('skills/packs/web/web-review')), expect: [] },
   { name: 'paths on a guide without routes is outside this rule', files: skill('skills/packs/web/web-guide', { fm: { paths: ' ["**/*.js"]' } }), expect: [] },
   { name: 'generic advice is not a guide target', files: skill('skills/packs/web/web-guide', { body: '| Need | Target |\n|---|---|\n| Tests | Follow good practices |\n' }), expect: ['fail guide-needs-target skills/packs/web/web-guide/SKILL.md'] },
   { name: 'a directory is not a guide reference target', files: skill('skills/packs/web/web-guide', { body: '| Need | Target |\n|---|---|\n| Tests | [Tests](refs/) |\n\nRead [tests](refs/TESTS.md).\n', files: { 'refs/TESTS.md': '# Tests\n' } }), expect: ['fail guide-needs-target skills/packs/web/web-guide/SKILL.md'] },
@@ -463,16 +463,16 @@ module.exports.push(
 );
 module.exports.push(...require('./release-steering-cases')({ skill }));
 module.exports.push(...require('./schema-examples-cases')({ skill }));
-const packRef = (ref) => skill('skills/packs/web/gamma', { body: 'Read [ref](REF.md).\n', files: { 'REF.md': ref } });
-const noted = '# Ref\n\n**Versions.** Run on widget 2.1: every command below.\n\n## One\n';
-const bare = '# Ref\n\n## One\n';
+const routed = (row, head) => skill('skills/core/guide', { body: 'Read [routes](ROUTES.md) for the other workflows.\n', files: { 'ROUTES.md': (head || '| Situation | Recommend |\n|---|---|\n') + row + '\n' } });
+const badRoute = ['fail guide-route-target skills/core/guide/ROUTES.md'];
 module.exports.push(
-  { name: 'a new pack reference with no Versions line fails', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(released, packRef(bare)), expect: ['fail versions-note skills/packs/web/gamma/REF.md'] },
-  { name: 'an uncommitted new pack reference with no Versions line fails', history: [{ files: released, tag: 'v1.0.0' }], committed: released, files: packRef(bare), expect: ['fail versions-note skills/packs/web/gamma/REF.md'] },
-  { name: 'a new pack reference opening with a Versions line passes', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(released, packRef(noted)), expect: [] },
-  { name: 'a Versions line after the first section fails', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(released, packRef('# Ref\n\n## One\n\n**Versions.** Run on widget 2.1.\n')), expect: ['fail versions-note skills/packs/web/gamma/REF.md'] },
-  { name: 'a Versions line that says nothing fails', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(released, packRef('# Ref\n\n**Versions.**\n\n## One\n')), expect: ['fail versions-note skills/packs/web/gamma/REF.md'] },
-  { name: 'a pack reference the last release carried needs no Versions line', history: [{ files: tree(released, packRef(bare)), tag: 'v1.0.0' }], committed: tree(released, packRef(bare + 'More.\n')), expect: [] },
-  { name: 'a new core reference needs no Versions line', history: [{ files: released, tag: 'v1.0.0' }], committed: tree(released, skill('skills/core/delta', { body: 'Read [ref](REF.md).\n', files: { 'REF.md': bare } })), expect: [] },
-  { name: 'with no release tag a pack reference needs no Versions line', committed: packRef(bare), expect: [] }
+  { name: 'a guide route to a skill that does not exist fails', files: routed('| Lock a folder | `/lock` |'), expect: badRoute },
+  { name: 'a guide route to an existing skill passes, arguments included', files: tree(routed('| Lock a folder | `/alpha <folder>` |'), skill('skills/core/alpha')), expect: [] },
+  { name: 'a guide route in the SKILL.md body is checked', files: skill('skills/core/guide', { body: '| Situation | Recommend |\n|---|---|\n| Lock a folder | `$lock` |\n' }), expect: ['fail guide-route-target skills/core/guide/SKILL.md'] },
+  { name: 'every cell of a guide route row is checked', files: tree(routed('| Lock a folder | `/alpha` | `/lock` to lock it |', '| Situation | Invocation | Alternative |\n|---|---|---|\n'), skill('skills/core/alpha')), expect: badRoute },
+  { name: "a guide route to another publisher's plugin command passes", files: routed('| Lock a folder | `/other:lock` |'), expect: [] },
+  { name: "a guide route under this collection's plugin prefix is checked", files: routed('| Lock a folder | `/hskills-core:lock` |'), expect: badRoute },
+  { name: "a guide route to the host's own command passes", files: routed("| Start afresh | The host's own command: `/clear` |"), expect: [] },
+  { name: 'a command outside a guide route table is not a route', files: routed('| Lock a folder | `/lock` |', '| Key | Meaning |\n|---|---|\n'), expect: [] },
+  { name: 'a guide route table in a code example is not checked', files: routed('| Lock a folder | `/lock` |\n```', '```md\n| Situation | Recommend |\n|---|---|\n'), expect: [] },
 );

@@ -1,6 +1,6 @@
 ---
 name: how
-description: "Use for \"how does X work\" in the local codebase or an installed package, code walkthroughs before changing something, and placement / ownership / layering questions (\"where should this live\", \"which package owns this\", \"is this the right layer\"). Explains subsystem architecture, runtime flow, onboarding mental models. Use why for motivation."
+description: Explain how existing code works, or where new code should live.
 disable-model-invocation: true
 metadata:
   agent-skills-sync.schema: "1"

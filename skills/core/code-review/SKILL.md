@@ -55,8 +55,8 @@ Every reviewer gets these same files, unchanged; no reviewer captures its own. A
 
 Take the first source that gives one:
 
-1. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`), fetched from the issue tracker the project's configuration names.
-2. A path or issue the user passed as an argument.
+1. A path or issue the user passed as an argument.
+2. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`), fetched from the issue tracker the project's configuration names.
 3. A spec file under `docs/`, `specs/` or `.scratch/` matching the branch name or feature. A spec found this way is a guess: announce it as a guess, naming the file.
 4. Ask the user where the spec is. If there is none, skip the Spec reviewer and report "no spec available".
 

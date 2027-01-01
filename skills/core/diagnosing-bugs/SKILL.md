@@ -17,6 +17,8 @@ For *building a feedback loop, instrumenting or profiling for this stack*, ask t
 
 The calls below to `testing` and `verifying` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
 
+**When the user is away** (they said so, or a question gets no answer), settle what you can take back yourself, such as the new frame after three strikes, carry on, and report the choice. When you need what only they can give, such as access or a decision to change intended behaviour, end the run with that question first in your final message, with the option you recommend and why.
+
 ## Redact
 
 This skill has you show commands, outputs and captured artifacts. **Redact every secret first**: write `<REDACTED>` in its place. Build loops against env vars, so the credential stays in the environment rather than in what you show. Captured artifacts carry auth headers: quote only the lines that carry the signal.

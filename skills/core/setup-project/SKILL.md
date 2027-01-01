@@ -107,7 +107,7 @@ Pick the file by what exists:
 | Neither `AGENTS.md` nor `CLAUDE.md` | Create `AGENTS.md` with the content, and `CLAUDE.md` holding only `@AGENTS.md` |
 | `CLAUDE.md` holding only `@AGENTS.md` | `AGENTS.md`, creating it if it is missing |
 | `CLAUDE.md` with real content | `CLAUDE.md`, in place, then make the move offer |
-| `AGENTS.md` alone | `AGENTS.md`, in place, then offer to add `CLAUDE.md` holding only `@AGENTS.md`, since Claude Code reads `CLAUDE.md` |
+| `AGENTS.md` alone | `AGENTS.md`, in place, then offer to add `CLAUDE.md` holding only `@AGENTS.md`, since a `CLAUDE.md` in a folder above or a personal `CLAUDE.local.md` stops Claude Code from reading `AGENTS.md` by itself |
 
 An `## Agent skills` block already in either file stays where it is: update it there, so the project keeps one block.
 

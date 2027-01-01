@@ -79,7 +79,7 @@ Answer the invariant questions in one line each.
 - **The deletion test.** Imagine deleting the module. If complexity vanishes, it was a pass-through. If complexity reappears across N callers, it was earning its keep.
 - **The interface is the test surface.** Callers and tests cross the same seam. If you want to test *past* the interface, the module is probably the wrong shape.
 - **One adapter means a hypothetical seam. Two adapters means a real one.** Don't introduce a seam unless something actually varies across it.
-- **Defer the seam, not the option.** When you skip a seam, keep it cheap to add later: dependencies passed in, one place that knows the concept, and no hidden globals or statics. Build the seam now only when the second adapter is already named: a known second platform, or a test fake that will be written.
+- **Defer the seam, not the option.** When you skip a seam, keep it cheap to add later: dependencies passed in, one place that knows the concept, and no hidden globals or statics. Build the seam now only when production already names the second adapter, such as a known second platform, or when the dependency is truly external and tests need a fake for it.
 
 Red flags, each a sign that a module is the wrong shape:
 

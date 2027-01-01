@@ -1,7 +1,5 @@
 # Risk rules
 
-**Versions.** No versioned claims.
-
 Project risk rules raise the lowest risk level the `pr` skill may give a PR that touches certain paths. A pack's `SETUP.md` offers them, or the owner asks for their own. They only ever raise a level, and a PR cannot change the rules it is scored by: `pr` reads them from the base branch.
 
 ## Record the rules

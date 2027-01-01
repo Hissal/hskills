@@ -6,6 +6,8 @@ module.exports = [
   require('./crlf-line-ending'),
   require('./description-colon'),
   require('./missing-file'),
+  require('./doc-links'),
+  require('./skill-name'),
   require('./skill-body-length'),
   require('./reference-contents'),
   require('./reference-unlinked'),

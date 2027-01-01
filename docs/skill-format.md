@@ -207,6 +207,8 @@ It exits 1 on any `FAIL`; warnings never fail the run. Rules:
 | `crlf-line-ending` | fail | a text file has a CRLF line ending |
 | `description-colon` | fail | an unquoted `description` contains `: ` |
 | `missing-file` | fail | a Markdown link or clearly bundled code-span path names a missing file inside the skill folder |
+| `doc-links` | fail | a relative link in `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `research/` or a `README.md` under `hooks/` or `scripts/` names a missing file, or a heading its Markdown target does not have; fixture folders, code spans and fenced examples are skipped |
+| `skill-name` | fail | a skill's frontmatter `name` is missing or differs from its folder name |
 | `skill-body-length` | warn | a `SKILL.md` body over 500 lines |
 | `reference-contents` | warn | a reference over 100 lines with no contents list |
 | `reference-unlinked` | warn | a reference not linked straight from `SKILL.md` (`NOTICE.md` excepted) |
@@ -259,6 +261,8 @@ The runner calls the check inside its own process, once per case, so a case cost
 - `node scripts/check/test/run.js --spawn` runs every case as a child process. Use it when a case passes one way and fails the other.
 
 The fixture runner also runs the `constraints` floor guard's contract cases, [`scripts/floor-guard/test/cases.js`](../scripts/floor-guard/test/cases.js), against real git repositories; `node scripts/floor-guard/test/run.js` runs them alone.
+
+Run `npm ci` before the fixture runner: it tests the release dry run, which needs the pinned release-please.
 
 ## Adding a rule
 

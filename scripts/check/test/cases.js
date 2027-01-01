@@ -79,6 +79,18 @@ module.exports = [
   { name: 'a reference linking a missing file fails', files: skill('skills/core/alpha', { body: 'Read [ref](REF.md).\n', files: { 'REF.md': '# Ref\n\nThen [more](sub/MORE.md).\n' } }), expect: ['fail missing-file skills/core/alpha/REF.md'] },
   { name: 'a link to an ignored file fails', files: tree(skill('skills/core/alpha', { body: 'Read [notes](NOTES.md).\n', files: { 'NOTES.md': '# n\n' } }), { '.gitignore': 'NOTES.md\n' }), expect: ['fail missing-file skills/core/alpha/SKILL.md'] },
   { name: 'URLs, anchors and code examples are not file names', files: skill('skills/core/alpha', { body: 'See [docs](https://example.com/x.md), [below](#below), `[x](MISSING.md)`.\n\n```md\n[x](ALSO-MISSING.md)\n```\n\n## below\n' }), expect: [] },
+  { name: 'a link quoted in a double-backtick code span is not a link', files: skill('skills/core/alpha', { body: 'Write ``[`x`](MISSING.md)``.\n' }), expect: [] },
+  ...['AGENTS.md', 'README.md', 'CLAUDE.md', 'docs/agents/a.md', 'research/a.md', 'hooks/guard/README.md', 'scripts/README.md'].map((file) => (
+    { name: 'a broken link in ' + file + ' fails', files: { [file]: 'See [x](missing.md).\n' }, expect: ['fail doc-links ' + file] })),
+  { name: 'a doc link to a missing heading fails, in the page and in another file', files: { 'docs/a.md': '# A\n\n[x](#gone), [y](b.md#gone)\n', 'docs/b.md': '# B\n\n```\n# gone\n```\n' }, expect: ['fail doc-links docs/a.md', 'fail doc-links docs/a.md'] },
+  { name: 'doc links to files, folders, headings and URLs pass', files: {
+    'docs/a.md': '# A\n\n[x](#two-words--more-c), [y](../docs/b.md#same-1), [z](#kept), [root](../), [dir](sub/), [code](sub/x.js#L9), [web](https://example.com/gone.md#x)\n\n## Two words & more: `C#`\n\n<a id="kept"></a>\n',
+    'docs/b.md': '## Same\n\n## Same\n', 'docs/sub/x.js': 'x\n' }, expect: [] },
+  { name: 'broken links in doc examples, fixtures and other files are not this rule', files: {
+    'docs/a.md': '`[x](gone.md)`\n\n```\n[x](gone.md)\n```\n', 'scripts/eval/fixture/project/README.md': '[x](gone.md)\n', 'scripts/notes.md': '[x](gone.md)\n' }, expect: [] },
+  { name: 'a skill name that differs from its folder fails', files: skill('skills/core/alpha', { fm: { name: ' beta' } }), expect: ['fail skill-name skills/core/alpha/SKILL.md'] },
+  { name: 'a skill with no name fails', files: skill('skills/core/alpha', { fm: { name: null } }), expect: ['fail skill-name skills/core/alpha/SKILL.md'] },
+  { name: 'a quoted skill name that matches its folder passes', files: skill('skills/core/alpha', { fm: { name: ' "alpha" # kept' } }), expect: [] },
   { name: 'a link leaving the skill folder is not this rule', files: skill('skills/core/alpha', { body: 'See [other](../beta/SKILL.md).\n' }), expect: [] },
 
   { name: 'a SKILL.md body over 500 lines warns', files: skill('skills/core/alpha', { body: lines(501) }), expect: ['warn skill-body-length skills/core/alpha/SKILL.md'] },

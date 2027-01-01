@@ -1,9 +1,6 @@
 # Out-of-Scope Knowledge Base
 
-The `.out-of-scope/` directory in a repo stores persistent records of rejected feature requests. It serves two purposes:
-
-1. **Institutional memory**: why a feature was rejected, so the reasoning isn't lost when the issue is closed
-2. **Deduplication**: when a new issue comes in that matches a prior rejection, the skill can surface the previous decision instead of re-litigating it
+The `.out-of-scope/` directory in a repo records each rejected feature request and why, so a similar request meets that decision instead of a new debate.
 
 - [Directory structure](#directory-structure)
 - [File format](#file-format)
@@ -79,9 +76,9 @@ During triage (Step 1: Gather context), read all files in `.out-of-scope/`. When
 
 - Check if the request matches an existing out-of-scope concept
 - Matching is by concept similarity, not keyword: "night theme" matches `dark-mode.md`
-- If there's a match, surface it to the maintainer: "This is similar to `.out-of-scope/dark-mode.md`. We rejected this before because [reason]. Do you still feel the same way?"
+- If there's a match, surface it to the owner: "This is similar to `.out-of-scope/dark-mode.md`. We rejected this before because [reason]. Do you still feel the same way?"
 
-The maintainer may:
+The owner may:
 
 - **Confirm**: the new issue gets added to the existing file's "Prior requests" list, then closed
 - **Reconsider**: the out-of-scope file gets deleted or updated, and the issue proceeds through normal triage
@@ -91,11 +88,11 @@ The maintainer may:
 
 Only when an **enhancement** (not a bug) is *rejected* as `wontfix`. This applies to enhancement PRs exactly as it does to issues: a rejected PR is recorded here so the same request doesn't return as fresh code.
 
-Do **not** write here when something is closed as `wontfix` because it's **already implemented**. That's a built feature, not a rejected one; recording it would poison the dedup checks with false rejections. Instead, the closing comment points to where the feature already lives.
+Do **not** write here when something is closed as `wontfix` because it's **already implemented**. Recording it would poison the dedup checks with false rejections. Instead, the closing comment points to where the feature already lives.
 
 The flow:
 
-1. Maintainer decides a feature request is out of scope
+1. The owner decides a feature request is out of scope
 2. Check if a matching `.out-of-scope/` file already exists
 3. If yes: append the new issue to the "Prior requests" list
 4. If no: create a new file with the concept name, decision, reason, and first prior request
@@ -104,7 +101,7 @@ The flow:
 
 ## Updating or removing out-of-scope files
 
-If the maintainer changes their mind about a previously rejected concept:
+If the owner changes their mind about a previously rejected concept:
 
 - Delete the `.out-of-scope/` file
 - The skill does not need to reopen old issues; they're historical records

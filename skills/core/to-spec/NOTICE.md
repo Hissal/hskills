@@ -8,7 +8,7 @@ This skill is copied from [mattpocock/skills](https://github.com/mattpocock/skil
 - Path: `skills/engineering/to-spec`
 - Pinned commit: `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`
 - Licence: MIT
-- Local changes: collection metadata and gates; project configuration and a pack-guide extension point; duplicate check; decisions, assumptions and optional sections; delegated fresh-context spec review; one confirmed playback before publishing; suggestions and parent-agent return
+- Local changes: collection metadata and gates; project configuration and a pack-guide extension point; duplicate check; one ready bar shared with the other issue writers; template reduced to the problem, the desired behavior in place of the user stories, dated findings, owner decisions, assumptions, agreed test seams and what is left open; delegated fresh-context spec review; one confirmed playback before publishing; a published spec amended when a later decision departs from it; suggestions and parent-agent return
 
 ## Licence
 

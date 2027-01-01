@@ -1,6 +1,46 @@
-## Load `writing-for-agents` before editing agent text
+# hskills
 
-**Before your first edit to a skill (anything under `skills/`), `AGENTS.md`, `CLAUDE.md` or any doc an agent reaches by a pointer, load the `writing-for-agents` skill.** When it is not installed, read this repo's copy, [`skills/core/writing-for-agents/SKILL.md`](skills/core/writing-for-agents/SKILL.md), and the references it points to for your case. This holds inside every workflow (`implement`, `full-stop`, `full-send`, review-fix rounds) even when the workflow never names it, and for a one-line edit too. Agents that skipped it grew skill text over review rounds and needed an extra trim round.
+A personal collection of agent skills, written for frontier models and used in many projects. The aim is an agent that decides well on its own, given as little skill text as that takes.
+
+**Read [`docs/principles.md`](docs/principles.md) before you create, edit, review or evaluate a skill, and before you add or change a doc here.** It says what earns a line and what to leave to the agent. Without it, skill text grows with every review round and new rules contradict what the owner has decided.
+
+**This repository is public.** Before a file, commit, issue, comment or pull request goes out, take out the names of private projects and repositories, their issue numbers and quotes, machine names, personal paths and addresses. Say "one of the owner's projects" instead.
+
+## Before editing agent text
+
+**Before your first edit to a skill (anything under `skills/`), `AGENTS.md`, `CLAUDE.md` or any doc an agent reaches by a pointer, load the `writing-for-agents` skill.** When it is not installed, read this repo's copy, [`skills/core/writing-for-agents/SKILL.md`](skills/core/writing-for-agents/SKILL.md), and the references it points to for your case. This holds for a one-line edit, and inside every workflow (`implement`, `full-stop`, `full-send`, review-fix rounds) even when the workflow never names it.
+
+## What to read
+
+| When you | Read |
+|---|---|
+| Add a skill, or change its frontmatter, references, requirements or folder | [Skill format](docs/skill-format.md) |
+| Write or move a pack skill, or make a core skill ask the packs for something | [Core extension points](docs/agents/core-extension-points.md) |
+| Evaluate or trim a skill, when the owner asks for it | [`skill-eval`](.claude/skills/skill-eval/SKILL.md), which Claude Code lists as `/skill-eval`; it is not part of the collection |
+| Run an eval by hand | [Behavioural evals](docs/behavioural-evals.md), or [Trigger evals](docs/trigger-evals.md) for whether a skill fires |
+| Change the shared stop template, a harness pin or an eval model | [The required missing-requirement case](docs/behavioural-evals/missing-requirement.md), which you then rerun |
+| Change the collection check or a generator | [Skill format](docs/skill-format.md#the-collection-check) |
+| Change a hook | [Hook house style](docs/agents/hook-house-style.md) |
+| Copy a skill in, or take its source's update | [Vendoring and intake runbook](docs/vendoring.md) |
+| Write a research note | [Research area rules](docs/agents/research-rules.md) |
+| Name a commit, branch, issue or pull request, merge a release, or add a plugin manifest | [Release maintenance](docs/releases.md) |
+| Change which skills core or a pack holds | [Generated plugin lists](docs/skill-format.md#generated-plugin-lists) |
+
+Research notes, evidence and handoffs record what was found or proposed at the time. Nothing in them is a rule, and much of it has since been decided otherwise.
+
+## Before every push
+
+Run `npm ci` once in a fresh checkout. Then all three must pass locally, rather than CI catching their failures:
+
+```sh
+node scripts/check/check.js
+node scripts/check/test/run.js
+uv run scripts/security-scan/scan.py --base origin/main
+```
+
+When you change a script that has tests of its own, they must pass too: `node scripts/gates/test/run.js` for the gate writer, `node scripts/vendor/test/run.js` for `scripts/vendor/`, `node scripts/security-scan/test/run.js` for the scan, `python3 scripts/risk-floor/test/run.py` for `pr`'s risk floor, and `node scripts/eval/test/run.js` for `scripts/eval/`, which CI does not run.
+
+For a PR stack, run the three once before the push, on the top head, with the scan against `origin/main`. CI then checks each PR that is not a draft, and a PR claims no check result for a new head until its CI passes there.
 
 ## Agent skills
 
@@ -10,7 +50,7 @@ Issues are tracked in GitHub Issues on `Hissal/hskills` via the `gh` CLI. See `d
 
 ### Triage labels
 
-Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+Default vocabulary, plus `agent-autofiled`. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
@@ -19,18 +59,3 @@ Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain
 ### Style guide
 
 When writing or reviewing code, read the coding guidance in [`skills/core/setup-project/code-comments.md`](skills/core/setup-project/code-comments.md). The sample projects under `scripts/eval/behaviour/fixture/` are test data, which it does not cover.
-
-### Evaluating a skill
-
-To evaluate or trim a skill when the user asks for it, follow [`.claude/skills/skill-eval/SKILL.md`](.claude/skills/skill-eval/SKILL.md). Claude Code lists it as `/skill-eval`; it belongs to this repository and is not part of the collection.
-
-### Collection maintenance
-
-Skill folders, frontmatter, references and the collection check: [Skill format](docs/skill-format.md). Run `node scripts/check/check.js`, `node scripts/check/test/run.js` and the security scan, `uv run scripts/security-scan/scan.py --base origin/main`, locally before every push; all three must pass there, rather than CI catching their failures. For a PR stack, run the three once before the push, on the top head, with the scan against `origin/main`; each PR's own CI then checks its head, and a PR claims no check result for a new head until its CI passes there. After changing the gate writer, also run `node scripts/gates/test/run.js`. Run `npm ci` once first: the fixture runner needs the release-please it installs.
-Hook structure, failure policy and verification: [Hook house style](docs/agents/hook-house-style.md).
-Research notes, citations and source ledgers: [Research area rules](docs/agents/research-rules.md).
-Trigger and behavioural evals: [Trigger evals](docs/trigger-evals.md), [Behavioural evals](docs/behavioural-evals.md), [the required missing-requirement case](docs/behavioural-evals/missing-requirement.md).
-Vendoring scripts (`scripts/vendor/`): run `node scripts/vendor/test/run.js` after changing them; it must pass.
-Copying a skill in from a source, or taking a source's update: [Vendoring and intake runbook](docs/vendoring.md).
-
-Releases, commit scopes, plugin membership/version changes and adding manifests: [Release maintenance](docs/releases.md).

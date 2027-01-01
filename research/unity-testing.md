@@ -1,6 +1,8 @@
 # Research: Unity Test Framework (Unity 6)
 
-Status: historical evidence for the Unity pack, not a collection decision. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references.
+**Read and run:** Unity 6000.3 docs and a probe on 6000.3.20f1 with Test Framework 1.6.0 on 2026-09-23; 6000.6.2f1 with Test Framework 1.8.0 on 2026-09-25. Windows.
+
+Status: evidence behind the Unity pack; the skills hold the rules. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references.
 
 Ticket: [#3](https://github.com/Hissal/mattpocock-skills-unity/issues/3), part of [#1](https://github.com/Hissal/mattpocock-skills-unity/issues/1). Feeds the `unity-testing` skill and the Unity adaptation of the TDD skill.
 

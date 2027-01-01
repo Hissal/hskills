@@ -1,6 +1,8 @@
 # Research: merging Unity assets
 
-Status: historical evidence for the Unity pack, not a collection decision. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references. Bare `#N` issue numbers refer to the tracker of the repo this note was written in. GitHub links were pinned afterwards, to the last commit on or before the note's date (2026-09-23), not recorded at reading time.
+**Read and run:** Unity 6000.3 docs and UnityYAMLMerge from 6000.3.20f1 on 2026-09-23; Editor 6000.6.2f1 with Git 2.55.0 on 2026-09-25. Windows.
+
+Status: evidence behind the Unity pack; the skills hold the rules. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references. Bare `#N` issue numbers refer to the tracker of the repo this note was written in. GitHub links were pinned afterwards, to the last commit on or before the note's date (2026-09-23), not recorded at reading time.
 
 Ticket: [#6](https://github.com/Hissal/mattpocock-skills-unity/issues/6), part of #1. Feeds `unity-serialization`'s `MERGING.md`. It first fed the Unity delta of the `resolving-merge-conflicts` skill, removed with upstream's v1.3.0 ([#76](https://github.com/Hissal/mattpocock-skills-unity/issues/76)).
 

@@ -1,6 +1,8 @@
 # Research: Unity assemblies and compilation
 
-Status: historical evidence for the Unity pack, not a collection decision. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references. Bare `#N` issue numbers refer to the tracker of the repo this note was written in. GitHub links were pinned afterwards, to the last commit on or before the note's date (2026-09-23), not recorded at reading time.
+**Read and run:** Unity 6000.0 and 6000.6 docs on 2026-09-23; Editor 6000.6.2f1 on 2026-09-24 and 2026-09-25; lifecycle order again on 2026-11-03 with 6000.3.20f1, 6000.5.11f1, 6000.6.5f1 and 6000.7.0b2. Windows, Mono.
+
+Status: evidence behind the Unity pack; the skills hold the rules. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references. Bare `#N` issue numbers refer to the tracker of the repo this note was written in. GitHub links were pinned afterwards, to the last commit on or before the note's date (2026-09-23), not recorded at reading time.
 
 Ticket: [#5](https://github.com/Hissal/mattpocock-skills-unity/issues/5), part of #1. Feeds the planned `unity-assemblies` skill.
 

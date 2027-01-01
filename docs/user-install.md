@@ -143,9 +143,6 @@ The installer does not change either setting.
 
 ## Isolated verification
 
-To reproduce native Windows acceptance or run its remaining cases, follow the
-[Windows agent handoff](handoffs/windows-install-acceptance.md).
-
 `--home DIR` changes the record home and default skill roots; `--source DIR`
 selects a fixture checkout; `--claude-root DIR` and `--agents-root DIR`
 override the two destination directories. All overrides are absolute-resolved.
@@ -155,36 +152,35 @@ The table-driven CLI cases run with real temporary directories through
 exercise ownership, reconciliation, no-change reruns and doctor failures.
 Outside Windows, the harness's host CLI doubles need `python3` on `PATH`.
 
-Native Windows hosts read installed bodies and references through real directory
-symlinks and installer-created junctions in all 12 matrix cells. Junction creation
-used fixture-injected permission refusal; actual OS refusal remains unrun. Read
-[Windows link evidence](evidence/windows-install-2026-10-31.md#cross-scope-link-matrix-127-116)
-for the matrix, ambient skill context and reproduction limits.
+Checked on 2026-10-31 on Windows 11 with Claude Code 2.1.314 and Codex 0.166.0:
+both read installed skill bodies and references through directory symlinks and
+through the installer's junctions. The refusal that leads to a junction was
+injected; a real refusal by Windows was not tested.
 
 ## OpenCode verification
 
-OpenCode v2.2.3 on Linux with `opencode-go/claude-haiku-5-5` verifies
-one registered fixture through either one or both compatibility links, zero skill
-loads across 13 gated requests, and successful explicit and ungated body loads.
-The evidence runner activates location plugins before querying the skill registry;
-a fresh standalone skill listing alone can return an unactivated empty registry.
-Claude steering fallback is unsupported in V2. Native project and global
-`AGENTS.md` steering passed separate controls. See
-[OpenCode verification](../research/opencode-install-125.md).
+Checked on 2026-10-31 on Linux with OpenCode v2.2.3: a skill linked into both
+`~/.claude/skills` and `~/.agents/skills` is listed once, a user-invoked skill
+stayed unloaded until a request named it, and a model-invoked one loaded. OpenCode
+V2 reads `AGENTS.md` and has no fallback to `CLAUDE.md`.
 
-## Cross-scope build evidence
+To repeat the listing on a fresh standalone server, call `/api/agent` before
+`/api/skill`: the first call activates the plugins that find skills, and without
+it the list comes back empty.
 
-When verifying duplicate selection, mixed-scope requirements or Windows links,
-use the [#127 evidence and reproduction fixture](evidence/issue-127-cross-scope.md).
-Installer/doctor success alone establishes no effective harness selection.
+## Which copy a harness uses
+
+A passing install and doctor do not show which copy of a skill a harness picks.
+Check it in a real session by the path the skill body was read from. What each
+harness did with the same skill at two scopes is under
+[Scopes and harnesses](project-install.md#scopes-and-harnesses).
 
 ## Command guard and recovery
 
 The same entry point delegates to the guard installer with the selected
 `--home`; it never falls back to the real home for guard files or probe state.
 Claude is installed by default; Codex and OpenCode are installed when their
-configuration directories exist under that home. For plugin delivery evidence and migration status, read
-[guard plugin delivery](../research/guard-plugin-install.md).
+configuration directories exist under that home.
 
 | Harness | Delivery | Registration | Doctor |
 | --- | --- | --- | --- |
@@ -218,15 +214,19 @@ After uninstall there is no guard protection. Removal approves no individual
 command. Agents must report failures, not disable or bypass the guard.
 
 Automated temporary-home CLI tests cover installation, doctor and uninstall.
-For actual Claude/Codex adapter invocation and installed OpenCode validation on
-Linux, read [live hook evidence](../research/live-hooks-120.md);
-for Claude plugin sessions and the Codex trust barrier, read
-[live plugin evidence](../research/live-plugins-121.md). For native Windows
-Claude/Codex plugin events and the trusted reinstall and uninstall cycles, read
-[Windows guard acceptance](evidence/windows-guard-followup.md). Both were recorded
-when the installer registered a frozen copy of the guard, so their checkout
-branch-switch results no longer describe it.
-OpenCode host acceptance on Windows remains unrun.
+In live sessions on 2026-10-30 and 2026-10-31 the guard blocked and allowed the
+right commands, a project rule included, on Linux in Claude Code 2.1.314, Codex
+0.166.0 and OpenCode v2.2.3, and on Windows 11 in the same Claude Code and Codex
+versions. OpenCode on Windows and every harness on macOS are untested. The
+Claude Code and Codex plugin runs used a frozen copy of the guard, from before the
+plugin followed the checkout.
+
+`scripts/install/evidence/live-plugins-windows.js` drives such a run on Windows.
+`setup` makes a disposable home and prints its path, which the steps `hooks-list`,
+`claude`, `codex`, `doctor` and `uninstall` then take. `claude` and `codex` spend
+model usage, and Codex needs a human to trust the hooks first. Both steps also
+remove the guard from its source between turns, to show that a frozen copy still
+blocked; do not expect that result now.
 
 ## Register the guard plugin
 
@@ -283,8 +283,7 @@ trust is unresolved; review Codex `/hooks` yourself. Uninstall preserves validat
 hook-state tables, so Codex may reuse existing approval for matching hook content
 on reinstall. Doctor reads the current host-reported state; the installer grants
 no new approval. Direct adapter probes
-establish adapter behavior; live host acceptance evidence is recorded separately
-in [the plugin investigation](../research/live-plugins-121.md).
+show what the adapter answers, not that the host calls it.
 
 ## Whole-list skill plugins
 
@@ -321,5 +320,6 @@ review and add `Read(<absolute-cache-root>/**)` for each installed plugin as
 needed. For linked folder skills, cover both the link and its source target.
 Keep permission grants under human control; the generator writes none.
 
-The fixture runtime evidence and platform limits are in
-[plugin generation verification](../research/plugin-generation-124.md).
+Checked on 2026-10-30 on Linux with Claude Code 2.1.314 and Codex 0.166.0: a pack
+skill loaded the core skill it requires, and that skill's reference, from two
+separately installed plugins. Windows and macOS are untested.

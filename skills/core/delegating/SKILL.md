@@ -36,7 +36,9 @@ Whenever agents would run at the same time, decide what can safely run together.
 
 Resolve selection before transport, so the native tool's model list never quietly narrows the choice.
 
-Explicit instructions win over the personal delegation policy for whatever they name; the policy then decides the rest. Read the policy at `~/.config/hskills/delegation.json`:
+**A share of your own job is not a new role.** When you split the job you were given, each agent that does a part of it runs on your own model and harness, at your own effort, and the policy is not read for it: you were chosen for that job. The policy picks agents for a different job: a reviewer for work you or your agents wrote, an implementer when you only coordinate, a helper's errand. So agents that divide a review of someone else's work are shares, though each is a reviewer. Explicit instructions, and a calling skill that asks for diversity, still win.
+
+For every other agent, explicit instructions win over the personal delegation policy for whatever they name; the policy then decides the rest. Read the policy at `~/.config/hskills/delegation.json`:
 
 - **No file**: select automatically. That is normal, so suggest nothing.
 - **A file**: check it against the [policy schema](references/policy.schema.json), then select each agent's choice by matching, order or pool, effort and fallback as the [policy guide](references/POLICY.md) says. Its selector examples ([ordered](references/policy-examples/ordered.json), [pool](references/policy-examples/pool.json), [workflow override](references/policy-examples/workflow-override.json)) are illustrations, never assignments. A rule whose choices are exhausted asks before going outside its list unless the policy sets `autoFallback`; unattended, the blocked dispatch is preserved and reported.
@@ -121,7 +123,7 @@ For example: `implementer: Claude Opus 5.5 on Claude Code, high effort, via a T3
 
 - **Model and effort** are the ones that actually ran, read from the run's own record. Name the model as people say it, not its ID.
 - **Transport** is the host tool in plain words ("a T3 thread", "a Claude Code subagent") or the CLI command. Leave out tool parameters and mode names such as `existing_worktree`.
-- **Why this choice** is the shortest true source: `you asked`, `policy <rule, e.g. rules[1]>`, or `automatic: <no policy | no matching rule>`.
+- **Why this choice** is the shortest true source: `you asked`, `a share of my own job`, `policy <rule, e.g. rules[1]>`, or `automatic: <no policy | no matching rule>`.
 
 Add a `Note:` sentence under an agent's line only when something differs from what the reader would expect: the model or effort that ran differs from the one requested or from the policy's default, it could not be confirmed, a choice fell back or went outside the policy's list, diversity was asked for and reused or lost, or the caller left out a hint you decided. Say the difference and its cause in one sentence. When nothing differs, the line stands alone: never report what went as expected, such as diversity nobody asked for or a confirmation that matched.
 

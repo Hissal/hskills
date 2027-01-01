@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "rules": [
+    { "role": ["reviewer"], "order": [{ "harness": "codex", "family": "sol" }] },
+    { "role": ["helper"], "order": [{ "harness": "claude-code", "family": "haiku" }] }
+  ]
+}

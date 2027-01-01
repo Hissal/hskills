@@ -1,6 +1,6 @@
 {
   "observedDate": "2026-10-31",
-  "method": "Read-only Claude Opus 5.5 delegate on ChadGamer; transcribed from its completion report, not a raw config or hash capture",
+  "method": "Read-only Claude Opus 5.5 delegate on a Windows machine; transcribed from its completion report, not a raw config or hash capture",
   "source": "C:\\Users\\<user>\\AppData\\Local\\Temp\\plugin-live-win-AN63RN\\home\\.codex\\config.toml",
   "versionSource": "Original Windows report: Codex 0.166.0; version command not rerun",
   "file": { "bytes": 932, "bom": false, "lf": 25, "crlf": 0, "terminalNewline": true },

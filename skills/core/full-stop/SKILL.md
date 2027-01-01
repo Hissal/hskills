@@ -32,7 +32,7 @@ Then read the [delivery procedure](references/DELIVERY.md): branch authority, sc
 
 ## Authority this invocation adds
 
-- **Unattended.** This is an explicitly invoked autonomous flow. Resolve implementation judgement calls, review findings among them, under the procedure's authority, and record each consequential one (the choice, its reason, the cost if wrong) for the handoff. The procedure's stop conditions are the only reasons to ask.
+- **Unattended.** This is an explicitly invoked autonomous flow. The procedure's stop conditions are the only reasons to ask, review findings included; decide the rest and record it for the handoff as they say.
 - **Testing.** Use the test methods the proof needs (running the app, browser automation, computer use, screenshots) without asking, even where a project file says to ask first. Rules on how to test still apply. Never production, data deletion, or a harness approval prompt.
 - **Agents.** Choose any helper agent's model, harness and effort through `delegating`.
 
@@ -49,10 +49,10 @@ Unwatch the PR, fetch the base, and read the live PR: head, base, checks, review
 Report every slot:
 
 - **PR**: the link, the final head SHA, and that it is open and unmerged.
-- **Verdict**: **ready** (the done bar holds and nothing waits); **waiting on human approval** (only a required approval remains: name it, confirmed as the real blocker); or **blocked** (what prevents readiness, what you tried, what is needed).
+- **Verdict**: **ready** (the done bar holds; name each check only a human can make); **waiting on human approval** (only a required approval remains: name it, confirmed as the real blocker); or **blocked** (what prevents readiness, what you tried, what is needed).
 - **Proof**: how the change and each fix were proved.
 - **Process calls**: each process call the delivery procedure names, as made, skipped or failed, with the reason for each skip or failure (a review that stopped or left missing coverage failed).
 - **Reviewer outcome**: each finding fixed or disposed of, with the reason.
-- **Decisions**: each consequential assumption and choice, with its reason and the cost if wrong, merge-guard changes included.
+- **Decisions**: each consequential assumption and choice, with its reason, the alternatives and the cost if wrong, and each owner decision you would have made differently, merge-guard changes included.
 - **Follow-ups**: what you recorded and left out, with the reason.
 - **Remaining risks**: what the proof does not cover.

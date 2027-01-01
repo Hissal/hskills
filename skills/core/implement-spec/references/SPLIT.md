@@ -1,6 +1,6 @@
 # Splitting into a stack
 
-When the tickets carry PR groups, the verified integration branch is delivered as a stack of PRs, one per group. This is that split: when it runs, how the branch is replayed, how the split is checked and how the stack opens. How a stack is stored, pushed and linked into the host's stack is `pr`'s stack reference; follow it there. Which tickets and spec each PR links is [Linking](#linking) here.
+When the tickets carry PR groups, the verified integration branch is delivered as a stack of PRs, one per group. How a stack is stored, pushed and linked into the host's stack is `pr`'s stack reference; follow it there.
 
 The run ends at the report. Waiting on the stack's PRs, watching them and tending them belong to the owner or a tending workflow, never to this run.
 
@@ -34,7 +34,7 @@ On a tree mismatch or a failing boundary, a fresh merger retries the split once,
 
 Before the first push, check that no group branch already exists on the remote (`git ls-remote --heads <remote> <branch>` prints nothing); one that does is a name collision, so rename that group's branch and check again, never adopting the remote one. On this first push every group branch is recorded as absent, by `pr`'s stack reference, whatever a later fetch shows, and none is reset to a remote SHA. Then push the group branches, open one draft PR per group, bottom first, and link them into the host's stack where it has one, all by `pr`'s stack reference. Write each body through `pr`, with its links set by [Linking](#linking). What steps 7 and 9 left for a **Not done** line goes on the PR of the lowest group whose tickets touched the files it concerns, or on the top PR.
 
-Step 9 then handles each PR as its Draft PR, for its own group's tickets: once every criterion of those tickets is verified, mark that PR ready for review; otherwise it stays a draft with what stays open on its **Not done** line. Where the tracker does not close work through PRs, also resolve tickets and the spec the tracker's way, as step 9's No PR path does.
+Step 9 then handles each PR as its Draft PR, for its own group's tickets: ready or draft by the criteria of those tickets. Where the tracker does not close work through PRs, also resolve tickets and the spec the tracker's way, as step 9's No PR path does.
 
 With no forge remote that takes PRs, build the branches locally and open nothing; the report names the branches in order.
 

@@ -33,7 +33,7 @@ Then read the [delivery procedure](references/DELIVERY.md): branch authority, sc
 ## Authority this invocation adds
 
 - **Merge.** Invoking this skill is the owner's authorization to merge this run's PR. Never ask for it again. Authorization is not readiness: the [merge](#merge) happens only when its gate holds.
-- **Unattended.** This is an explicitly invoked autonomous flow. Resolve implementation judgement calls, review findings among them, under the procedure's authority, and record each consequential one (the choice, its reason, the cost if wrong) for the handoff. The procedure's stop conditions are the only reasons to ask.
+- **Unattended.** This is an explicitly invoked autonomous flow. The procedure's stop conditions are the only reasons to ask, review findings included; decide the rest and record it for the handoff as they say.
 - **Testing.** Use the test methods the proof needs (running the app, browser automation, computer use, screenshots) without asking, even where a project file says to ask first. Rules on how to test still apply. Never production, data deletion, or a harness approval prompt.
 - **Agents.** Choose any helper agent's model, harness and effort through `delegating`.
 
@@ -67,6 +67,6 @@ Report every slot:
 - **Proof**: how the change and each fix were proved.
 - **Process calls**: each process call the delivery procedure names, as made, skipped or failed, with the reason for each skip or failure (a review that stopped or left missing coverage failed).
 - **Reviewer outcome**: each finding fixed or disposed of, with the reason.
-- **Decisions**: each consequential assumption and choice, with its reason and the cost if wrong.
+- **Decisions**: each consequential assumption and choice, with its reason, the alternatives and the cost if wrong, and each owner decision you would have made differently.
 - **Follow-ups**: what you recorded and left out, with the reason.
 - **Remaining risks**: what the proof does not cover.

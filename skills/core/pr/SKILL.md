@@ -232,7 +232,7 @@ Where you cannot dispatch a subagent, score it yourself by the brief and end the
 
 ### Not done
 
-One optional line: what was left out or left unfixed, evidence gaps included, each entry naming what it needs from a human. Leave it out when there is nothing to say. `implement-spec`, `verifying` and `receiving-review` write into it when running unattended, so when you update the body, keep each entry until evidence already gathered settles it.
+One optional line: what was left out or left unfixed, evidence gaps included, each entry naming what it needs from a human. Leave it out when there is nothing to say. Other skills write into it too, so when you update the body, keep each entry until evidence already gathered settles it.
 
 ### Issue links
 

@@ -16,13 +16,11 @@ The goal is the entire spec implemented on a single **integration branch**, deli
 
 The tickets are not a list of steps. They are a **task graph** with blocking relationships between them. This means there is always a **frontier** of tickets which are ready to be grabbed.
 
-Ask the project's listed pack guides for running work in parallel worktrees, and use the answer when you create worktrees; when none answers, carry on silently.
-
 Remove each worktree with `git worktree remove`, keeping its branch, as soon as no agent will work in it again: a ticket's once it merges or goes to the report, step 7's once its fixes merge, a split boundary's once its checks return. A ticket in a fix round keeps its worktree. Each worktree is a full checkout, so a run that holds them all to the end can fill the disk.
 
 Start every subagent with a fresh context window.
 
-The calls below to `research`, `testing`, `verifying`, `code-review`, `receiving-review` and `pr` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
+The skills called below are process calls, not requirements: when one is not installed, say so once and do its part as the step describes.
 
 Before dispatching any subagent, consult `delegating`; when `delegating` is not installed, dispatch with the host's own subagent tool, honouring anything the user stated about model, harness or effort. The brief, the return, the dispatch summary and the rules for reading a report live there. This workflow's roles:
 
@@ -31,32 +29,42 @@ Before dispatching any subagent, consult `delegating`; when `delegating` is not 
 - **Diff-check reviewer subagents**: one per completed implementer run, in that ticket's worktree. Role: reviewer, starting no agents. Difficulty is the ticket's.
 - **Merger subagent**: one merge at a time, after the work it merges is checked: step 5's **merge** route, or step 7's `verifying` check.
 
-Communication to and from subagents should be sparse. Communicate primarily through **context pointers**: to the spec, tickets, research notes, and previous commits. Don't duplicate information already available via pointers.
+A brief must stand alone, and **context pointers** keep it sparse: to the spec, tickets, research notes, and previous commits. Don't duplicate information already available via pointers.
 
-**Implementer subagents** should be run in the background where possible for maximum concurrency.
+## Decisions
+
+An implementer cannot reach the owner, so it settles what its ticket leaves open and holds the rest:
+
+- **Check the ticket against the code.** What it says about the cause, the fix and the size of the change are guesses. When the cause lies elsewhere, build the fix the cause needs and report the difference. Stop only when the outcome the ticket asks for no longer makes sense.
+- **Left open, which fix to take included**: build the option you judge best, whatever its size, and report the choice with the alternatives.
+- **Hold** a choice that cannot be undone once it takes effect, and an owner decision you truly think is wrong. Leave out everything that depends on it, build the rest, and return the question with the option you recommend and the reason.
+- **An owner decision you would only have made differently**: build it as given, and report the option you prefer.
+
+The same rules bind your own choices. Put each held question to the owner when it comes back; one left without an answer opens the report.
 
 ## Steps
 
-1. Read the spec, and from each ticket its blocking relationships, PR group and acceptance criteria, to understand the task graph. Keep only the spec, the task graph, each ticket's PR group and its acceptance criteria in your context; reach a ticket's body by its pointer when a step needs it, as implementers do.
+1. Read the spec, and from each ticket its blocking relationships, PR group and acceptance criteria, to understand the task graph. Keep only those in your context; reach a ticket's body by its pointer when a step needs it.
 
-2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. Where a ticket needs facts from outside sources, it may call the Skill tool with `research`; its brief names its role, researcher, so `research` does the reading in that subagent instead of starting another. This lets **implementer subagents** focus on implementation rather than exploration.
+2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. Where a ticket needs facts from outside sources, it may call the Skill tool with `research`; its brief names its role, researcher, so `research` does the reading in that subagent instead of starting another.
 
 3. Create the integration branch. When the tickets carry PR groups (their **PR group** field, a position and name or `none`), open no PR here: the groups are the request for PRs, and step 9 splits the verified branch into a stack of them. Otherwise, if the issue tracker closes work through PRs, or the user asks for one, open a draft PR after the first merge in step 5 (a branch with no commits ahead of the default branch can't open one). Write its body through `pr`, whose issue links set each ticket and the spec to `Closes` or `Refs` by the state of its work on every update.
 
 4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Its brief points at the spec, the ticket, the exploration notes and the integration branch, and carries:
+   - the rules under [Decisions](#decisions), in place of the brief's default `Unattended` line;
    - the project-guidance pointer: load the coding guidance and tooling configuration the project's instructions point to before coding; tooling configuration wins, and a conflict between them is reported;
-   - "Ask the project's listed pack guides for running work in parallel worktrees; when none answers, carry on silently."
+   - "Ask the project's listed pack guides for running work in parallel worktrees; when none answers, carry on silently." Ask the same yourself before you create worktrees;
    - which checks it runs, by the cost tiers in the project's check commands in project configuration: the `edit loop` checks and the checks its ticket names, while building and again after merging the tip, except a `task end` check whose result other tickets' merges can change, which waits for step 7. With no cost tiers configured, nothing waits. A ticket whose criteria are all such waiting checks gets no implementer and no merge: its work is step 7's pass on the integration branch, in the run that merges the last ticket it covers. Until then it stays open.
 
    Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
-   - builds the ticket, calling the Skill tool with `testing` for its tests;
+   - checks the ticket against the code, then builds it, calling the Skill tool with `testing` for its tests;
    - merges the integration branch tip into its own branch before reporting done;
    - returns a **run record** for each check's last run: the command, the commit it ran on and whether the tree was clean, the exit code, and the run's whole output saved to a file outside the repo.
 
-5. Once an **implementer subagent** completes, its report is a claim. One that returned blocked or needs more scope gets no diff check: its ticket is not merged and goes in the report.
+5. Once an **implementer subagent** completes, its report is a claim. One that returned needs more scope, or blocked with nothing built, gets no diff check: its ticket is not merged and goes in the report. One that built all but what it holds for the owner goes on as completed: the rest merges, the held criteria go in the report, and the ticket stays open.
 
-   For every other completed ticket, start a **diff-check reviewer**. Its brief points at the spec, the ticket, and the ticket's worktree and branch. It carries the ticket's checks from step 4, each with the implementer's run record, and names the criteria that wait for step 7 or for a human, which the reviewer marks `unvalidated` with that reason. Tell it that a run record on the branch's head, with a clean tree, stands for its own run of that check: it reads the saved output itself, not the implementer's account of it, and reports a criterion that output backs as `verified`, naming the run as the implementer's. It runs a check in the ticket's worktree only when no such record covers it, or when the saved output cannot show what a criterion needs; step 8 runs the project's checks again on the merged tree. The reviewer reads the branch's diff from its merge base with the integration branch (`git diff <integration>...<branch>`) and checks each acceptance criterion through `verifying`, in the use the ticket describes: a criterion that holds there and fails only in a rarer case is verified, and the rarer case is a gap. Tell it to report every gap now, because a re-check covers only the fix. Its Return is `delegating`'s, with these lines added:
+   For every other completed ticket, start a **diff-check reviewer**. Its brief points at the spec, the ticket, and the ticket's worktree and branch. It carries the ticket's checks from step 4, each with the implementer's run record, and names the criteria that wait for step 7, for a human or on a held decision, which the reviewer marks `unvalidated` with that reason. Tell it that a run record on the branch's head, with a clean tree, stands for its own run of that check: it reads the saved output itself, not the implementer's account of it, and reports a criterion that output backs as `verified`, naming the run as the implementer's. It runs a check in the ticket's worktree only when no such record covers it, or when the saved output cannot show what a criterion needs; step 8 runs the project's checks again on the merged tree. The reviewer reads the branch's diff from its merge base with the integration branch (`git diff <integration>...<branch>`) and checks each acceptance criterion through `verifying`, in the use the ticket describes: a criterion that holds there and fails only in a rarer case is verified, and the rarer case is a gap. Tell it to report every gap now, because a re-check covers only the fix. Its Return is `delegating`'s, with these lines added:
 
    ```md
    Verdict: merge | fix | needs decision
@@ -67,29 +75,29 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
    You read the reviewer's return, not the diff: its quoted diff lines and run output are the real-diff check `delegating` and `verifying` ask of you. Check the return's shape and evidence per `delegating`; a reviewer that returns blocked sends the ticket to the report with its blocker.
 
-   **The verdict is the reviewer's claim; the route is your decision.** Before any gap starts work, call the Skill tool with `receiving-review` on the gaps to judge them, opening the code a gap cites where judging needs it. You may overrule the verdict either way. Weigh what the user sees: a flaw too brief or slight to matter to them is a nit, even where a criterion read to the letter covers it, and a criterion short only of a nit counts as verified in every later step, with the nit named. Any other criterion that fails in the use the ticket describes is a blocker. Where a blocker or should-fix has several reasonable fixes, take the narrowest and report the choice. Then route:
-   - **merge**: no blocker or should-fix is left, and every criterion is verified except those that wait for step 7 or for a human. Merge the ticket into the integration branch with a **merger subagent**, then update the PR body through `pr` when a PR exists. When the tickets carry PR groups, the merge is always a merge commit (`git merge --no-ff`), never a fast-forward, with a message naming the ticket (`Merge #<ticket>: <title>`): the split replays each ticket from its merge commit, found by that name. Nits left over are **carried** to step 7, where they may ride along with its other fixes.
+   **The verdict is the reviewer's claim; the route is your decision.** Before any gap starts work, call the Skill tool with `receiving-review` on the gaps to judge them, opening the code a gap cites where judging needs it. Weigh what the user sees: a flaw too brief or slight to matter to them is a nit, even where a criterion read to the letter covers it, and a criterion short only of a nit counts as verified in every later step, with the nit named. Any other criterion that fails in the use the ticket describes is a blocker. Where a blocker or should-fix has several reasonable fixes, take the one you judge best and report the choice. Then route:
+   - **merge**: no blocker or should-fix is left, and every criterion is verified except those that wait for step 7, for a human or on a held decision. Merge the ticket into the integration branch with a **merger subagent**, then update the PR body through `pr` when a PR exists. When the tickets carry PR groups, the merge is always a merge commit (`git merge --no-ff`), never a fast-forward, with a message naming the ticket (`Merge #<ticket>: <title>`): the split replays each ticket from its merge commit, found by that name. Nits left over are **carried** to step 7, where they may ride along with its other fixes.
    - **fix**: a blocker or should-fix is left. Read [FIX-ROUNDS.md](references/FIX-ROUNDS.md) before starting a round: what a round and its re-check cover, when to rethink instead of patching again, and when the rounds end. Skip it and the rounds reopen checked code and patch a failing approach.
    - **needs decision**: a criterion that is wrong, contradicts the spec, or can't be checked as written. The ticket is not merged and goes in the report with the reason.
 
-   A ticket that is not merged, including one still in a fix round, stays open, and the tickets it blocks stay off the frontier.
+   A ticket that is not merged, including one still in a fix round, stays open. The tickets that an open ticket blocks stay off the frontier.
 
-6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
+6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets, in the background where possible.
 
-7. Once no more tickets will merge in this run (every ticket is complete, or the rest are blocked, twice-failed, out of fix rounds, awaiting a decision or left for later), check the integration branch tip once through `verifying` with the `task end` checks that waited from step 4. Then call the Skill tool with `code-review` on the integration branch. Call the Skill tool with `receiving-review` on its findings and the gaps step 5 carried here, except those carried as settled, which are not fixed: each is judged before anything changes, and judgement calls are batched to the owner or parked on the PR's **Not done** line under its authority rules. Give the fixes it settles on, and that pass's failures, to a single fresh **implementer subagent**, check each fix through `verifying`, then merge with the **merger subagent**. An unfixed finding or carried gap, or a check still failing, goes on the **Not done** line; open no ticket for it. Nothing here runs `/second-opinion`.
+7. Once no more tickets will merge in this run, check the integration branch tip once through `verifying` with the `task end` checks that waited from step 4. Then call the Skill tool with `code-review` on the integration branch. Skip that review only when nothing can behave differently, and say so in the report; text an agent follows counts as behaviour. Call the Skill tool with `receiving-review` on its findings and the gaps step 5 carried here, except those carried as settled, which are not fixed: each is judged before anything changes. Give the fixes it settles on, and that pass's failures, to a single fresh **implementer subagent**, check each fix through `verifying`, then merge with the **merger subagent**. An unfixed finding or carried gap, or a check still failing, goes on the **Not done** line; open no ticket for it. Nothing here runs `/second-opinion`.
 
-8. Check the integration branch tip through `verifying`: the project's checks, and every acceptance criterion of every ticket against the diff or a run, each with its status word. This comes before marking anything ready or reporting.
+8. Check the integration branch tip through `verifying`: the project's checks, and every acceptance criterion of every ticket against the diff or a run, each with its status word.
 
 9. Close the work. First finish every open item an agent can do: a blocked ticket a fresh implementer can retry, a failing criterion, a criterion check an agent can run, a blocker or should-fix finding not yet tried, each through steps 4 to 8. Each item gets one retry, and a ticket step 5 reported after its fix rounds has had its retries, as has a gap carried as settled; one that fails its retry, or has had its retries, needs the owner, with what failed. What stays open is only what needs the owner: a decision, access or authority the agents lack, a check only a human can make, or a twice-failed item.
 
    When the tickets carry PR groups, split the branch into a stack now, before handling any PR: read [SPLIT.md](references/SPLIT.md), which holds when it runs, the replay, its checks, the single-PR fallback, opening the stack and linking its tickets. Skip it and the stack holds other groups' changes, or opens unchecked.
-   - **Draft PR:** update its body through `pr`. Once every criterion is verified, mark it ready for review. Otherwise it stays a draft, with what stays open on `pr`'s **Not done** line.
+   - **Draft PR:** update its body through `pr`. Mark it ready for review once every criterion is verified or waits only on a check a human must make; otherwise it stays a draft. What stays open, a human's check included, goes on `pr`'s **Not done** line.
    - **Stack:** each PR the split opened is handled as a Draft PR for its own group's tickets, per [SPLIT.md](references/SPLIT.md).
    - **No PR:** resolve each ticket whose work is merged, or done in step 7's pass, and whose every criterion is verified or waits only on a check a human must make, the way the issue tracker closes work; the spec once every ticket is resolved. Leave the rest open.
 
    Report the integration branch, the PR if any or the stack's PRs in order, what stayed unvalidated, with the reason, and what step 5 put in the report, with its verdicts and reasons.
 
-   After the report, offer `/handoff` only when the owner chooses to defer or hand over the remaining tickets or findings and the evidence gathered would be costly to rebuild, giving that reason. Nothing already in the tracker is recorded again. The owner starts it; you never run it. Otherwise end at the report.
+   After the report, offer `/handoff` only when the owner chooses to defer or hand over the remaining tickets or findings and the evidence gathered would be costly to rebuild, giving that reason. Nothing already in the tracker is recorded again. The owner starts it; you never run it.
 
    When you run for a parent agent, make no offer: return the observed follow-up needs, and the parent decides what to offer the user.
 

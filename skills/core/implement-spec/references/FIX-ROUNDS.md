@@ -1,6 +1,6 @@
 # Fix rounds
 
-A ticket is here because step 5 judged a gap in it worth a round. This file holds how a round runs, what its re-check covers, when to rethink instead of patching again, and when the rounds end. Each agent in it is a new delegated task carrying the full context, per `delegating`: every earlier round's gaps, with what was decided on each and what the fix changed.
+A ticket is here because step 5 judged a gap in it worth a round. Each agent in it is a new delegated task carrying the full context, per `delegating`: every earlier round's gaps, with what was decided on each and what the fix changed.
 
 ## A round
 

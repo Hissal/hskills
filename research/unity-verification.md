@@ -174,7 +174,7 @@ Found alongside (GUI editor with Pipeline, same versions):
 - A batch run of the one-test EditMode suite on a warm `Library` took about 60 s wall clock (`unity test`, editor start to exit); the same suite through a connected editor took under 3 s.
 - **Run-cost timing** (`unity-testing` check 7, [#32](https://github.com/Hissal/mattpocock-skills-unity/issues/32), 2026-09-25), wall clock for one targeted EditMode test run, warm `Library`:
 
-  | Setup | `unity-sandbox/` (6000.6.2f1) | `RaveRampage-Unity` (6000.5.11f1, 4-test fixture) |
+  | Setup | `unity-sandbox/` (6000.6.2f1) | A real game project (6000.5.11f1, 4-test fixture) |
   |---|---|---|
   | Cold batch launch (`unity test --filter`) | 20 s (19 s for the full 11-test suite including compiling two new test assemblies) | 256 s first launch (cause not isolated), 44 s second launch |
   | Connected GUI editor (`run_tests --filter`) | 1.2 to 1.8 s; `unity recompile` after a one-line edit 2.3 s; the first run after that recompile 8.1 s | 21 s for the first run after the editor finished opening, then 1.6 s steady (recompile not timed: it needs an edit, and the run was read-only) |
@@ -240,4 +240,4 @@ Checks behind [#86](https://github.com/Hissal/mattpocock-skills-unity/issues/86)
 
 ## Real-world example (not generic guidance)
 
-One Unity 6 project (RaveRampage, local, read-only) documents a two-layer check: a text/convention runner plus a Unity runner that prefers the open editor via `unity status` and falls back to a batch editor, with `recompile_all` plus log reading for compile and EditMode tests. It also documents the csproj-to-`csc.dll` compile-only recipe and its limits, measured a `--seed cache` worktree at about 7 minutes and 8.2 GB before first editor open, and forbids sharing one `Library` between checkouts. Its documented compiler path (`DotNetSdkRoslyn`) does not exist in its own pinned editor version on this machine (see section 3), which is the concrete reason a generic skill must discover paths rather than record them.
+One Unity 6 project (local, read-only) documents a two-layer check: a text/convention runner plus a Unity runner that prefers the open editor via `unity status` and falls back to a batch editor, with `recompile_all` plus log reading for compile and EditMode tests. It also documents the csproj-to-`csc.dll` compile-only recipe and its limits, measured a `--seed cache` worktree at about 7 minutes and 8.2 GB before first editor open, and forbids sharing one `Library` between checkouts. Its documented compiler path (`DotNetSdkRoslyn`) does not exist in its own pinned editor version on this machine (see section 3), which is the concrete reason a generic skill must discover paths rather than record them.

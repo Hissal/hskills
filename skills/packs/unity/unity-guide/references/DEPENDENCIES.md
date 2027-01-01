@@ -124,4 +124,5 @@ Apply this first, and core's adding-a-dependency rule when `dependency-audit` is
 - scopes: new `scopedRegistries` entries, and the names they now capture;
 - imported files: `git status` under `Assets/`, `Packages/` and `ProjectSettings/`, including settings the package changed on import;
 - [duplicate assemblies](#duplicate-assemblies), across all channels;
+- for a package that moved, the code that relies on [its private parts](INTERNALS.md#updating-unity-or-a-package);
 - that the project still compiles, through `unity-verification` when installed.

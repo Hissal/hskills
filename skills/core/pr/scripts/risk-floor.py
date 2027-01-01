@@ -33,8 +33,8 @@ Signals and their levels:
 
 Docs and media (images, audio, fonts, models) raise only deps and deletes.
 Every other file counts as behaviour, serialized and data files included.
-No built-in signal is level 4: that takes a project rule, or a judgement that the
-change is a one-way door.
+No built-in signal is level 4: that takes a project rule, or the scorer's
+judgement.
 
 A project adds rules in .agents/config/risk-floor.json:
 

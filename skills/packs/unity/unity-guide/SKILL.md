@@ -54,6 +54,7 @@ Write the invocation as installed in this harness: `/setup-project` on Claude Co
 | The user asks to set up or change import settings, asset admission or automated import checks, or why one they set up misbehaves (a symptom such as a blurry texture is no match) | [Asset-import rules](references/ASSET-IMPORT-RULES.md) |
 | This stack's dependency ecosystem: manifests and lockfiles, the audit tool, where versions are decided (`dependency-audit`) | [Dependencies](references/DEPENDENCIES.md) |
 | Adding a dependency or moving one to another version, in any channel: UPM, Asset Store, a vendored DLL, a native plugin or NuGetForUnity | [Dependencies](references/DEPENDENCIES.md) |
+| Code that relies on a private part of Unity or a package, through reflection, a patch or an undocumented name; updating Unity or a package; `code-review` and `pr` lookups where the change does either | [Private parts](references/INTERNALS.md) |
 | Compile/work checks, reading test results, costs, Editor availability, shared resources or checkout isolation | `skill: unity-verification` |
 | Ship-readiness for this kind of project (`verifying`) | `skill: unity-verification` |
 | Risk-selected QA cases: interruptions, input-device switching, state transitions | `skill: unity-verification` |

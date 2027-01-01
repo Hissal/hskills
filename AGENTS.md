@@ -17,14 +17,14 @@ A personal collection of agent skills, written for frontier models and used in m
 | Look for a skill, or see what each one does and requires | [The skill list](docs/skills.md), generated from the skills |
 | Add a skill, or change its frontmatter, references, requirements or folder | [Skill format](docs/skill-format.md) |
 | Write or move a pack skill, or make a core skill ask the packs for something | [Core extension points](docs/agents/core-extension-points.md) |
+| Run an eval of any kind | [Evals](docs/evals.md), which says which kind answers your question and when one runs |
 | Evaluate or trim a skill, when the owner asks for it | [`skill-eval`](.claude/skills/skill-eval/SKILL.md), which Claude Code lists as `/skill-eval`; it is not part of the collection |
-| Run an eval by hand | [Behavioural evals](docs/behavioural-evals.md), or [Trigger evals](docs/trigger-evals.md) for whether a skill fires |
-| Change the shared stop template, a harness pin or an eval model | [The required missing-requirement case](docs/behavioural-evals/missing-requirement.md), which you then rerun |
+| Change a skill or text that has a saved eval case, or an eval model | [The index of cases](docs/behavioural-evals/README.md): a case whose page names your change is rerun |
 | Change the collection check or a generator | [Skill format](docs/skill-format.md#the-collection-check) |
 | Change a hook | [Hook house style](docs/agents/hook-house-style.md) |
 | Copy a skill in, or take its source's update | [Vendoring and intake runbook](docs/vendoring.md) |
 | Write a research note | [Research area rules](docs/agents/research-rules.md) |
-| Name a commit, branch, issue or pull request, merge a release, or add a plugin manifest | [Release maintenance](docs/releases.md) |
+| Name a commit, branch, issue or pull request, merge a release, or add a plugin manifest | [Names and releases](docs/releases.md) |
 | Change which skills core or a pack holds | [Generated plugin lists](docs/skill-format.md#generated-plugin-lists) |
 | Change a skill's frontmatter, folder or copied source | [Generated skill catalog](docs/skill-format.md#generated-skill-catalog), which you then regenerate |
 
@@ -43,6 +43,10 @@ uv run scripts/security-scan/scan.py --base origin/main
 When you change a script that has tests of its own, they must pass too: `node scripts/gates/test/run.js` for the gate writer, `node scripts/vendor/test/run.js` for `scripts/vendor/`, `node scripts/security-scan/test/run.js` for the scan, `python3 scripts/risk-floor/test/run.py` for `pr`'s risk floor, and `node scripts/eval/test/run.js` for `scripts/eval/`, which CI does not run.
 
 For a PR stack, run the three once before the push, on the top head, with the scan against `origin/main`. CI then checks each PR that is not a draft, and a PR claims no check result for a new head until its CI passes there.
+
+## Opening a pull request
+
+The release notes show what changed in each skill. A pull request that changes what several skills do carries a [release notes block](docs/releases.md#release-notes) in its body, one line per skill, each saying what someone using that skill will notice. One line stands for all when one change touches many skills slightly, and a pull request about one skill needs no block: its title, scoped to that skill, is the line.
 
 ## Agent skills
 

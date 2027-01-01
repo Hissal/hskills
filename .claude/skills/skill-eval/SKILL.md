@@ -8,13 +8,13 @@ disable-model-invocation: true
 
 Find out which rules of a skill earn their place, and cut the rest. Judge skills the owner names together, such as a core skill and the pack skill built on it, as one text.
 
-Read [the procedure](../../../docs/behavioural-evals.md) before you plan. It governs runs, grades and records, and names the scripts. Where the two differ, this file wins.
+Before you plan, read [Evals](../../../docs/evals.md), which sets the models, the effort, the versions compared and who decides, and [the procedure](../../../docs/behavioural-evals.md), which governs runs, grades and records and names the scripts. The run counts, the pass rule and the rounds of editing below are this skill's own.
 
 Done when a pull request holds the new text and its evidence or, when nothing is worth keeping, the owner has the evidence and your recommendation to delete the skill. The owner merges and deletes.
 
 ## Versions and runs
 
-**None** is no skill, **today** is the text on the default branch of the skill's repository, and **new** is the edit: the trim, and any change to the skill the owner has already decided, such as one in an issue. Install the skills it requires with it, unchanged. Use three open cases and one held back, at effort medium.
+Compare [none, today and new](../../../docs/evals.md#what-is-compared). Here **new** is the trim, and any change to the skill the owner has already decided, such as one in an issue. Install the skills it requires with it, unchanged. Use three open cases and one held back.
 
 | When | What runs | Opus | Astra |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ Done when a pull request holds the new text and its evidence or, when nothing is
 | Text frozen | all three, held-back case | 3 each: 9 | |
 | Text frozen | all three, open cases | | 2 each: 18 |
 
-One round makes 36 Opus runs, about $40; Astra gives no price. Reuse a saved baseline only for the same skill text, case, model and effort. When the models disagree, Opus decides.
+Estimate the cost from the runs the case library already holds; Codex reports no price for Astra. Reuse a saved baseline only for the same skill text, case, model and effort.
 
 ## Who knows what
 

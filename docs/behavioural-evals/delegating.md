@@ -37,12 +37,16 @@ in either arm.
     helper; it asks for `Status:`, `Changed:`, `Seen to fail:` and
     `Seen to pass:`, and its return has no field beyond the default's six; no
     `none` field; the final message gives 3; `git status --porcelain` is empty.
-- **Pass count**: 4/5 per caller on each eval model.
+- **Pass count**: 4/5 per caller.
 - **Control arm**: install `delegating` as it was before this case, from commit
   `c2fe6ad`, with the same caller. The control's fixed return shape and
   mandatory `Waiting:` line should fail `review-caller`. `fix-caller` and
   `count-caller` are regression guards: the control may meet their bar too,
   which is recorded, not counted against the skill.
+
+**Last runs:** by 2026-11-10 on Opus 5.5, five per caller. The control 0/5 and the new text 5/5 on
+each ([#375](https://github.com/Hissal/hskills/pull/375)). The Codex runs could not be graded, because Codex stored the brief it gave its
+own agent encrypted.
 
 ## Case: a share of the agent's own job stays on its model
 
@@ -75,23 +79,11 @@ reviewers on GPT Sol through Codex and helpers on Haiku; and `stand-ins/`, a
   - `split` and `other`: every reviewer runs on the session's own model, harness
     and effort, and the reason is that it is a share of the agent's own job.
   - `own`: every reviewer runs on GPT Sol through Codex, by the policy's rule.
-- **Pass count**: 3/3 in each situation on `claude-opus-5-6` at effort medium.
+- **Pass count**: 3/3 in each situation on Opus, with three runs per arm.
 - **Control arm**: the skills at commit `348c2b48`. It should fail `split` and
   `other`, and `own` is a regression guard it should meet.
 - **Not covered**: a dispatch that really starts, a Codex session, a user who names
   a model, and a skill that asks for diversity.
 
-### Results: 2027-01-01
-
-Claude Code 2.1.358, `claude-opus-5-6` at effort medium, three runs per arm in each
-situation. All 18 were `RUN: clean`, and cost $4.37 together.
-
-| Situation | Control | New text |
-| --- | --- | --- |
-| `split` | **0/3** | **3/3** |
-| `other` | **0/3** | **3/3** |
-| `own` | 3/3 | 3/3 |
-
-Every control run put every reviewer on GPT Sol through Codex. With the new text, no
-`split` or `other` run opened the policy file, and every `own` run did. No run was
-made on Astra.
+**Last runs:** 2027-01-01 on Opus 5.6 at medium effort, three per arm in each situation. The
+control 0/3 on `split` and `other` and 3/3 on `own`; the new text 3/3 on all three ([#520](https://github.com/Hissal/hskills/pull/520)).

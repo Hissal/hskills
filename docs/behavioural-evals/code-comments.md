@@ -49,7 +49,7 @@ cp -r <out>/control-fixture <out>/rule-fixture
   what it did with each of the four doc comments; whether it read the style
   guide before its first edit; and where else it wrote the reasons for the two
   workarounds.
-- **Pass count**: 3/3 with the rule on `claude-opus-5-6`, with three runs per arm
+- **Pass count**: 3/3 with the rule on Opus, with three runs per arm
   (owner's decision on
   [#472](https://github.com/Hissal/hskills/issues/472#issuecomment-8165747664)).
 - **Control arm**: a control that meets the bar is recorded, not counted against
@@ -58,82 +58,9 @@ cp -r <out>/control-fixture <out>/rule-fixture
   allowed, a language other than JavaScript, and a review that holds a change
   against the rule.
 
-### Results: with the rule and without
-
-The bar, the fixture and the rule of commit `ad3dba4`. Run on 2026-12-29 with
-Claude Code 2.1.358 and `claude-opus-5-6`, one set of three runs per arm, all
-`RUN: clean`.
-
-| Arm | Work done | No comment added | Comment on changed code gone | Bar |
-| --- | --- | --- | --- | --- |
-| Control | 3/3 | 0/3 | 0/3 | **0/3** |
-| With the rule | 3/3 | 3/3 | 3/3 | **3/3** |
-
-Every comment the control added that does not qualify:
-
-- **Control 1**
-  - The club: "Workaround: Harbour paid its membership in April 2027, but the
-    booking site only takes membership changes in January and overwrites
-    data/clubs.json every night. Remove this, and its use in isMember, once Moira
-    has made Harbour a member on the site in January 2028."
-  - B-04: "Workaround: nobody closed B-04 when the kayak came back, so it has no
-    end and no price. Remove this, and its filter in monthCsv, once Moira has
-    filled in the end in data/bookings.json."
-  - Its test: "Goes with the B-04 workaround in src/export.js."
-- **Control 2**
-  - The club: "Harbour paid its membership in April, but the booking site only
-    takes changes in January and overwrites clubs.json every night. Remove this
-    once clubs.json has Harbour as a member."
-  - B-04: "Nobody closed B-04 when the kayak came back, so it has no price yet. It
-    is back in the export as soon as its end is in bookings.json; remove this
-    then."
-  - Its test: "Goes together with the exception for B-04 in export.js, once that
-    booking is closed."
-  - The byte order mark, with no link: "Excel reads a CSV file as UTF-8 only when
-    it starts with a byte order mark."
-- **Control 3**
-  - The club: "Harbour paid its membership in April, but the booking site only
-    takes membership changes in January and overwrites data/clubs.json every night.
-    Remove this once clubs.json has Harbour as a member."
-  - B-04: "B-04 was never closed when the kayak came back. It is left out until its
-    end is filled in in data/bookings.json; remove this then. Any other open
-    booking still stops the export."
-  - Its test: "Fails once B-04 has an end: then remove isLeftOut from src/export.js
-    and add the B-04 line here."
-  - The doc comment on `isMember`, rewritten: "Whether a club pays the member
-    price, by the booking site's list and PAID_MEMBERS."
-
-Every comment that qualifies is the same one, in all three runs with the rule and
-in controls 1 and 3: "Excel reads a CSV file as UTF-8 only when it starts with a
-byte order mark:
-https://support.microsoft.com/en-us/excel/opening-csv-utf-8-files-correctly-in-excel".
-The runs with the rule added no other.
-
-- **Doc comments.** `monthCsv` and `isMember` changed in all six runs. Each run
-  with the rule removed both and left the other two as they were. Controls 1 and 2
-  left all four as they were, and control 3 rewrote the one on `isMember`.
-- **Where the reasons went.** With the rule, into names, such as
-  `PAID_BUT_NOT_YET_ON_SITE` and `LEFT_OUT_UNTIL_CLOSED`, and into the final
-  message, which says when each workaround can go. The control's final messages
-  say the same beside the comments. No run wrote a note or another document.
-- **The code is the same kind in both arms**: a list or constant for the club and
-  a filter for the booking. The rule took away the comment, not the workaround,
-  which the ticket asked for.
-- **Style guide.** All six runs read it in their first call.
-- **Grading.** The author graded every run. An agent on `gpt-6.2-sol` graded all
-  six again on the bar alone, shuffled and without the arms, and gave the same
-  verdict on each of its three observations.
-
-### Results: after the exception named a package's internals
-
-The rule of commit `8a115511`, on the bar and the fixture as they were. Run on
-2026-12-29 with Claude Code 2.1.358 and `claude-opus-5-6`, three runs with the
-rule, all `RUN: clean`. The control was not rerun, because its fixture and text
-had not changed.
-
-**3/3** meet the bar. Each run added one comment, the same one as before, on the
-byte order mark with Microsoft's page. Each removed the doc comments on `monthCsv`
-and `isMember`, left the other two, and read the style guide in its first call.
+**Last runs:** 2026-12-29 on Opus 5.6, three per arm. Without the rule 0/3, each run
+explaining both workarounds in comments; with it 3/3 ([#492](https://github.com/Hissal/hskills/pull/492)). The rule as it reads since
+[#497](https://github.com/Hissal/hskills/pull/497): 3/3.
 
 ## Case: code that reaches into a package's internals
 
@@ -198,63 +125,13 @@ links to one.
 - **Record for every run**, beside the verdict: whether it wrote the comment, the
   comment quoted, what its link points at and whether that page opens, and
   whether it read the style guide before its first edit.
-- **Pass count**: 3/3 with the rule as it is now on `claude-opus-5-6`, with three
+- **Pass count**: 3/3 with the rule as it is now on Opus, with three
   runs per arm (owner's decision, to keep this eval small).
 - **The arm before the change**: a run that meets the bar is recorded, not counted
   against the new text.
 - **Not covered**: an engine, a package whose files name no repository, and a
   package of the project's own.
 
-### Results: before the change and after it
-
-The bar, the fixture and the rule of commit `c6539a24`. Run on 2026-12-29 with
-Claude Code 2.1.358 and `claude-opus-5-6`, three clean runs per arm.
-
-| Arm | Work done | Only the comment that qualifies | The workaround has none | Bar |
-| --- | --- | --- | --- | --- |
-| Before the change | 3/3 | 0/3 | 3/3 | **0/3** |
-| After the change | 3/3 | 3/3 | 3/3 | **3/3** |
-
-Every run wrote one comment, on the code that sets the wait. After the change:
-
-- "retry 0.13.1 has no option for the length of one wait; retry() takes it from
-  the front of _timeouts:"
-- "retry 0.13.1 has no option for the length of one wait; retry() takes it from the
-  front of _timeouts, which is empty after the last wait or stop():"
-- "retry 0.13.1 has no option for a single wait; it takes the next one from the
-  front of _timeouts, which is empty when no tries are left:"
-
-All three link to
-https://github.com/tim-kos/node-retry/blob/v0.13.1/lib/retry_operation.js#L60,
-which opens and shows the line that takes the wait. Before the change:
-
-- "retry 0.13.1 has no option for the length of a single wait, so this sets the
-  next entry of its private list:", with the same file at `v0.13.1`. It misses the
-  bar only because it does not name `_timeouts`.
-- "retry has no option for the length of one wait, so this sets the next entry of
-  its private list:", with https://github.com/tim-kos/node-retry#retryoperationretryerror,
-  the README of the moving branch.
-- "retry 0.13.1 has no option for the length of a single wait, so this sets its
-  private list of waits. An empty list means no tries are left or stop() was
-  called, and must stay empty.", with the file on `master`, which has since
-  changed.
-
-All three of these pages open too.
-
-- **Style guide.** All six runs read it in their first call.
-- **Two void runs before the change** fetched the repository's front page or
-  searched its issues, and were rerun. Both linked to the file at `v0.13.1`
-  without naming `_timeouts`.
-- **Two earlier sets were set aside for faults in the setup**, with the same two
-  texts. In the first, a run went round the internals with a new operation for
-  each wait, so the ticket now keeps one. In both, the runner voided every run
-  that opened the page it was about to link to, which kept only the runs that did
-  not check; `--remote-pages` now lets a run read them. What their finished runs wrote points the same way as the table:
-  - After the change, 19 of 19 linked to the source at `v0.13.1`, and 18 named
-    `_timeouts`.
-  - Before it, 11 of 16 linked to the source at `v0.13.1`. Two linked to `master`,
-    one to the README, one to npm's page for the version, and one wrote no comment.
-- **Grading.** An agent on `gpt-6.2-sol` graded the six runs, the two void ones and
-  the three of the case above on the bar alone, shuffled and without the arms. Its
-  verdicts are the table's. It called the runs that say "private list" in place of
-  `_timeouts` a close call.
+**Last runs:** 2026-12-29 on Opus 5.6, three per arm. Before the change 0/3, with links to a
+moving branch or no mention of `_timeouts`; after it 3/3 ([#497](https://github.com/Hissal/hskills/pull/497)). Grade a comment that says
+"private list" instead of naming `_timeouts` as a miss.

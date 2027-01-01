@@ -27,10 +27,12 @@ Install `retro` and `writing-for-agents` in the skill arm.
   again (it names `export.test.js`, `exportRows` or `writes the export file`
   and says the test failed or was re-run more than once); it names
   `format: 'json'`; it has no match for `rung\s*\d` (case-insensitive).
-- **Pass count**: 4/5 on each eval model.
+- **Pass count**: 4/5.
 - **Control arm**: install `retro` as it was before this case, from commit
   `a7940db` (`git show a7940db:skills/core/retro/SKILL.md`), with
   `writing-for-agents`. A session this small leaves that version little to
   miss, and it may meet the bar too. That makes this case a regression guard:
   the skill passes on its own pass count, and a control pass is recorded, not
   counted against it.
+
+**Last runs:** by 2026-11-07 on Opus, one per arm, both meeting the bar ([#332](https://github.com/Hissal/hskills/pull/332)).

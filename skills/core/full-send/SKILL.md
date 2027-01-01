@@ -32,7 +32,7 @@ Then read the [delivery procedure](references/DELIVERY.md): branch authority, sc
 
 ## Authority this invocation adds
 
-- **Merge.** Invoking this skill is the owner's authorization to merge this run's PR, unless its risk is scored 4/4. Never ask for it again. Authorization is not readiness: the [merge](#merge) happens only when its gate holds.
+- **Merge.** Invoking this skill is the owner's authorization to merge this run's PR, unless its risk is scored 4/4. Never ask for it again. Authorization is not readiness: the [merge](#merge) happens only when its gate holds. Until then keep auto-merge off, and turn it off first on a PR that already has it, or a push could merge before its new head is scored.
 - **Unattended.** This is an explicitly invoked autonomous flow. The procedure's stop conditions are the only reasons to ask, review findings included; decide the rest and record it for the handoff as they say.
 - **Testing.** Use the test methods the proof needs (running the app, browser automation, computer use, screenshots) without asking, even where a project file says to ask first. Rules on how to test still apply. Never production, data deletion, or a harness approval prompt.
 - **Agents.** Choose any helper agent's model, harness and effort through `delegating`.
@@ -53,7 +53,7 @@ When the gate fails on something tending can fix, go back to `babysit-pr`.
 
 **What only a person can do is a dependency.** When all that is left is an approval the project requires, a check only a human can make, or the owner's sign-off on a risk of 4/4, do not merge and do not wait it out: leave the PR ready, unwatch it, and hand off with the verdict **waiting on a human**, naming it. Confirm that a required approval is the real blocker by reading the branch protection or ruleset, not by inference.
 
-**Method.** Merge with the method the repository uses: read its allowed merge methods and how its recent PRs were merged. Pin the merge to the head you checked (`gh pr merge --match-head-commit <sha>` or the host's equivalent); a head that moved sends you back to the gate. When the repository merges through a merge queue or auto-merge, use it, and wait as `babysit-pr` does until GitHub reports the PR merged; a PR that the queue drops or that needs another push goes back to `babysit-pr`, with auto-merge off so that its new head meets the gate first.
+**Method.** Merge with the method the repository uses: read its allowed merge methods and how its recent PRs were merged. Pin the merge to the head you checked (`gh pr merge --match-head-commit <sha>` or the host's equivalent); a head that moved sends you back to the gate. When the repository merges through a merge queue or auto-merge, use it, and wait as `babysit-pr` does until GitHub reports the PR merged; a PR that the queue drops or that needs another push goes back to `babysit-pr`, with auto-merge off again.
 
 **Never** bypass a required approval, weaken or skip a check, use an administrative bypass (`--admin` and the like), change branch protection or rulesets, dismiss a review to unblock the merge, or ask an agent to do any of these. A merge that cannot happen without one of them is a stop.
 

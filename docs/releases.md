@@ -78,7 +78,7 @@ and [action token behavior](https://github.com/googleapis/release-please-action#
 Generated skill manifests participate in the same release stamp as the guard.
 The generator maintains their typed JSON `extra-files` entries; release PRs
 update those versions alongside `version.txt`. For membership changes or
-regeneration, follow [Generated plugin lists](skill-format.md#generated-plugin-lists).
+regeneration, follow [Generated files](collection-files.md#generated-files).
 
 The offline dry run accepts an optional collection root for temporary fixture
 verification. The plugin CLI fixture applies actual release-please updaters to

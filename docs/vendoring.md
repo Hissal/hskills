@@ -1,6 +1,6 @@
-# Vendoring and intake runbook
+# Copied skills
 
-How to bring a skill in from a source and how to take a source's later updates. The files involved (lock, baseline, licence area, `NOTICE.md`) and their exact formats are in [Copied skills](skill-format.md#copied-skills); this runbook gives the order of work. Every skill lives here by [ADR 0002](adr/0002-every-skill-lives-in-this-repo.md).
+How to bring a skill in from a source, take a source's later updates, and keep its origin on record. Every skill lives here by [ADR 0002](adr/0002-every-skill-lives-in-this-repo.md).
 
 A copy keeps a pin and a baseline because that is what lets one skill take a source's update and keep its local changes. `npx skills` overwrites local edits, and git subtrees and submodules follow a whole repository, not one skill ([comparison, read 2026-10-09](https://github.com/Hissal/hskills/blob/archive/research-2027-01/research/vendoring.md)).
 
@@ -8,13 +8,34 @@ Placeholders: `<owner>/<repo>` is the source, `<path>` the skill folder inside i
 
 ## Copy or own words
 
-Copy a source's line when it is good. Change it only where a change is warranted (the collection's format, a fix, an adaptation the skill needs), never for its own sake. The rules below decide what a copied line costs; the file formats are in [Copied skills](skill-format.md#copied-skills).
+Copy a source's line when it is good. Change it only where a change is warranted (this repository's format, a fix, an adaptation the skill needs), never for its own sake. The licence and how much is copied decide what goes on record:
 
-Decide first, per skill:
+- **Copied skill**: mostly copied from one source, whose licence permits copying with its notice (MIT, Apache-2.0 and the like). It gets the full [intake](#intake) and every file [below](#what-a-copied-skill-keeps).
+- **Own words**: anything else. Good lines from a permissive source may still come in word for word, and need no pin. The skill gets no lock entry, baseline or licence file, only a hand-written [`NOTICE.md`](#notice-of-an-adapted-skill) when it copies lines or its ticket asks where it drew from.
+- **Copyleft sources** (CC-BY-SA and the like) give ideas only, whichever kind the skill is: no text is copied from them.
 
-- **Copy**: the skill is mostly copied from one source, whose licence permits copying with its notice (MIT, Apache-2.0 and the like). It gets the full intake: lock entry, pin, baseline, licence-area file and generated `NOTICE.md`. Follow [Intake](#intake). If it also takes verbatim lines from a second permissive source, that source needs no pin, baseline or licence-area file of its own: name it in the lock entry's `changes` line with its full commit SHA, its licence and its copyright line.
-- **Own words**: anything else. Write the skill in the collection's own words; verbatim lines from a permissive source may still come in where they are good, and need no pin. The skill gets no lock entry, no baseline, no licence-area file, and no `SPEC.md` or `SOURCES.md`. Record where it drew from in a hand-written `NOTICE.md`, as [Adapted skills](skill-format.md#copied-skills) describes: each source linked at its full commit SHA, so it can later be compared against its newer commits for changes worth taking, and each source of copied lines also named with its licence and copyright line. The intake ends here.
-- **Copyleft sources** (CC-BY-SA and the like) stay idea-only, whichever kind the skill is: no text is copied from them.
+An idea taken without its text needs no record. No skill carries a `SPEC.md` or `SOURCES.md`.
+
+## What a copied skill keeps
+
+- **Lock entry** in [`vendor.lock.json`](../vendor.lock.json), one for each skill folder, with the fields the other entries have: `skill` is `<skill>`, `source` is `<owner>/<repo>`, `path` and `sha` are the placeholders above, and `license` is the source's licence identifier. `changes` is one line on what the copy changes, or `none`. When the copy also takes lines from a second permissive source, `changes` names it as `lines from <owner>/<repo> <path> at <sha>, <licence>, Copyright (c) <year> <holder>`, and that source needs nothing else.
+- **Baseline** at `vendor/<owner>/<repo>/<name>/`: the source folder at the pin, every file. It sits outside `skills/`, so no harness loads it and no plugin ships it. Nothing else goes under `vendor/`.
+- **Licence** of the source, in full, at `licenses/<owner>/<repo>.txt`.
+- **`NOTICE.md`** in the skill folder, [generated](collection-files.md#generated-files) from the lock entry and the licence, so the licence travels with every install.
+
+A script reads the lock through `scripts/vendor/lock.js`, never by parsing it itself.
+
+### Notice of an adapted skill
+
+When a skill in our own words has sources to record, they go in a hand-written `NOTICE.md` in its folder, and never in a file an agent reads: there, a link invites the agent to fetch the source. Installs carry it, no harness loads it, and it needs no link from `SKILL.md`. It lets someone compare a source with its newer commits later.
+
+Each source has a GitHub link pinned to a full commit SHA, and its licence identifier. A source of copied lines also has its copyright line, and the entry says which lines they are:
+
+```markdown
+- `SKILL.md`, the two lines of the stop rule, copied verbatim: obra/superpowers [`verification-before-completion`](https://github.com/obra/superpowers/blob/8ca22dba9a94f28898bbce59f2537ff4d87c747d/skills/verification-before-completion/SKILL.md). MIT, Copyright (c) 2025 Jesse Vincent.
+```
+
+It carries no licence text.
 
 ## Intake
 
@@ -29,7 +50,7 @@ Every step lands in one commit; the intake is done when that commit passes the c
    ```
 
    The pin is normally the default branch's head, the `rev-parse` output. Matt-derived skills differ: see [Matt-derived skills](#matt-derived-skills).
-2. **Security read** of `<tmp>/src/<path>`, model-judged, before anything enters the tree. Follow the procedure in Sentry's [`skill-scanner` SKILL.md](https://github.com/getsentry/skills/blob/d12f250460ffd961f549dbebf7eeb0cf4afd4c2e/skills/skill-scanner/SKILL.md) (the commit the CI scan pins) over every file in the folder, scripts included. Any finding stops the intake: report it to the owner with the file and line. A finding the owner judges a false positive and the CI scan also flags is accepted with an entry in `scripts/security-scan/accepted.json`, reason included, so it shows in the pull request diff for review: see [Accepted findings](skill-format.md#security-scan).
+2. **Security read** of `<tmp>/src/<path>`, model-judged, before anything enters the tree. Follow the procedure in Sentry's [`skill-scanner` SKILL.md](https://github.com/getsentry/skills/blob/d12f250460ffd961f549dbebf7eeb0cf4afd4c2e/skills/skill-scanner/SKILL.md) (the commit the CI scan pins) over every file in the folder, scripts included. Any finding stops the intake: report it to the owner with the file and line. A finding the owner judges a false positive and the CI scan also flags goes in the accepted file, as [Accepted findings](checks.md#accepted-findings) describes.
 3. **Baseline**: the source folder at the pin, every file, unedited:
 
    ```sh
@@ -44,9 +65,9 @@ Every step lands in one commit; the intake is done when that commit passes the c
    cp -R <tmp>/src/<path> <skill>
    ```
 
-   Local changes are whatever the collection's format needs ([Skill format](skill-format.md): frontmatter, metadata, harness gates) plus any adaptation. Fix every [copied file safety](skill-format.md#copied-file-safety) finding in the copy.
+   Local changes are whatever the [skill format](skill-format.md) needs (frontmatter, metadata, harness gates) plus any adaptation. Take out every hidden Unicode control character, and replace every absolute path into someone's home folder with a portable path or a variable. `copied-file-safety` names the lines in the copy; the baseline keeps them.
 5. **Licence**: the source's licence file at the pin, in full, to `licenses/<owner>/<repo>.txt`. Once per source; a later skill from the same source reuses it.
-6. **Lock entry**: append the skill's entry to `vendor.lock.json` (create it as `{ "skills": [] }` if absent). Fields and their meaning: [Copied skills](skill-format.md#copied-skills). `changes` is one line naming what the copy changes, or `none`.
+6. **Lock entry**: append the skill's entry to `vendor.lock.json` (create it as `{ "skills": [] }` if absent). Its fields are [above](#what-a-copied-skill-keeps).
 7. **`NOTICE.md`**: generate it; never write it by hand:
 
    ```sh
@@ -64,7 +85,7 @@ Every step lands in one commit; the intake is done when that commit passes the c
 
    A `crlf-line-ending` or `utf8-bom` failure in the baseline means the source committed CRLF or a BOM: convert those files to LF without a BOM, and change nothing else in the baseline. The drift script compares with line endings and BOM normalised, so this edit stays `current`; any other edit to the baseline reads as `baseline-corrupt`.
 9. **Commit** copy, baseline, licence, lock and `NOTICE.md` together.
-10. **Scan**, the deterministic half of the security read ([Security scan](skill-format.md#security-scan)). It reads committed changes, so it runs after step 9:
+10. **Scan**, the deterministic half of the security read ([Security scan](checks.md#security-scan)). It reads committed changes, so it runs after step 9:
 
     ```sh
     uv run scripts/security-scan/scan.py --base origin/main

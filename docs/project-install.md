@@ -47,13 +47,13 @@ At each release the collection supplies a tag, skill folders with
 `agent-skills-sync.requires` metadata, and root
 [`catalog.json`](../catalog.json). The JSON catalog at the **selected immutable
 commit** is the resolver's ID-to-path source. Each stable ID maps to a
-repository-relative skill-folder `path` and a `requires` array of direct IDs.
+repository-relative skill-folder `path` and a `requires` array of direct IDs,
+empty when there are none.
 Read metadata and catalog from that same commit, rather than from the default
 branch or a different release. An ID stays stable when a callable name or
 folder changes; it is not itself a fetchable source.
 
-The [skill format](skill-format.md#release-local-json-catalog) defines the JSON
-shape and generator. The generated dependency graph comes from skill metadata;
+The catalog is [generated](collection-files.md#generated-files) from skill metadata;
 [`docs/skills.md`](skills.md) lists the same skills for people. Optional
 lookups, suggestions and related reading do not become hard requirements.
 
@@ -136,7 +136,7 @@ follow [Read permissions](user-install.md#read-permissions).
 ## Runtime fallback and the spec 3 fixture
 
 When an installer omits a requirement, follow the
-[runtime stop rule](skill-format.md#hard-requirements-at-runtime), including
+[runtime stop rule](skill-requirements.md#hard-requirements-at-runtime), including
 its loadability check and installer explanation. Runtime loadability and
 installer identity/content verification are separate checks.
 

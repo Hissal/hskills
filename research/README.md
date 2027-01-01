@@ -9,7 +9,7 @@ Everything else that was researched, along with the install evidence, is in the 
 | Note | What it answers | What rests on it |
 | --- | --- | --- |
 | [loading-mechanics](loading-mechanics.md) | What Claude Code and Codex put in context at the start, and how each finds, scopes and hides skills and plugins | The [harness gates](../docs/skill-format.md#harness-gates) and the [trigger evaluator](../docs/trigger-evals.md) |
-| [lazy-loading](lazy-loading.md) | Whether `paths:` skills and rules load late, when reading a linked skill needs permission, and what a silent hook costs | The `plugin-paths` and `guide-routes-paths` rules in the [skill format](../docs/skill-format.md), and [read permissions](../docs/user-install.md#read-permissions) |
+| [lazy-loading](lazy-loading.md) | Whether `paths:` skills and rules load late, when reading a linked skill needs permission, and what a silent hook costs | The ban on `paths` in the [skill format](../docs/skill-format.md#frontmatter), and [read permissions](../docs/user-install.md#read-permissions) |
 | [context-audit-layers](context-audit-layers.md) | Where each harness documents every layer it loads | The tables in `context-audit`'s [LAYERS.md](../skills/core/context-audit/LAYERS.md), row by row |
 | [guard-approval-portability](guard-approval-portability.md) | What a hook can deny, ask or allow in Claude Code, Codex and OpenCode | The [command guard](../hooks/command-guard/README.md)'s adapters, which deny and never ask |
 | [child-waits-314](child-waits-314.md) | What the parent receives when a delegated agent ends its turn to wait | The waiting rule in [`delegating`](../skills/core/delegating/SKILL.md) |

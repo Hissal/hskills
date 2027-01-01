@@ -1,6 +1,6 @@
 # Core extension points
 
-Reference for designing a pack. Each entry names a caller and the knowledge it asks the project's pack guides for. These are decided needs, not built skill files or a project job map. The rules for asking and answering are [Extension points](../skill-format.md#extension-points) and [Pack skills](../skill-format.md#pack-skills); [ADR 0003](../adr/0003-core-reaches-packs-through-the-pack-list.md) holds the decision.
+Reference for designing a pack. Each entry names a caller and the knowledge it asks the project's pack guides for. These are decided needs, not built skill files or a project job map. The rules for asking and answering are [Extension points](../packs.md#extension-points) and [Pack skills](../packs.md#pack-skills); [ADR 0003](../adr/0003-core-reaches-packs-through-the-pack-list.md) holds the decision.
 
 Use a core skill's own need phrase. A pack may answer several needs with the same knowledge. A pack answers an extension point only where it adds stack knowledge the core process would miss; an unanswered point needs no placeholder row.
 
@@ -72,7 +72,7 @@ Decided in [Design and refactoring](https://github.com/Hissal/hskills/issues/40#
 
 ## Setup and discovery
 
-`setup-project` discovers guidance through [`catalog.json` and `collection.json`](../skill-format.md#generated-skill-catalog), the installed skill listing and relevant vendor sources; it can read selected packs' `SETUP.md` material before installation. The [project setup decision](https://github.com/Hissal/hskills/issues/71#issuecomment-6419435777) records the sequence, recommendations and escalation paths. Normal extension points consult the project's configured pack list under [ADR 0003](../adr/0003-core-reaches-packs-through-the-pack-list.md). The core guide suggests workflows and does not execute them.
+`setup-project` discovers guidance through [`catalog.json` and `collection.json`](../collection-files.md), the installed skill listing and relevant vendor sources; it can read selected packs' `SETUP.md` material before installation. The [project setup decision](https://github.com/Hissal/hskills/issues/71#issuecomment-6419435777) records the sequence, recommendations and escalation paths. Normal extension points consult the project's configured pack list under [ADR 0003](../adr/0003-core-reaches-packs-through-the-pack-list.md). The core guide suggests workflows and does not execute them.
 
 The [guide-content decision](https://github.com/Hissal/hskills/issues/50#issuecomment-6426359993) records the pack needs tables and caller-to-knowledge mappings. It also distinguishes direct project-guidance lookup from pack lookup: setup writes a pointer to the selected project conventions in project instructions, and ordinary work and core writing/review workflows read those project files directly. Pack style templates are setup inputs.
 

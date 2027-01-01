@@ -12,10 +12,10 @@ function parse(text) {
       list(data.core) && object(data.packs) && list(data.expensive) &&
       Object.entries(data.packs).every(([name, paths]) => new RegExp('^' + slug + '$').test(name) && list(paths));
     if (!valid) return { data: null, errors: [
-      'expected exactly core and expensive skill-path arrays and a packs object of named skill-path arrays; see docs/skill-format.md',
+      'expected exactly core and expensive skill-path arrays and a packs object of named skill-path arrays; see docs/collection-files.md',
     ] };
     if (Object.hasOwn(data.packs, 'core')) return { data: null, errors: [
-      'pack name core is reserved: its plugin would share the core plugin name hskills-core; see docs/skill-format.md',
+      'pack name core is reserved: its plugin would share the core plugin name hskills-core; see docs/collection-files.md',
     ] };
     return { data, errors: [] };
   } catch (e) {

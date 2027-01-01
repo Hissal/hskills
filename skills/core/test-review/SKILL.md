@@ -41,7 +41,7 @@ In a large project, split the reading between subagents as you see fit, worst ar
 Hold every test in scope to the rules of `testing` and the project's own standards. Ask the project's listed pack guides for this stack's test idioms (skip markers, assertion forms, cheat patterns). Read each test with the code it exercises, and ask what would turn it red:
 
 - **No mistake would.** Its assertion cannot fail, or is never reached or awaited.
-- **Something other than a mistake would**: a retune, a refactor, the clock, the test order, another machine. A test pins a tuned value whenever another sensible value would turn it red, whether the number sits in the assertion, in the setup or in a figure worked out from it.
+- **Something other than a mistake would**: a retune (a plausible tuning change, not an extreme one), a refactor, the clock, the test order, another machine. A test pins a tuned value whenever a retune would turn it red, whether the number sits in the assertion, in the setup or in a figure worked out from it.
 - **Only a crude mistake would.** It checks presence, type or count where the exact result is known.
 
 Two tests are duplicates only when the same mistakes turn both red. Separate boundaries, repeated setup and a round trip as the oracle are no faults.
@@ -59,19 +59,21 @@ Two tests are duplicates only when the same mistakes turn both red. Separate bou
 - Coverage: start with complex, consequential code that few tests run. A line that runs with no assertion depending on it is untested, and no percentage is a goal.
 - Mutation: a survivor is a gap only when a caller would notice the change and it is no retune. Call it equivalent only after failing to build an input that tells the versions apart. A mutant that timed out or crashed proves nothing, and one no test ran is a coverage gap.
 
-Done when every test in scope is marked keep, repair, delete or unsure.
+Done when every test in scope is marked keep, repair, delete or unsure, and every deletion and gap rechecked against the code and the whole suite, where another test may cover the gap.
 
 ## Report
 
-Open with the verdict, and say so plainly when the tests are good. Then, worst first by the bug let through:
+Open with the verdict, and say so plainly when the tests are good. Then, worst first by the bug let through, so tests that miss a bug come before tests that go red without one:
 
-- one finding per cause: a quoted line, every test it hits with its file and line, what is wrong, and whether to repair or delete;
+- one finding per cause: a quoted line, every test it hits with its file and line, what is wrong, whether to repair or delete, and, for a shared helper or value, how many edits fix how many tests;
 - the gaps;
 - the tests to leave alone;
 - what you could not settle, and what would settle it;
 - problems you noticed outside the scope, briefly.
 
 ## Clean up
+
+Take every finding in the Report order:
 
 - **Repair** a test that guards something real but is written badly.
 - **Delete** a test that breaks the rules and guards nothing that another test does not. Its history can show what it guards: one added with a bug fix guards against that bug.
@@ -89,7 +91,7 @@ Add tests only for the most serious gaps.
 
 After the last edit, run the full test suite. Then open one pull request, or one per area when a single one would be too big to review, following the skill `pr` when it is installed. Its body holds:
 
-- every test you deleted or repaired, the two told apart, grouped by cause with one reason per group;
+- every test you deleted or repaired, the two told apart, grouped by cause in the same order, one reason per group;
 - the tests you were unsure of, and why;
 - the gaps you left;
 - the result of the full run.

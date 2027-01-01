@@ -12,7 +12,7 @@ metadata:
 
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
-The issue tracker and triage label vocabulary come from the project's configuration: the files linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`. When it names no tracker, tell the user to run `/setup-project`, and publish nothing until a tracker is named. Without a label mapping, use the role names as label strings (`ready-for-agent`).
+The issue tracker and triage label vocabulary come from the project's configuration: the files linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`. When it names no tracker, tell the user to run `/setup-project`, and publish nothing until a tracker is named. Without a label mapping, use the role names as label strings.
 
 Ask the project's listed pack guides for *slicing work: surfaces that cannot be worked in parallel, work that needs a human or a running tool, renames that need expand-contract*. Use the answer for slices, edges and Proof notes; the lookup starts nothing else, and when no guide answers, carry on silently with these steps.
 
@@ -27,8 +27,6 @@ Search the tracker's open issues for work this breakdown would cover. Each match
 ### 2. Explore the codebase (optional)
 
 If you have not already explored the codebase, do so to understand the current state of the code. Ticket titles and descriptions should use the project's domain glossary vocabulary, and respect ADRs in the area you're touching.
-
-Look for opportunities to prefactor the code to make the implementation easier. "Make the change easy, then make the easy change."
 
 ### 3. Draft vertical slices
 
@@ -47,7 +45,7 @@ Give each ticket its **blocking edges**: the other tickets that must complete be
 
 **Exclusive surfaces block too.** A surface is exclusive when only one worker can hold it at a time: a file that cannot be merged (binary, generated, or one whole-file asset), a shared migration sequence, one device, environment or running service. Tickets that share one get an edge between them even when neither needs the other's result: the ticket that unblocks more goes first. Name the surface on the edge ("shared surface: <surface>"), so nobody mistakes it for a result dependency.
 
-Write each **acceptance criterion** as pass/fail: an observable behaviour, an output, a command result or a file anyone can check the same way. Wording that needs judgement ("clean", "intuitive", "fast enough", "well tested", "where appropriate") becomes the measure behind it; when there is no measure to name, ask the user for one.
+Write each **acceptance criterion** as pass/fail: an observable behaviour, an output, a command result or a file anyone can check the same way. Wording that needs judgement ("clean", "intuitive", "fast enough") becomes what the user would see if it held; ask them when you cannot tell. A value someone may retune is not a criterion: write what must hold at any setting, unless the user set the value as a limit.
 
 **Shared `task end` checks get one final ticket.** A criterion for a `task end` check (cost tiers are in the project's check commands) whose result other tickets' merges can change goes in one final ticket, blocked by every ticket it covers, instead of in each ticket.
 
@@ -69,7 +67,8 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 
 - **Title**: short descriptive name
 - **Blocked by**: which other tickets (if any) must complete first, with the surface named on each exclusive-surface edge
-- **What it delivers**: the end-to-end behaviour this ticket makes work
+- **Desired behavior**: what it makes work, end to end
+- **Acceptance criteria**: as they will be published, marking those you inferred
 - **Proof**: the note, when the ticket has one
 - **PR group**: `<position>. <name>` or `none (<reason>)`, when you proposed groups
 
@@ -77,9 +76,9 @@ List the existing issues that cover part of the work, and what each replaces.
 
 Ask the user:
 
-- Does the granularity feel right? (too coarse / too fine)
 - Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it, or share an exclusive surface with them?
-- Should any tickets be merged or split further?
+- Is the granularity right, or should any tickets be merged or split?
+- Do the criteria say what you want, and nothing you don't?
 - When you proposed groups: are the PR groups and their order right, or should the work be delivered as one PR? On "one PR", no ticket carries the PR group field.
 
 Iterate until the user approves the breakdown.
@@ -88,70 +87,60 @@ Iterate until the user approves the breakdown.
 
 Publish the approved tickets. **How** depends on the tracker the project's configuration names; the tickets are the same either way, only the shape of the blocking edges changes:
 
-- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md` (unless the configuration names another folder), numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
-- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. If the source was an existing issue, make each ticket its sub-issue (tracker doc's operation). Apply the `ready-for-agent` triage label unless instructed otherwise; the tickets are agent-grabbable by construction.
+- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md` (unless the configuration names another folder), numbered from `01` in dependency order (blockers first). One ticket per file, never a single combined file. Each opens with `# <NN>: <title>` and a `Status:` line holding its role below, and always has "Blocked by", listing numbers and titles.
+- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. If the source was an existing issue, make each ticket its sub-issue (tracker doc's operation).
 
 Before creating each ticket, search the tracker for it once more; one found since the quiz is shown to the user instead of duplicated. An existing issue changes only as the user approved in the quiz.
 
-Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
+Label each ticket `ready-for-agent` when nothing is left that only the owner, here the user, can decide and an agent can take it, whether or not it is blocked; `ready-for-human` when a human must do the work; `needs-triage` while a decision is open.
 
-Do NOT close or modify any parent issue.
+Leave the parent issue open. Where the user's answers in the quiz depart from its text, amend that text and comment with the reason; change nothing else in it.
 
-<local-ticket-template>
+<ticket-template>
 
-# <NN>: <Ticket title>
-
-**What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
-
-**Blocked by:** the numbers/titles of the tickets that gate this one, each exclusive-surface edge with its surface named, or "None (can start immediately)".
-
-**PR group:** `<position>. <name>`, position 1 being the bottom of the stack, or `none (<reason>)`. Omit when the breakdown has no PR groups.
-
-**Status:** ready-for-agent
-
-**Proof:** how to prove it is done, or "none" with the reason. Omit when tests prove it.
-
-- [ ] Acceptance criterion 1
-- [ ] Acceptance criterion 2
-
-</local-ticket-template>
-
-<issue-template>
+The desired behavior, the acceptance criteria and the owner decisions bind this work. The findings are evidence: check them against the code as it is when you start.
 
 ## Parent
 
-A reference to the parent issue on the tracker (if the source was an existing issue, otherwise omit this section).
+The source issue. Leave out when there is none.
 
-## What to build
+## Desired behavior
 
-The end-to-end behaviour this ticket makes work, from the user's perspective, not layer-by-layer implementation.
+What someone using the system sees end to end once this ticket is done.
+
+## Findings (`<branch>` at `<short SHA>`)
+
+- What you saw in the code that bears on this ticket. Leave out when there is nothing.
+
+## Owner decisions
+
+- What the user decided that bears on this ticket, and any reason they gave. Leave out when there is nothing.
 
 ## Acceptance criteria
 
-- [ ] Criterion 1
-- [ ] Criterion 2
+- [ ] Criterion
 
 ## Proof
 
-How to prove it is done, or "none" with the reason. Omit this section when tests prove it.
+How to prove it is done, or "none" with the reason. Leave out when tests prove it.
 
 ## PR group
 
-`<position>. <name>`, position 1 being the bottom of the stack, or `none (<reason>)`. Omit this section only when the breakdown has no PR groups; keep it when "Blocked by" is left out.
+`<position>. <name>`, position 1 being the bottom of the stack, or `none (<reason>)`. Leave out only when the breakdown has no PR groups.
 
 ## Blocked by
 
-- A reference to each blocking ticket, with the surface named on each exclusive-surface edge, or "None (can start immediately)". Omit this section when blockers were set as native edges; the surface then goes in "What to build".
+- Each blocking ticket, with the surface named on each exclusive-surface edge, or "None (can start immediately)". Leave out when blockers were set as native edges, and name the surface under Findings.
 
-</issue-template>
+</ticket-template>
 
-Write each ticket for the agent that works from it: when `writing-for-agents` is installed, follow it for the prose. In either form, avoid specific file paths or code snippets: they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
+The parts that bind hold only what the user said or agreed to, in the conversation, the source or the quiz, and no fix they did not ask for: the implementer finds it in the code as it is that day. Paths and names go under Findings, dated by the commit. A snippet from a prototype that settled a decision more precisely than prose can (a state machine, a schema, a type shape) goes under Owner decisions, trimmed to that decision. When `writing-for-agents` is installed, follow it for the prose.
 
 ### 6. Offer the next step
 
 Once the tickets and their edges are published, offer one next step with the reason for choosing it, as this harness writes the invocation:
 
-- `/implement <ticket>` when the user wants a selected ready ticket built: one ticket on the frontier, or tickets to be taken one at a time.
+- `/implement <ticket>` when the user wants a selected ready ticket built: one whose blockers are done, or several taken one at a time.
 - `/implement-spec <parent or spec>` when the whole graph should be worked through and integrated.
 - When the tickets carry PR groups, offer `/implement-spec`: only it delivers the approved stack. Offer `/implement <ticket>` for grouped work only with that warning, since it builds one ticket with no stack.
 

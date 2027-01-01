@@ -25,7 +25,7 @@ You file and comment without asking only when:
 
 Otherwise show the user the draft (title, body, labels) and file once they confirm it, which makes it confirmed. Until it exists, it is a proposed issue.
 
-The run is **unattended** inside an autonomous flow, or when the calling skill runs with nobody to ask. Every other run is attended: the user answers.
+The run is **unattended** inside an autonomous flow, or when the calling skill runs with nobody to ask. Every other run is attended.
 
 ## 1. Search before filing
 
@@ -34,15 +34,15 @@ Search open and closed issues for one that already covers this subject, whatever
 - **Attended**: stop and show the match. The user chooses between adding the new evidence to it as a comment, or filing anyway with a link to the match.
 - **Unattended**: comment the new evidence on an open match and file nothing. A closed or `.out-of-scope/` match gets neither; report it to the caller.
 
-Post each comment through the `commenting` skill. It is a process call: when it is not installed, open the comment with the note from step 3 and check it for secrets as step 3 checks a body.
+Post each comment through the `commenting` skill. When it is not installed, open the comment with the note from step 3 and check it for secrets as step 3 checks a body.
 
 ## 2. Choose the labels
 
 1. **Unconfirmed**: `needs-triage`, whatever state the rules below would choose, so a person evaluates the issue before anyone builds it; plus the `agent-autofiled` role's label, which marks an issue no person has seen.
 2. **A label already decided wins.** When the calling skill, the workflow or the user has set the state label, use it.
 3. **Otherwise choose by what is left to decide:**
-   - Every decision settled and the criteria checkable: `ready-for-agent`, or `ready-for-human` when a human must do the work. The body is the brief, so it takes [the brief's parts](#a-ready-issue).
-   - Decisions or evaluation still open: `needs-triage`.
+   - Nothing is left that only the owner can decide: `ready-for-agent`, or `ready-for-human` when a human must do the work. The body takes [these parts](#a-ready-issue).
+   - A decision or an evaluation is still open: `needs-triage`.
    - Waiting on a fact from someone: `needs-info`.
 
 Create any of these labels the tracker lacks, under the mapping's string, before filing.
@@ -63,7 +63,9 @@ Every body, whatever its label, states the problem or the need, and what you fou
 
 ### A ready issue
 
-An implementer works from this body alone and obeys it even where it is wrong. So the desired behavior, the criteria and the owner decisions hold only what the user said or agreed to. Something you inferred and want to bind is a question for the user, and it enters the body once they answer.
+The parts that bind hold only what the owner, here the user, said or agreed to. Ask the user about anything you inferred and want to bind; it enters the body once they answer.
+
+Each criterion is something anyone can check the same way. A value someone may retune is not one: write what must hold at any setting, unless the user set the value as a limit. A body a calling skill hands you keeps its own headings, with these parts in it.
 
 ```md
 The desired behavior, the acceptance criteria and the owner decisions bind this work. The findings are evidence: check them against the code as it is when you start.
@@ -82,17 +84,13 @@ What someone using the system sees once the work is done, with any output format
 - How to reproduce it: the command or steps, and what they gave
 - The cause you saw, and everywhere else it shows
 
+**Owner decisions:** (leave out when there are none)
+
+- What the user decided, a feature they ruled out included, and any reason they gave
+
 **Acceptance criteria:**
 
-- [ ] Specific, testable criterion
-```
-
-When the user decided something more, such as a feature they ruled out, add it between the findings and the criteria. A decision that came without a reason is recorded without one.
-
-```md
-**Owner decisions:**
-
-- What the user decided, and the reason they gave
+- [ ] Criterion
 ```
 
 ### Check it for private details

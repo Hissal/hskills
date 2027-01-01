@@ -26,7 +26,7 @@ The owner reports the same expansion by hand on Cursor, Antigravity and OpenCode
 
 ## Runs
 
-**Fleet build, 2026-11-11** (`Hissal/fleet`, thread "Schedule Fleet Retro Reports"). `delegate_task` briefs holding a bare `$retro` loaded the skill for Claude children on three machines and stayed plain text for Codex children on two. Two completion notices titled with a bare `$retro` loaded the skill into the parent. A backticked `` `$implement` `` in a later message stayed plain text. The adopted use is `Hissal/fleet` commit `7a31ffc`, which loads `retro` into fleet retro agents with `$retro`.
+**A build across several machines, 2026-11-11.** `delegate_task` briefs holding a bare `$retro` loaded the skill for Claude children on three machines and stayed plain text for Codex children on two. Two completion notices titled with a bare `$retro` loaded the skill into the parent. A backticked `` `$implement` `` in a later message stayed plain text. That build adopted it: it loads `retro` into its agents with `$retro`.
 
 **Re-run for this note.** Three `delegate_task` children, briefs told to follow no skill and report the message as received:
 

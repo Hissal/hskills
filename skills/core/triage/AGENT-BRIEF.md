@@ -1,6 +1,6 @@
 # Writing Agent Briefs
 
-An agent brief is a structured comment posted on a GitHub issue or PR when it moves to `ready-for-agent`. An AFK agent works from it. It hands over the problem, the outcome wanted and what the maintainer decided. The agent that builds it chooses the fix, from the code as it is that day.
+An agent brief is a comment posted on an issue or PR when it moves to `ready-for-agent`: nothing is left that only the owner can decide. It hands over the problem, the outcome wanted and what the owner decided. The agent that builds it chooses the fix, from the code as it is that day.
 
 The same parts serve both surfaces. For a PR, the current behavior is the state of the diff, and the desired behavior is what is true once the diff is finished; the PR example below shows the difference.
 
@@ -12,7 +12,7 @@ The same parts serve both surfaces. For a PR, the current behavior is the state 
 
 ### Every binding line has a source
 
-The implementer obeys the desired behavior, the acceptance criteria and the owner decisions even when they are wrong, so each line there traces to the outcome the reporter asked for or to the maintainer's words. Something you inferred and want to bind is a question for the maintainer, and it enters the brief once they answer.
+The desired behavior, the acceptance criteria and the owner decisions bind the implementer, so they hold only what the owner said or agreed to. A reporter's request binds only as far as the owner accepted it. Ask the owner about the rest of it, and about anything you inferred and want to bind; it enters the brief once they answer.
 
 ### Findings are evidence
 
@@ -33,14 +33,14 @@ The brief may sit for weeks while files are renamed, moved, or refactored. In th
 
 ### Complete acceptance criteria
 
-The agent needs to know when it's done. Every agent brief must have concrete, testable acceptance criteria. Each criterion should be independently verifiable.
+Each criterion is something anyone can check the same way. A value someone may retune is not one: write what must hold at any setting, unless the owner set the value as a limit.
 
 - **Good:** "Running `gh issue list --label needs-triage` returns issues that have been through initial classification"
 - **Bad:** "Triage should work correctly"
 
-### Owner decisions are the maintainer's own
+### Owner decisions
 
-Record what the maintainer said or agreed to, each with its reason: the one they gave, or the one in the recommendation they accepted. A decision that came without a reason is recorded without one. A feature they ruled out is a decision, and so is a fix or a size they named.
+Record what the owner said or agreed to, each with its reason: the one they gave, or the one in the recommendation they accepted. A decision that came without a reason is recorded without one. A feature they ruled out is a decision, and so is a fix or a size they named.
 
 A reporter's guess at the cause, the fix or its size stays in the original report, which the implementer can read there.
 
@@ -57,30 +57,24 @@ The desired behavior, the acceptance criteria and the owner decisions bind this 
 **Summary:** one-line description of the problem or the need
 
 **Current behavior:**
-Describe what happens now. For bugs, this is the broken behavior.
-For enhancements, this is the status quo the feature builds on.
+What happens now.
 
 **Desired behavior:**
-Describe what should happen after the agent's work is complete.
-Be specific about edge cases and error conditions the reporter or the maintainer settled.
+What someone using the system sees once the work is done, with the edge cases
+and error conditions that were settled.
 
 **Findings** (`<branch>` at `<short SHA>`)
 
 - How to reproduce it: the command or steps, and what they gave
 - The cause you saw, and everywhere else it shows
 
+**Owner decisions:** (leave out when there are none)
+
+- What the owner decided, and the reason that came with it
+
 **Acceptance criteria:**
 
-- [ ] Specific, testable criterion 1
-- [ ] Specific, testable criterion 2
-```
-
-When the maintainer decided something beyond the category and state, add it between the findings and the criteria:
-
-```markdown
-**Owner decisions:**
-
-- What the maintainer decided, and the reason that came with it
+- [ ] Criterion
 ```
 
 ## Examples
@@ -136,14 +130,14 @@ The desired behavior, the acceptance criteria and the owner decisions bind this 
 
 **Current behavior:**
 When a feature request is rejected, the issue is closed with a `wontfix` label
-and a comment. When a similar request arrives, the maintainer has to recall or
+and a comment. When a similar request arrives, the owner has to recall or
 search for the earlier discussion.
 
 **Desired behavior:**
 Each rejected concept has a file `.out-of-scope/<concept>.md` with a
 `# Concept Name` heading, the decision, the reason, and a "Prior requests" list
 linking every issue that asked for it. Triage of a new issue that resembles one
-shows the maintainer the earlier rejection.
+shows the owner the earlier rejection.
 
 **Findings** (`main` at `4e1a9c2`)
 
@@ -155,7 +149,7 @@ shows the maintainer the earlier rejection.
 
 **Owner decisions:**
 
-- The maintainer confirms every match, because two requests can sound alike and
+- The owner confirms every match, because two requests can sound alike and
   ask for different things. Automatic matching was ruled out for that reason.
 - Only rejected enhancements are recorded, because a rejected bug report says
   nothing about what the project wants to be.
@@ -167,7 +161,7 @@ shows the maintainer the earlier rejection.
 - [ ] Rejecting a second request for the same concept adds it to that file's
       "Prior requests" list
 - [ ] Triaging an issue that resembles a rejected concept shows that file to the
-      maintainer
+      owner
 ```
 
 ### Good agent brief (PR)
@@ -218,7 +212,7 @@ Without the flag, the output is what it was before the PR.
 **Summary:** Make `clip()` stop at word boundaries
 
 **What to do:**
-Quick fix in `src/text.ts`: split on spaces in `clip()`. The maintainer wants a
+Quick fix in `src/text.ts`: split on spaces in `clip()`. The owner wants a
 small PR.
 
 **Acceptance criteria:**
@@ -227,6 +221,6 @@ small PR.
 
 This is bad because:
 - The summary and "What to do" hand over a fix, which goes stale and hides the problem it was meant to solve
-- "Quick fix" and "small PR" are the reporter's guesses, and the second is credited to the maintainer
+- "Quick fix" and "small PR" are the reporter's guesses, and the second is credited to the owner
 - Nothing says what happens now, how to see it, or which commit was looked at
 - The criterion cannot be checked

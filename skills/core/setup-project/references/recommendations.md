@@ -39,22 +39,40 @@ Without `gh`, use `curl -fsSL https://raw.githubusercontent.com/Hissal/hskills/<
 |---|---|
 | `catalog.json` | Each skill ID's folder `path` and its direct `requires` |
 | `collection.json` | Core and each pack's member folders |
-| `docs/catalog.md` | What each skill and pack is for, and the section of vendor picks decided as setup offers |
-| `<skill path>/SKILL.md` | Its `description`, and `disable-model-invocation` for the idle cost |
+| `<skill path>/SKILL.md` | What it is for, in its `description`, and `disable-model-invocation` for the idle cost |
 | `<guide path>/SETUP.md` | A recommended pack's detection signals, requirements and named vendor offers |
 
-A pack's guide is its member folder ending in `-guide`. Read its `SETUP.md` from an installed copy when there is one and from the commit otherwise; reading installs nothing. A 404 for `SETUP.md` once `catalog.json` has been read means the pack has nothing to configure. A pack in `docs/catalog.md` and absent from `collection.json` is not built at this commit: leave it out of the view, and keep its vendor offers that fit the stack.
+A pack's guide is its member folder ending in `-guide`. Read its `SETUP.md` from an installed copy when there is one and from the commit otherwise; reading installs nothing. A 404 for `SETUP.md` once `catalog.json` has been read means the pack has nothing to configure.
 
 When `catalog.json` cannot be read, name the failure and the next step (`gh auth login`, or the network), and build the view from the other sources with that repo marked not checked.
 
-**Vendor sources.** Read each candidate's own repository or documentation for its skills, commands, agents, hooks and telemetry. Candidates come from the catalog's vendor offers that fit the stack, a pack's `SETUP.md`, and the vendors of the stack's main tools. Vendor offers that a pack decision names are made in this view, under the catalog's conditions. Look once for each candidate's source, in the vendor's own organisation and documentation; one you cannot find takes a row marked `source not found`, with no route.
+**Vendor sources.** Read each candidate's own repository or documentation for its skills, commands, agents, hooks and telemetry. Candidates come from the [settled offers](#settled-vendor-offers) that fit the stack, a pack's `SETUP.md`, and the vendors of the stack's main tools. Look once for each candidate's source, in the vendor's own organisation and documentation; one you cannot find takes a row marked `source not found`, with no route.
 
 A repo is **agentic** when it builds agents, MCP servers or agent tooling: `.mcp.json`, an MCP or agent SDK dependency, a plugin manifest, or that stated intent. An instruction file alone is no signal. For an agentic repo, always offer both of these from Anthropic's `claude-plugins-official` marketplace (`anthropics/claude-plugins-official`, under `plugins/<name>/`):
 
 - `mcp-server-dev`: skills for designing and building MCP servers, each skill its own row.
 - `agent-sdk-dev`: a project scaffold command and verifier agents for the Claude Agent SDK. It ships no skill folder, so its route is the Claude Code plugin alone.
 
-**Dependency-shipped guidance.** Look through what each direct dependency has already put on disk, in whichever folder its package manager restores to:
+### Settled vendor offers
+
+Offer each of these when its row fits the stack, under the terms it names, whether or not a pack covers that stack. Where a source has renamed, added or dropped skills since, go by what it holds now.
+
+| Stack | Offer | Terms |
+|---|---|---|
+| React | `react-best-practices`, `composition-patterns`, and `react-view-transitions` where the app uses view transitions, from `vercel-labs/agent-skills` | |
+| Sonner | `ask-sonner`, from `emilkowalski/skills` | |
+| Deployed on Vercel | `vercel-optimize`, from `vercel-labs/agent-skills` | |
+| A web UI to check in a browser | Playwright's CLI, trace and component-testing skills, from `microsoft/playwright-cli` and `microsoft/playwright`; the Chrome DevTools MCP server and its diagnostics skills, from `ChromeDevTools/chrome-devtools-mcp` | The harness's own browser comes first, and one driver serves a run. The MCP server and the skills are separate picks. A new durable end-to-end suite uses Playwright Test; an existing runner stays. |
+| Any web frontend | `modern-web-guidance`, from `GoogleChrome/modern-web-guidance` | Tell the owner that its description calls itself mandatory for all frontend work, and that it runs an unpinned `npx` package. |
+| A Chrome extension | `chrome-extensions`, from `GoogleChrome/modern-web-guidance` | |
+| Fastify | `fastify`, from `mcollina/skills` | Label it a maintainer's own knowledge, not the project's official guidance. |
+| Vite, Vitest, pnpm | `vite`, `vitest` and `pnpm`, from `antfu/skills` | Label them a maintainer's own collection, not the projects' official guidance. A new TypeScript project on Vitest also gets a separate `tsc` check, because Vitest does not check types. |
+| Supabase, Neon | The vendor's own skills, from `supabase/agent-skills` and `neondatabase/agent-skills` | |
+| TypeScript, in Claude Code | The `typescript-lsp` plugin, from `anthropics/claude-plugins-official` | Offer it as a trial, with the language server pinned to an exact version. |
+
+### Dependency-shipped guidance
+
+Look through what each direct dependency has already put on disk, in whichever folder its package manager restores to:
 
 - `AGENTS.md`, `CLAUDE.md`, a root `SKILL.md`, `skills/*/SKILL.md`, `dist/skills/` or `.claude-plugin/`: agent guidance.
 - Bundled documents the package tells agents to read, such as `dist/docs/`.

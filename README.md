@@ -7,7 +7,7 @@ The aim is an agent that decides well on its own, given as little text as that t
 - **Core** is useful in any project.
 - **Packs** are optional add-ons for one kind of work, such as Unity or C#.
 
-[`collection.json`](collection.json) lists which skills each holds, and each skill's folder under [`skills/`](skills/) opens with what it is for. With core installed, the `guide` skill suggests a workflow for the job at hand: call it with `/guide`, or `$guide` in Codex.
+[The skill list](docs/skills.md) says what each one does, who starts it and what it requires. With core installed, the `guide` skill suggests a workflow for the job at hand: call it with `/guide`, or `$guide` in Codex.
 
 ## Install
 

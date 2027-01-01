@@ -323,6 +323,71 @@ fs.symlinkSync = function(target, dest, type) {
     }
   }],
 
+  ...['each personal file', 'a respelled path', 'the folder above'].map(kind => ['refuses a record that lists ' + kind + ' as a skill link', f => {
+    const files = ['.claude/CLAUDE.md', '.codex/AGENTS.md', '.config/opencode/AGENTS.md'].map(name => path.join(f.home, name));
+    const target = path.join(f.repo, 'old-steering.md');
+    for (const file of files) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.symlinkSync(target, file, 'file');
+    }
+    const alias = path.join(f.repo, 'home-alias');
+    fs.symlinkSync(f.home, alias, process.platform === 'win32' ? 'junction' : 'dir');
+    const claims = kind === 'each personal file' ? files
+      : kind === 'a respelled path' ? [path.join(alias, '.codex/AGENTS.md'), f.home + '/.claude/../.claude/CLAUDE.md']
+        : [path.join(f.home, '.claude'), path.join(f.home, '.config')];
+    fs.mkdirSync(path.dirname(f.record), { recursive: true });
+    for (const claim of claims) {
+      const text = JSON.stringify({ version: 1, links: [{ path: claim, target, type: 'symlink' }], ownerSteering: true, steering: [null] });
+      fs.writeFileSync(f.record, text);
+      for (const command of ['install', 'doctor', 'uninstall']) {
+        f.run(1, command);
+        assert.match(f.last.stderr, /personal CLAUDE\.md or AGENTS\.md; nothing was changed/);
+        assert.equal(f.last.stdout, '');
+      }
+      for (const file of files) assert.equal(fs.readlinkSync(file), target);
+      assert.equal(fs.readFileSync(f.record, 'utf8'), text);
+      assert.equal(fs.existsSync(f.targets[0]), false);
+    }
+  }]),
+  ...['write', 'rename'].map(step => ['a record ' + step + ' that fails leaves the old record readable', f => {
+    f.run(0);
+    const old = JSON.stringify({ ...JSON.parse(fs.readFileSync(f.record)), ownerSteering: true, steering: [] });
+    fs.writeFileSync(f.record, old);
+    const preload = path.join(f.repo, 'fail-record.cjs');
+    fs.writeFileSync(preload, `const fs = require('fs');
+const { writeFileSync, renameSync } = fs;
+const stop = () => { throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); };
+const isRecord = file => String(file).includes('install.json');
+fs.writeFileSync = function(file, text, ...rest) {
+  if (${step === 'write'} && isRecord(file)) { writeFileSync(file, text.slice(0, 20)); stop(); }
+  return writeFileSync.call(this, file, text, ...rest);
+};
+fs.renameSync = function(from, to) {
+  if (${step === 'rename'} && isRecord(to)) stop();
+  return renameSync.call(this, from, to);
+};
+`);
+    f.nodeArgs = ['--require', preload];
+    f.run(1);
+    assert.match(f.last.stderr, /FAIL install: disk full/);
+    assert.equal(fs.readFileSync(f.record, 'utf8'), old);
+    assert.deepEqual(fs.readdirSync(path.dirname(f.record)).filter(name => name.startsWith('install.json')), ['install.json']);
+    f.nodeArgs = [];
+    f.run(0, 'doctor');
+    f.run(0);
+    assert.equal('steering' in JSON.parse(fs.readFileSync(f.record)), false);
+  }]),
+  ['an old steering path that cannot exist stops no command', f => {
+    const text = JSON.stringify({ version: 1, links: [], steering: [{ path: path.join(f.home, 'x'.repeat(5000)) }, { path: path.join(f.home, 'a\0b') }] });
+    fs.mkdirSync(path.dirname(f.record), { recursive: true });
+    for (const command of ['doctor', 'uninstall', 'install']) {
+      fs.writeFileSync(f.record, text);
+      if (command === 'doctor') { f.run(1, command); assert.doesNotMatch(f.last.stderr, /ENAMETOOLONG|null bytes/); }
+      else f.run(0, command);
+    }
+    assert.equal(JSON.parse(fs.readFileSync(f.record)).links.length, 2);
+  }],
+
   ['refuses an empty ownership record without installing', (f) => {
     fs.mkdirSync(path.dirname(f.record), { recursive: true });
     fs.writeFileSync(f.record, '');

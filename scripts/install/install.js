@@ -9,6 +9,28 @@ const { parse } = require('../check/manifest');
 function stat(file) {
   try { return fs.lstatSync(file); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
 }
+function present(file) {
+  try { fs.lstatSync(file); return true; } catch { return false; }
+}
+function spellings(file) {
+  const plain = path.resolve(file);
+  let real = plain;
+  try { real = path.join(fs.realpathSync(path.dirname(plain)), path.basename(plain)); } catch {}
+  return [plain, real].map(name => ['win32', 'darwin'].includes(process.platform) ? name.toLowerCase() : name);
+}
+function holds(outer, file) {
+  return spellings(outer).some(a => spellings(file).some(b => a === b || b.startsWith(a.endsWith(path.sep) ? a : a + path.sep)));
+}
+function replaceFile(file, text) {
+  const next = file + '.' + process.pid + '.tmp';
+  try {
+    fs.writeFileSync(next, text, { flush: true });
+    fs.renameSync(next, file);
+  } catch (e) {
+    fs.rmSync(next, { force: true });
+    throw e;
+  }
+}
 function owned(link) {
   const info = stat(link.path);
   return info && info.isSymbolicLink() && path.resolve(path.dirname(link.path), fs.readlinkSync(link.path)) === link.target;
@@ -47,10 +69,13 @@ function main() {
   const data = previous ? JSON.parse(before) : { version: 1, links: [] };
   if (data.version !== 1 || !Array.isArray(data.links) || data.links.some(l => !l || typeof l.path !== 'string' || !path.isAbsolute(l.path) || typeof l.target !== 'string' || !path.isAbsolute(l.target) || !['symlink', 'junction'].includes(l.type)) || new Set(data.links.map(l => l.path)).size !== data.links.length) throw new Error('invalid ownership record');
   if (data.selections && (!Array.isArray(data.selections.packs) || data.selections.packs.some(p => typeof p !== 'string') || !Array.isArray(data.selections.projects) || data.selections.projects.some(p => !p || typeof p.root !== 'string' || !path.isAbsolute(p.root) || typeof p.skill !== 'string'))) throw new Error('invalid selections in ownership record');
+  const personal = ['.claude/CLAUDE.md', '.codex/AGENTS.md', '.config/opencode/AGENTS.md'].map(file => path.join(home, file));
+  const claimed = data.links.find(link => personal.some(file => holds(link.path, file)));
+  if (claimed) throw new Error('the ownership record lists ' + claimed.path + ' as a skill link, but it is or holds your personal CLAUDE.md or AGENTS.md; nothing was changed. Remove that entry from ' + record);
   // Older versions recorded personal steering files under these two keys. The files
   // belong to the user: name them, then forget them.
   for (const entry of Array.isArray(data.steering) ? data.steering : []) {
-    if (typeof entry?.path !== 'string' || !fs.lstatSync(entry.path, { throwIfNoEntry: false })) continue;
+    if (typeof entry?.path !== 'string' || !present(entry.path)) continue;
     console.log('STEERING no longer managed, left as it is: ' + entry.path);
     if (!fs.existsSync(entry.path)) console.log('STEERING link to a missing file, so nothing is read from it; put your own file there: ' + entry.path);
   }
@@ -161,7 +186,7 @@ function main() {
       const after = JSON.stringify(data, null, 2) + '\n';
       if (after !== before) {
         fs.mkdirSync(path.dirname(record), { recursive: true });
-        fs.writeFileSync(record, after);
+        replaceFile(record, after);
       }
     }
   }

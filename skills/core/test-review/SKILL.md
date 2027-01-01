@@ -77,7 +77,7 @@ Open with the verdict, and say so plainly when the tests are good. Then, worst f
 - **Delete** a test that breaks the rules and guards nothing that another test does not. Its history can show what it guards: one added with a bug fix guards against that bug.
 - **Unsure?** Plant the mistake it might catch and run the tests. Keep the test when that does not settle it, and list it.
 
-Everything the old tests caught must still be caught. Where a deleted test caught a real mistake, plant that mistake and see another test go red.
+Everything the old tests caught must still be caught. Where a deleted test caught a real mistake, plant that mistake and see another test go red. A repair that changes what a test feeds the code can lose a check too: make sure some test still catches the mistakes the old one caught, or list the loss with the gaps.
 
 When any test pinned a tuned value, finish by retuning the values the tests in scope still use, lower and higher, and run them. A test that turns red still pins one: repair it too.
 

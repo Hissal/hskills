@@ -19,7 +19,7 @@ Research for [#2](https://github.com/Hissal/skill-collection/issues/2), part of 
 - **CC-*:** Claude Code docs, raw markdown via `curl -sL https://code.claude.com/docs/en/<page>.md`, fetched 2026-10-09. Pages are unversioned, so the local binary version (2.1.295) is the pin. Pages used: `skills`, `plugins/loading`, `plugins/install`, `plugins/measure`, `plugins-reference`, `settings`, `settings-reference`, `permissions`, `hooks`, `memory`, `output-styles`, `context-window`.
 - **CX-*:** Codex docs, `https://developers.openai.com/codex/<page>.md`, fetched 2026-10-09. Pages used: `skills`, `guides/agents-md`, `plugins`, `plugins/build`, `hooks`, `rules`, `config-reference`.
 - **CX-src:** `openai/codex` @ [`36ae156`](https://github.com/openai/codex/tree/36ae1561b9324c93d5638b45eb19fe2cc070a581) (main, sparse shallow clone, 2026-10-09). The local CLI is 0.147.0. Main may run ahead of the release, so read source claims as "current main". Links below are relative to `https://github.com/openai/codex/blob/36ae1561b9324c93d5638b45eb19fe2cc070a581/`.
-- **F:** the fork, local `C:\dev\skills\mattpocock-skills-unity` @ `3d926c6e1c2024ee2579f9f5fdb362d8dc5e6515`.
+- **F:** the fork, `Hissal/mattpocock-skills-unity` @ `3d926c6e1c2024ee2579f9f5fdb362d8dc5e6515`.
 - **Local:** `~/.claude/skills`, `~/.agents/skills`, `~/.agents/.skill-lock.json`, `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.codex/AGENTS.md`, `~/.claude/plugins/cache` (read only), plus the output of `claude plugin list` and `claude plugin details` (read-only CLI). Nothing was installed or changed. A throwaway `--plugin-dir` copy of the fork's `SKILL.md` files was made in the session scratchpad and used only for measurement.
 
 ---

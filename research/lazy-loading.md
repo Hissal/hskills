@@ -75,7 +75,7 @@ Routers were invoked with `/name` so that only the leaf step varied. Leaves had 
 | :- | :- | :- | :- |
 | Sibling in `.claude/skills`, router says "Read the leaf `../zorb-leaf/SKILL.md` (relative to this skill's base directory)" | `e3-router` | Read `…\.claude\skills\zorb-leaf\SKILL.md`, answered correctly. Haiku 1 of 1, Sonnet 1 of 1. No warning | observed |
 | Leaf named as a skill ("use the `named-leaf` skill in full") | `e3-router` | Model called `Skill(named-leaf)` → `tool_use_error: …cannot be used with Skill tool due to disable-model-invocation. Ask the user to run /named-leaf themselves… Do not replicate this skill's workflow by other means`. The model then declined to read the file and asked the user to run `/named-leaf` | observed |
-| Leaf at user scope, `~/.claude/skills/grill-me/SKILL.md` (an existing disabled fork skill, a symlink into the fork) | `e3-router` | Headless: Read denied ("…you haven't granted it yet"). Still denied with `--allowedTools "Read(~/.claude/skills/**)"`. Worked with `--add-dir ~/.claude/skills --add-dir C:/dev/skills/mattpocock-skills-unity` | observed |
+| Leaf at user scope, `~/.claude/skills/grill-me/SKILL.md` (an existing disabled fork skill, a symlink into the fork) | `e3-router` | Headless: Read denied ("…you haven't granted it yet"). Still denied with `--allowedTools "Read(~/.claude/skills/**)"`. Worked with `--add-dir ~/.claude/skills --add-dir <fork checkout>` | observed |
 | Plugin router reading its own `ref.md` and sibling `../pleaf/SKILL.md` | `e3b-proj` + `e3b-plugin` | Both reads denied headless, **even the router's own supporting file**. Both worked with `--add-dir <plugin dir>`. Relative path resolved correctly | observed |
 | Per-project install: real folders in `.agents/skills`, junctions in `.claude/skills` | `e3c-agents` | "Base directory" is the **link** path (`.claude\skills\zorb-router`), so `../zorb-leaf` resolved inside `.claude/skills`. Worked | observed |
 | Codex, both in `.agents/skills` with `allow_implicit_invocation: false`, `$zorb-router …` | `e5-codex` | Neither router nor leaf in the catalog (control skill was). `$zorb-router` injected `<skill><name>…<path>…` and the model ran `Get-Content` on `.agents\skills\zorb-leaf\SKILL.md` and answered correctly. No warning about the leaf's policy | observed |
@@ -110,13 +110,3 @@ Hook: `node pointer.js` reads stdin JSON and prints `HOOK-POINTER-Q8Q: for zorbl
 - Plain stdout of `UserPromptSubmit` "is added as extra developer context", and `matcher` is ignored for this event [CX-hooks#userpromptsubmit] (*documented*).
 - In `codex exec`, with the project marked trusted through a `-c projects.'<path>'.trust_level="trusted"` session flag, the hook **did not run**: no pointer in the rollout, no stderr warning (*observed*). This matches "new or changed hooks are marked for review and skipped until trusted" [CX-hooks#review-and-trust-hooks] (*documented*). Trust is recorded through `/hooks`, which persists into the owner's Codex state. `--dangerously-bypass-hook-trust` was refused by this environment's safety classifier. **Zero cost when silent is therefore unverified on Codex.** It is expected, since only stdout is injected (*inferred*).
 - Pack implication: every new or edited Codex hook needs one interactive `/hooks` trust step per machine before it does anything. Until then it fails silently in `codex exec` (*observed* + *documented*).
-
-## Implications for the map (proposed, not decided)
-
-- **"Load C# knowledge when a `.cs` file is touched"** works on Claude in two ways:
-  - a project **rule** (body arrives automatically, once, at the cost of the full body);
-  - a project **`paths:` skill** (only the description arrives; the model must still invoke it).
-  
-  Neither works from a plugin. Codex needs a hook.
-- **Routers over disabled leaves (option 2 in #15)** hold up on both harnesses for leaves installed side by side in a project, and need a permission setup for user-scope or plugin leaves on Claude. The router text must say *Read the file*, not *use the skill*.
-- **Hook pointers** are confirmed free when silent on Claude; on Codex they carry a one-time trust step per hook.

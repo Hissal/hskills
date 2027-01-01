@@ -30,7 +30,7 @@ The owner reports the same expansion by hand on Cursor, Antigravity and OpenCode
 
 **Re-run for this note.** Three `delegate_task` children, briefs told to follow no skill and report the message as received:
 
-- **A**, Claude Haiku 5.5: `First mention: $why and second mention: $wait-what end of test line.` The session log shows a `<command-name>/wait-what</command-name>` block with the `wait-what` body and `ARGUMENTS: end of test line. …`, then the full message with the first mention rewritten to `/why [The user invoked this skill. Follow the instructions at: /home/agent/.claude/skills/why/SKILL.md]`.
+- **A**, Claude Haiku 5.5: `First mention: $why and second mention: $wait-what end of test line.` The session log shows a `<command-name>/wait-what</command-name>` block with the `wait-what` body and `ARGUMENTS: end of test line. …`, then the full message with the first mention rewritten to `/why [The user invoked this skill. Follow the instructions at: ~/.claude/skills/why/SKILL.md]`.
 - **B**, Claude Haiku 5.5: `glued x$why here, in parens ($wait-what) here, trailing comma $why, here.` Delivered unchanged; nothing injected.
 - **C**, Codex GPT-6 Luna: the same line as A. Delivered unchanged; nothing injected.
 

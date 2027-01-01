@@ -1,6 +1,8 @@
 # Research: Unity verification tooling and environments
 
-Status: historical evidence for the Unity pack, not a collection decision. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references. Bare `#N` issue numbers refer to the tracker of the repo this note was written in. GitHub links were pinned afterwards, to the last commit on or before the note's date (2026-09-23), not recorded at reading time.
+**Read and run:** from 2026-09-23 to 2026-10-05 on Editor 6000.6.2f1, CLI 1.0.0-beta.11 and beta.12, `com.unity.pipeline` 0.7.0-exp.1 and 0.8.0-exp.1. Windows. The skill text was checked again on later versions, which it names; where the two differ, the skill is newer.
+
+Status: evidence behind the Unity pack; the skills hold the rules. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references. Bare `#N` issue numbers refer to the tracker of the repo this note was written in. GitHub links were pinned afterwards, to the last commit on or before the note's date (2026-09-23), not recorded at reading time.
 
 Ticket: [#4](https://github.com/Hissal/mattpocock-skills-unity/issues/4) (part of #1). Researched 2026-09-23.
 

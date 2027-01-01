@@ -1,6 +1,6 @@
 # Guard approval portability
 
-Read on 2026-10-13 for [core guard rule set #43](https://github.com/Hissal/skill-collection/issues/43) and [human-only approval in full access #56](https://github.com/Hissal/skill-collection/issues/56). This is source research, not an installation or runtime verification. No donor scripts or dangerous commands were executed.
+Read on 2026-10-13 for [core guard rule set #43](https://github.com/Hissal/skill-collection/issues/43) and [human-only approval in full access #56](https://github.com/Hissal/skill-collection/issues/56). Read from the hosted docs of that day and OpenCode source at `df63a72`; no versions were installed. This is source research, not an installation or runtime verification. No donor scripts or dangerous commands were executed.
 
 ## Findings
 

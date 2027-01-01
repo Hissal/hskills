@@ -6,7 +6,8 @@
 
 Every skill is listed in [`collection.json`](../collection.json) by its folder path, in `core` or in exactly one pack.
 
-- A pack name is lowercase kebab-case. It is never `core`: that pack's plugin would take the name of the core plugin.
+- A path is exactly `skills/core/<skill>` or `skills/packs/<pack>/<skill>`, with forward slashes and no slash at the end. Pack and skill folders are lowercase kebab-case, of letters and digits.
+- A pack is never named `core`: that pack's plugin would take the name of the core plugin.
 - `expensive` marks the [expensive workflows](../GLOSSARY.md), as each skill's own spec decides. It adds no membership. Such a skill is user-invoked, except `code-review` and `research`.
 - What a skill requires stays in [its metadata](skill-requirements.md), never here.
 

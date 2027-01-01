@@ -118,5 +118,6 @@ The monthly drift report, or `node scripts/vendor/drift.js` by hand, lists what 
    - **`nothing-to-take`**: done.
    - **`clean`**: the script has moved the pin, the baseline and `NOTICE.md` to the head. Review the copy's diff.
    - **`conflict`**: resolve every file on a `CONFLICT:` line in the copy, keeping the intent of both sides. Delete/modify and binary conflicts left the copy untouched; their reason is on stderr. Then move the pin and baseline by hand to the head you noted, confirming it matches the 12-character prefix in the `>>>>>>>` marker labels (if the source moved meanwhile, discard and start again): replace `vendor/<owner>/<repo>/<name>/` with the source folder at that commit as in Intake step 3, set the entry's `sha`, and run `node scripts/vendor/notice.js`.
-3. Run the check and the drift report (Intake step 8). The drift report now lists the skill as `current` or `local-drift`. Update `changes` if the local changes are now different.
-4. **Commit** copy, baseline, lock and `NOTICE.md` in one commit, so the pin and baseline move together, then run the scan (Intake step 10).
+3. Update the lock entry's `changes` if the local changes are now different. Then [generate again](collection-files.md#generated-files) what the lock and the skill's frontmatter feed: the notices and the skill list.
+4. Run the check and the drift report (Intake step 8). The drift report now lists the skill as `current` or `local-drift`.
+5. **Commit** copy, baseline, lock and everything generated in one commit, so the pin and baseline move together, then run the scan (Intake step 10).

@@ -14,7 +14,7 @@ The value is a JSON array of skill IDs inside a YAML string. Leave the key out w
 - Declare only knowledge the skill cannot work without. An optional pack lookup, a suggestion, related reading or a call to another process is no requirement.
 - A requirement gives no permission to start a user-invoked workflow: that still takes the human's own call.
 - Every ID belongs to a skill in this repository, and no chain of requirements comes back to its start. A core skill requires only core skills, and a pack skill only core skills and those of its own pack, because core and each pack ship as separate plugins.
-- Name a file of the required skill with a relative Markdown link into that skill's folder, so the check sees when it moves. This holds in the references too. The link only names the file: at run time the agent gets it by loading the skill.
+- Name a file of the required skill with a relative Markdown link into that skill's folder, so the check sees when that file is moved or renamed. This holds in the references too. When the skill's whole folder moves, the check misses it: search for the old path and fix each link. The link only names the file: at run time the agent gets it by loading the skill.
 
 ## Hard requirements at runtime
 

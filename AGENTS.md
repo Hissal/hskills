@@ -15,10 +15,10 @@ A personal collection of agent skills, written for frontier models and used in m
 | When you | Read |
 |---|---|
 | Look for a skill, or see what each one does and requires | [The skill list](docs/skills.md), generated from the skills |
-| Add a skill, or change its frontmatter, references or scripts | [Skill format](docs/skill-format.md) |
+| Add, move or rename a skill, or change its frontmatter, references or scripts | [Skill format](docs/skill-format.md) |
 | Make a skill require another one, or change what it requires | [Skill requirements](docs/skill-requirements.md) |
 | Add, move, rename or remove a skill, or change its frontmatter or what a pack holds | [Collection files](docs/collection-files.md), which says what to generate again |
-| Write a pack skill or a guide, or make a core skill ask the packs for something | [Packs and guides](docs/packs.md), then [Core extension points](docs/agents/core-extension-points.md) for what core asks |
+| Write or move a pack skill or a guide, or make a core skill ask the packs for something | [Packs and guides](docs/packs.md), then [Core extension points](docs/agents/core-extension-points.md) for what core asks |
 | Evaluate or trim a skill, when the owner asks for it | [`skill-eval`](.claude/skills/skill-eval/SKILL.md), which Claude Code lists as `/skill-eval`; it is not part of the collection |
 | Run an eval by hand | [Behavioural evals](docs/behavioural-evals.md), or [Trigger evals](docs/trigger-evals.md) for whether a skill fires |
 | Change the shared stop template, a harness pin or an eval model | [The required missing-requirement case](docs/behavioural-evals/missing-requirement.md), which you then rerun |

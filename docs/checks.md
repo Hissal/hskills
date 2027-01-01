@@ -33,10 +33,10 @@ A fail rule gets a fixture that fails and a close neighbour that passes (`expect
 - `files` is written untracked into a scratch git repository. `committed`, in the same shape, is committed first.
 - `history` is a list of earlier commits, `{ files, tag? }`, each a whole tree, for a rule that reads git history. `committed` then replaces the last tree.
 - `expect` lists each finding as `<fail|warn> <rule> <file>`. A finding you did not list fails the case. Wording and line numbers are not compared.
-- `output` (optional) covers what else the check prints: a string must appear in it, and regexes must match its other lines one to one.
-- `before` (optional) lists repository scripts to run on the fixture first, such as a generator. With `clean: true` they must leave every committed file unchanged.
+- `output` (optional) is a list, for what else the check prints. A string in it must appear somewhere in the output. Once it holds a regex, it has exactly one entry for each line that is not a finding, and each regex matches one of those lines.
+- `before` (optional) lists repository scripts to run on the fixture first, such as a generator. With `clean: true` they must leave the scratch repository without any change or new file, so put the case's files in `committed`.
 - `env` (optional) sets environment variables for the check.
-- `skill()` and `skillMd()` build a skill that passes every rule, gates included; `gate` and `openai` replace a gate, or leave it out with `null`. When a rule makes a field required, add the field there once.
+- `skill()` builds a whole skill that passes every rule, gates included. `skillMd()` builds only its `SKILL.md`, without the Codex gate. `gate` and `openai` replace a gate, or leave it out with `null`. When a rule makes a field required, add it to `skillMd()` once.
 - Write CRLF, a BOM and other odd bytes as escapes (`'\r\n'`, `'\uFEFF'`), so this repository stays LF and BOM-free.
 
 ### Running part of the fixtures

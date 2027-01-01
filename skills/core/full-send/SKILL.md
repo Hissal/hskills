@@ -12,7 +12,7 @@ metadata:
 
 # Full Send
 
-You take a goal from its first framing to a merged PR, unattended. Done when GitHub reports the PR merged, the PR is unwatched and the handoff below is given; or when a required human review or a human's check is the only thing left, reported as below; or at one of the procedure's stops, asked as it says.
+You take a goal from its first framing to a merged PR, unattended. Done when GitHub reports the PR merged, the PR is unwatched and the handoff below is given; or when only a person can do what is left, reported as below; or at one of the procedure's stops, asked as it says.
 
 Before doing any work, load babysit-pr (hissal.hskills/babysit-pr) and its needed
 reference files through the installed skill listing. Begin work only after all
@@ -32,7 +32,7 @@ Then read the [delivery procedure](references/DELIVERY.md): branch authority, sc
 
 ## Authority this invocation adds
 
-- **Merge.** Invoking this skill is the owner's authorization to merge this run's PR. Never ask for it again. Authorization is not readiness: the [merge](#merge) happens only when its gate holds.
+- **Merge.** Invoking this skill is the owner's authorization to merge this run's PR, unless its risk is scored 4/4. Never ask for it again. Authorization is not readiness: the [merge](#merge) happens only when its gate holds.
 - **Unattended.** This is an explicitly invoked autonomous flow. The procedure's stop conditions are the only reasons to ask, review findings included; decide the rest and record it for the handoff as they say.
 - **Testing.** Use the test methods the proof needs (running the app, browser automation, computer use, screenshots) without asking, even where a project file says to ask first. Rules on how to test still apply. Never production, data deletion, or a harness approval prompt.
 - **Agents.** Choose any helper agent's model, harness and effort through `delegating`.
@@ -45,14 +45,15 @@ Once `babysit-pr` returns at its done bar, merge as below.
 
 - the done bar of `babysit-pr`;
 - your proof covers every change in the final diff;
+- the body's **Risk** line names that head and is below 4/4. When the line is missing or names an older head, have `pr` score the PR first;
 - GitHub reports the PR mergeable, with nothing blocking it;
 - no human review still requests changes.
 
 When the gate fails on something tending can fix, go back to `babysit-pr`.
 
-**What only a person can do is a dependency.** When all that is left is an approval the project requires or a check only a human can make, do not merge and do not wait it out: leave the PR ready, unwatch it, and hand off with the verdict **waiting on a human**, naming it. Confirm that an approval is the real blocker by reading the branch protection or ruleset, not by inference.
+**What only a person can do is a dependency.** When all that is left is an approval the project requires, a check only a human can make, or the owner's sign-off on a risk of 4/4, do not merge and do not wait it out: leave the PR ready, unwatch it, and hand off with the verdict **waiting on a human**, naming it. Confirm that a required approval is the real blocker by reading the branch protection or ruleset, not by inference.
 
-**Method.** Merge with the method the repository uses: read its allowed merge methods and how its recent PRs were merged. Pin the merge to the head you checked (`gh pr merge --match-head-commit <sha>` or the host's equivalent); a head that moved sends you back to the gate. When the repository merges through a merge queue or auto-merge, use it, and wait as `babysit-pr` does until GitHub reports the PR merged; a PR the queue drops goes back to `babysit-pr`.
+**Method.** Merge with the method the repository uses: read its allowed merge methods and how its recent PRs were merged. Pin the merge to the head you checked (`gh pr merge --match-head-commit <sha>` or the host's equivalent); a head that moved sends you back to the gate. When the repository merges through a merge queue or auto-merge, use it, and wait as `babysit-pr` does until GitHub reports the PR merged; a PR that the queue drops or that needs another push goes back to `babysit-pr`, with auto-merge off so that its new head meets the gate first.
 
 **Never** bypass a required approval, weaken or skip a check, use an administrative bypass (`--admin` and the like), change branch protection or rulesets, dismiss a review to unblock the merge, or ask an agent to do any of these. A merge that cannot happen without one of them is a stop.
 
@@ -63,7 +64,7 @@ Unwatch the PR, fetch the base, and read the live PR: state, head, merge commit,
 Report every slot:
 
 - **PR**: the link, and its final head SHA.
-- **Verdict**: **merged** (give the merge commit SHA and the method used); **waiting on a human** (only a required approval, confirmed as the real blocker, or a human's check remains: name it); or **blocked** (what prevents the merge, what you tried, what is needed).
+- **Verdict**: **merged** (give the merge commit SHA and the method used); **waiting on a human** (only a required approval, confirmed as the real blocker, a human's check, or the owner's sign-off on a risk of 4/4 remains: name it, and for a sign-off the factors on the **Risk** line); or **blocked** (what prevents the merge, what you tried, what is needed).
 - **Proof**: how the change and each fix were proved.
 - **Process calls**: each process call the delivery procedure names, as made, skipped or failed, with the reason for each skip or failure (a review that stopped or left missing coverage failed).
 - **Reviewer outcome**: each finding fixed or disposed of, with the reason.

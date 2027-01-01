@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.4.0](https://github.com/Hissal/hskills/compare/v0.3.1...v0.4.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **testing:** rename the tdd skill to testing ([#510](https://github.com/Hissal/hskills/issues/510))
+
+### Features
+
+* **eval:** add the skill-eval skill ([#516](https://github.com/Hissal/hskills/issues/516)) ([5559535](https://github.com/Hissal/hskills/commit/55595353128fbc51b7a6d405200d8c41318a23da))
+* **eval:** grade, blind and save runs that end in a pull request ([#519](https://github.com/Hissal/hskills/issues/519)) ([7e19fc0](https://github.com/Hissal/hskills/commit/7e19fc0fd49b298a544ba695161647fd65b29240))
+* **eval:** let an isolated run set its effort and seed its home ([#506](https://github.com/Hissal/hskills/issues/506)) ([e3e988e](https://github.com/Hissal/hskills/commit/e3e988ef7b220bb5846fb7238b5c5a32371fe60f))
+* **eval:** run evals on Opus and Astra only ([#507](https://github.com/Hissal/hskills/issues/507)) ([c31f16b](https://github.com/Hissal/hskills/commit/c31f16b821fb18d0db022b7a1b140e34177d9d38))
+* **eval:** split the eval procedure from its cases and add tools for a case library ([#514](https://github.com/Hissal/hskills/issues/514)) ([134f3cc](https://github.com/Hissal/hskills/commit/134f3cc09cff011e05f96c92e30cbf91d39cc512))
+* **tdd:** turn the skill into a guide to which tests are worth having ([#508](https://github.com/Hissal/hskills/issues/508)) ([cd38cb1](https://github.com/Hissal/hskills/commit/cd38cb1d103fd5a530370056aec094517fbf9992))
+* **test-review:** clean up bad tests when asked, and judge by the testing rules ([#517](https://github.com/Hissal/hskills/issues/517)) ([0faddf0](https://github.com/Hissal/hskills/commit/0faddf0f164c9b8e7373b0a49363256e379198bd))
+* **test-review:** put missed bugs first and recheck before reporting ([#521](https://github.com/Hissal/hskills/issues/521)) ([3d630ee](https://github.com/Hissal/hskills/commit/3d630ee676ea644705be146ea494acbaee4022d4))
+* **test-review:** watch for checks lost in a repair ([#518](https://github.com/Hissal/hskills/issues/518)) ([348c2b4](https://github.com/Hissal/hskills/commit/348c2b48416f5f827d9c9b605877ed5225b6bc26))
+* **testing:** rename the tdd skill to testing ([#510](https://github.com/Hissal/hskills/issues/510)) ([0f8be20](https://github.com/Hissal/hskills/commit/0f8be20b5c254ad9018d6bf998057bf4bd6a0800))
+
+
+### Bug Fixes
+
+* **delegating:** run shares of an agent's own job on its own model ([#520](https://github.com/Hissal/hskills/issues/520)) ([9f609ec](https://github.com/Hissal/hskills/commit/9f609ec215b0c680754fe51f7bb5fa332c6290ef))
+* **eval:** count a whole skill body in Codex output as the load ([#515](https://github.com/Hissal/hskills/issues/515)) ([051a31b](https://github.com/Hissal/hskills/commit/051a31bb71421efcdb26e67d585b3871ff9401a8))
+* **eval:** follow only the cd that lasts inside one command ([#512](https://github.com/Hissal/hskills/issues/512)) ([abeacc8](https://github.com/Hissal/hskills/commit/abeacc88b343db19eba0b4c0336de3f8f64caead))
+* **eval:** read each command from the folder its shell was in ([#509](https://github.com/Hissal/hskills/issues/509)) ([32d4533](https://github.com/Hissal/hskills/commit/32d453373c71f1d6f7ef0a11c9514db83f3f69d9))
+* **eval:** treat a hidden skill read as inconclusive ([#511](https://github.com/Hissal/hskills/issues/511)) ([a164e29](https://github.com/Hissal/hskills/commit/a164e29279e115801b1cc435b4f7f25bbfab0187))
+* **pr:** let an agent merge a stack the owner told it to merge ([#504](https://github.com/Hissal/hskills/issues/504)) ([a85b940](https://github.com/Hissal/hskills/commit/a85b94010808a28d370b0bb82118ba72b77d6991))
+
 ## [0.3.1](https://github.com/Hissal/hskills/compare/v0.3.0...v0.3.1) (2026-12-29)
 
 

@@ -177,7 +177,6 @@ At handback, or at the blocker where stated, offer a follow-up only when its con
 - `/test-review` on evidence of a broader test-quality problem outside the bug, naming the area and an example. A regression test alone is not that evidence.
 - `/hillclimb` when evidence establishes a performance problem and what remains is sustained improvement of a measurable result through competing experiments. Name the metric, the baseline and the remaining question. An ordinary measured fix stays in this diagnosis.
 - `/wizard` at the blocker, when a sequence only the human can perform blocks progress and an interactive procedure would materially help. Explain the outcome it reaches and where you resume. A single approval or value is asked for directly.
-- An incident review, when the bug was a real service incident, now stabilised, whose impact, timeline, contributing conditions or follow-ups still need examining: ask the pack guides this project lists for an *incident review* and offer what they name, with the incident. It reviews the incident, not this session's work. When no guide answers, offer nothing.
 - `/handoff` when the user chooses to defer or hand over the diagnosis and its evidence (the loop, the minimised repro, the refuted hypotheses) would be costly to rebuild. A tracker record that already holds them is not duplicated.
 
 Repeat an offer only when circumstances change materially. With no condition observed, end without one.

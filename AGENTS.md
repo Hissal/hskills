@@ -14,6 +14,7 @@ A personal collection of agent skills, written for frontier models and used in m
 
 | When you | Read |
 |---|---|
+| Look for a skill, or see what each one does and requires | [The skill list](docs/skills.md), generated from the skills |
 | Add a skill, or change its frontmatter, references, requirements or folder | [Skill format](docs/skill-format.md) |
 | Write or move a pack skill, or make a core skill ask the packs for something | [Core extension points](docs/agents/core-extension-points.md) |
 | Run an eval of any kind | [Evals](docs/evals.md), which says which kind answers your question and when one runs |
@@ -25,6 +26,7 @@ A personal collection of agent skills, written for frontier models and used in m
 | Write a research note | [Research area rules](docs/agents/research-rules.md) |
 | Name a commit, branch, issue or pull request, merge a release, or add a plugin manifest | [Names and releases](docs/releases.md) |
 | Change which skills core or a pack holds | [Generated plugin lists](docs/skill-format.md#generated-plugin-lists) |
+| Change a skill's frontmatter, folder or copied source | [Generated skill catalog](docs/skill-format.md#generated-skill-catalog), which you then regenerate |
 
 Research notes, evidence and handoffs record what was found or proposed at the time. Nothing in them is a rule, and much of it has since been decided otherwise.
 

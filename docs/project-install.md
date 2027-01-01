@@ -54,9 +54,8 @@ folder changes; it is not itself a fetchable source.
 
 The [skill format](skill-format.md#release-local-json-catalog) defines the JSON
 shape and generator. The generated dependency graph comes from skill metadata;
-[`docs/catalog.md`](catalog.md) remains the human catalog, including pack lists
-and optional routes. Optional lookups, suggestions and related reading do not
-become hard requirements.
+[`docs/skills.md`](skills.md) lists the same skills for people. Optional
+lookups, suggestions and related reading do not become hard requirements.
 
 The lock records the full resolved set, **core skills included**, even when a
 contributor already has core at user scope. Teammates must be able to reproduce

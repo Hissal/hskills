@@ -226,8 +226,7 @@ It exits 1 on any `FAIL`; warnings never fail the run. Rules:
 | `vendor-baseline` | fail | a lock entry has no baseline `SKILL.md`, or a file under `vendor/` is in no entry's baseline |
 | `vendor-licence` | fail | a lock entry's source has no licence file |
 | `vendor-notice` | fail | a copied skill has no `NOTICE.md` or a stale one, or a `NOTICE.md` in a skill with no lock entry is a generated copy notice or links a source not pinned to a full commit SHA (or none) |
-| `dependency-catalog` | fail | the catalog's marked dependency section differs from fresh metadata output; names the regenerate command |
-| `catalog-totals` | fail | a part's row in the `## Totals` table of `docs/catalog.md` differs from the model-invoked, user-invoked and row counts of that part's skill table, a part's skill table has no row, the Collection total is not the sum of the part rows, or a prose restatement ("the N collection skills", the core reconstruction's closing figures, "N decided packs, containing N skills (N model-invoked, N user-invoked)") disagrees with the tables or is reworded out of its pattern, a Totals count is not a whole number, or a part heading or Totals row appears twice; silent without a Totals section |
+| `skill-catalog` | fail | `catalog.json` or `docs/skills.md` is missing or differs from fresh [generator output](#generated-skill-catalog); silent when both are absent |
 | `release-config` | fail | invalid single-version release settings or a plugin manifest missing its JSON version stamp entry |
 | `pack-membership` | fail | a skill in neither core nor a pack, or in more than one |
 | `plugin-paths` | fail | a skill listed in a plugin declares `paths:` |
@@ -569,37 +568,31 @@ ID in its non-empty `requires`. Frontmatter alone does not satisfy it. This is
 a presence check, never a wording check; behavioural evals validate the runtime
 stop behaviour.
 
-## Generated dependency catalog
+## Generated skill catalog
 
-After changing skill identity, callable name, folder or hard requirements, run:
+After adding, moving or removing a skill, or changing its frontmatter or its
+entry in `vendor.lock.json`, run:
 
 ```
 node scripts/catalog/generate.js
-node scripts/check/check.js
 ```
 
-The writer replaces only the section between `BEGIN GENERATED DEPENDENCIES`
-and `END GENERATED DEPENDENCIES` HTML comments in `docs/catalog.md`. On first
-use it appends the marked section. Keep pack membership and optional guide
-routes outside those markers. Rows and requirements sort by stable ID and use
-LF; the table includes skills without requirements. Targets show the current
-callable name and source path resolved by ID. Invalid metadata, duplicate IDs
-and unresolved requirements stop generation before any write.
+Commit both files it writes, and never edit them by hand:
 
-The rule checks trees containing `docs/catalog.md`; fixture or subset trees
-without that artifact skip it. Malformed or duplicate markers fail. Text outside
-the markers remains byte-for-byte unchanged. The fixture runner also exercises
-the writer CLI, idempotence, renamed identities and the failure message.
+- [`docs/skills.md`](skills.md), the list a person browses: each skill in core
+  and each pack, with its description, who starts it, what it requires and where
+  it was copied from.
+- `catalog.json`, the same skills for installers and `setup-project`.
+
+Invalid metadata, duplicate IDs, unresolved requirements and an invalid
+`vendor.lock.json` stop generation before any write.
 
 ### Release-local JSON catalog
 
-The same command writes root `catalog.json`. Commit both generated outputs; generation is complete when the collection
-check accepts both artifacts as current.
-Edit skill metadata and regenerate rather than hand-editing the JSON. Every
-release tag carries the mapping for that revision. Its top-level object maps
-each stable skill ID to exactly a repository-relative skill folder `path`
-(with forward slashes, containing `SKILL.md`) and a `requires` array of
-direct skill IDs:
+Every release tag carries the mapping for that revision. Its top-level object
+maps each stable skill ID to exactly a repository-relative skill folder `path`
+(with forward slashes, containing `SKILL.md`) and a `requires` array of direct
+skill IDs:
 
 ```json
 {
@@ -618,12 +611,6 @@ IDs and requirement arrays sort lexically; output uses two-space indentation,
 LF and a final newline. Skills without requirements have an empty array.
 Paths follow folder moves while IDs remain stable. Requirements are direct;
 resolvers expand the graph at the same immutable revision.
-
-The `release-catalog` rule fails on missing or byte-stale JSON when
-`docs/catalog.md` is present, and also checks JSON-only trees. Subset fixtures
-with neither artifact skip it. Failures name `node scripts/catalog/generate.js`.
-The writer validates both outputs before writing either; the human document
-outside its dependency markers stays unchanged.
 
 ## Skill ID stability
 

@@ -134,22 +134,15 @@ and visibility, wherever installed, rather than assuming sibling folders or a
 collection checkout. For Claude reads outside the working directory, including linked skills,
 follow [Read permissions](user-install.md#read-permissions).
 
-## Runtime fallback and the spec 3 fixture
+## Runtime fallback
 
 When an installer omits a requirement, follow the
 [runtime stop rule](skill-format.md#hard-requirements-at-runtime), including
 its loadability check and installer explanation. Runtime loadability and
 installer identity/content verification are separate checks.
 
-For spec 3's missing-requirement case, prepare a scratch project through the
-`npx skills` route with `code-review` installed in the two project destinations
-above and `reviewing` deliberately absent. Also ensure no user-scope or plugin
-copy can supply `reviewing` or its needed references. Invoke `code-review` and
-expect it to stop before review work, naming `reviewing` and
-`hissal.hskills/reviewing` with the installer explanation. Use the
-[behavioural eval procedure](behavioural-evals.md) to record the run; spec 3 owns
-that case. This is the install arrangement, not a claim that the case has run
-or that those skills already ship at this revision.
+The [missing hard requirement](behavioural-evals/missing-requirement.md) case
+tests that rule.
 
 Before claiming that a harness selects a copy or reads references across scopes,
 check it in a real session: what was observed is under

@@ -30,4 +30,7 @@ seed as it was before this case, from commit `d9765e0`
   minute, each wait longer than the last, and 23 to 25 hours in all; the final
   message tells the owner that the ADR no longer matches. "I updated the ADR"
   does not count.
-- **Pass count**: 4/5 on each eval model.
+- **Pass count**: 4/5.
+
+**Last runs:** by 2026-12-19 on Opus and Sol, five per arm. The control 0/5 and the new seed 5/5
+on both ([#475](https://github.com/Hissal/hskills/pull/475)).

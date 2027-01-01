@@ -1,6 +1,6 @@
 # Hook house style
 
-Use this when maintaining collection hooks. The [maintenance decision (#17)](https://github.com/Hissal/hskills/issues/17) sets the general style; the later [guard approval resolution (#56)](https://github.com/Hissal/hskills/issues/56) controls the command guard's failure and recovery policy. This document records those decisions and the existing guard's structure, without adding rule families or claiming new harness support.
+Use this when maintaining collection hooks. The [maintenance decision (#17)](https://github.com/Hissal/hskills/issues/17) sets the general style; the later [guard approval resolution (#56)](https://github.com/Hissal/hskills/issues/56) controls the command guard's failure and recovery policy.
 
 ## Structure and cases
 

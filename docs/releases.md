@@ -71,7 +71,6 @@ verify generated catalog and automatic guide outputs before approving the PR.
 Guard plugin acceptance remains incomplete under #121; release stamping does
 not establish live hook trust or cross-platform behavior.
 
-Implementation evidence: [#122 offline dry run](../research/release-122.md).
 Configuration semantics: [release-please manifest documentation](https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md)
 and [action token behavior](https://github.com/googleapis/release-please-action#other-actions-on-release-please-prs)
 (read 2026-10-30).

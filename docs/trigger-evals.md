@@ -273,7 +273,7 @@ Primary sources inspected 2026-10-30; source reading, not a live runtime proof:
   (codex-rs tag `rust-v0.166.0`: `core/src/shell.rs`,
   `app-server-protocol/src/protocol/item_builders.rs`,
   `exec/src/event_processor_with_jsonl_output.rs`). A
-  [Windows capture](evidence/windows-install-2026-10-31/cross-scope-junction/user-to-project-codex.jsonl)
+  [Windows capture](https://github.com/Hissal/hskills/blob/archive/research-2027-01/docs/evidence/windows-install-2026-10-31/cross-scope-junction/user-to-project-codex.jsonl)
   shows the shape: the executable path and the script in double quotes, and
   reads such as `Get-Content -LiteralPath '<path>' -Raw`. A PowerShell read
   counts when the executable is `pwsh` or `powershell` (any path, optional

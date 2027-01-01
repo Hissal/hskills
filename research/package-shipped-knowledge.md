@@ -2,7 +2,7 @@
 
 Research for [Research: package-shipped vendor knowledge](https://github.com/Hissal/skill-collection/issues/70), raised by [Theme: web pack](https://github.com/Hissal/skill-collection/issues/49), part of the [collection blueprint map](https://github.com/Hissal/skill-collection/issues/1). Read 2026-10-26. Vocabulary follows [GLOSSARY.md](../GLOSSARY.md).
 
-**Status:** research complete; adoption and the project configuration contract remain the owner's decisions. This report proposes a route through the existing architecture. It changes no ADR, skill, installer, project configuration or issue state.
+**Status:** source research, nothing run. Its proposals were written before `setup-project` existed; what was adopted is in that skill's [recommendations](../skills/core/setup-project/references/recommendations.md) and [vendor sources](../skills/core/setup-project/references/vendor-sources.md). The inspected commits are under [Repository snapshots](#repository-snapshots).
 
 ## Answer
 
@@ -10,7 +10,7 @@ Package-shipped knowledge is a useful additional **source of vendor knowledge**,
 
 The strongest advantage is version alignment: a document or skill included in a library's installed package follows that package's release. That advantage does **not** automatically extend to remote Git skills named by an npm package, to a globally installed tool, or to a copy left behind by an earlier installation. Nor does the presence of `SKILL.md` inside a dependency make it visible to either harness. There must be a loading route. [I-load], [N-guide], [S-commands], [P-install], [CC-skills], [CX-skills]
 
-Five findings change the earlier [web discovery pitch](web-pack-discovery.md):
+Five findings change the earlier [web discovery pitch](https://github.com/Hissal/hskills/blob/archive/research-2027-01/research/web-pack-discovery.md):
 
 1. **Intent has separate lightweight guidance, explicit mappings and hook delivery.** The default managed block points at discovery; `--map` writes a catalog. Hooks inject another catalog. Those choices have different context costs. An explicit allowlist is supported, but its absence currently permits discovery of all sources with a notice. [I-install], [I-trust], [I-hooks]
 2. **Intent's edit gate is weaker than “load the right skill before editing.”** Its generated SessionStart handler itself records a list observation, including after catalog construction catches an error and returns empty. Supported edit calls can subsequently pass without a successful skill load. This is a source-reading finding, not a reproduced runtime result. [I-hook-src]
@@ -164,7 +164,7 @@ Native loading follows placement: for Claude Code, select its `.claude/skills` l
 
 Current sync protects explicit `skills add` installations and destinations it considers foreign. A nearer package wins over a farther one, while equal-depth name collisions skip all contenders with warnings. Shipped skills can replace remote skills that sync itself installed. Cleanup prunes previously managed skills no longer provided. Include/exclude filters apply to both branches; `--no-remote` suppresses remote installation and removal. These are useful ownership rules, but native skill names still do not constitute publisher-qualified identity. [S-sync], [S-commands]
 
-The package lock resolves npm contents. `skills-lock.json` records sync's skill source, path, npm version and computed hash where available. This sync implementation catches lock-update failures rather than failing the whole installation. Thus “sync complete” is not sufficient proof of a coherent lock, successful placement for every agent, or effective selection in the harness. Existing [dependency research](2026-10-16-skill-dependency-metadata.md) also distinguishes source selection from frozen-byte restoration. [S-sync]
+The package lock resolves npm contents. `skills-lock.json` records sync's skill source, path, npm version and computed hash where available. This sync implementation catches lock-update failures rather than failing the whole installation. Thus “sync complete” is not sufficient proof of a coherent lock, successful placement for every agent, or effective selection in the harness. Existing [dependency research](https://github.com/Hissal/hskills/blob/archive/research-2027-01/research/2026-10-16-skill-dependency-metadata.md) also distinguishes source selection from frozen-byte restoration. [S-sync]
 
 The documented automatic route adds `skills experimental_sync -y` to `prepare`. The source also enables noninteractive mode when it detects an AI agent. Discovery can include remote source requests from a dependency's `skills` field. Consequently a future setup command is potentially an installation/removal/network operation even if its name sounds like local catalog refresh. No such command was run for this investigation. [S-commands], [S-sync]
 
@@ -196,68 +196,7 @@ The web guide can return relevant Playwright knowledge during browser verificati
 
 **Inference:** source authority, version relevance, delivery and invocation are independent axes. A vendor can publish in both places, and a marketplace listing can come from someone other than the product's maker. Distribution through npm is not by itself a reason to prefer its instructions. Distribution through a marketplace is not by itself a reason to reject version-relevant guidance.
 
-Proposed selection rubric, for the owner to adopt or revise:
-
-| Need or condition | Proposed treatment |
-|---|---|
-| API conventions for the exact installed library | Start with approved package-local docs/skills if present and relevant; they provide the clearest release relationship |
-| Deployment, migration, service access, live diagnostics or an external account | Consider the selected vendor workflow/plugin/tool; bundled API docs may not cover the job |
-| Package guidance and marketplace guidance duplicate the same job | Select one authoritative route for that scope; keep a complementary workflow only when its difference is useful |
-| Package guidance conflicts with project rules or selected workflow | Report the concrete conflict and versions; preserve user authority rather than silently selecting the loudest instruction |
-| Package has no knowledge, or dependencies are not restored | Record unavailable evidence; use an approved version-specific external source or ask for an authorized restore, rather than claiming latest docs match |
-| Different workspace apps use different versions | Resolve from the application being changed and identify that scope in the answer |
-| A package ships a broad workflow or asks for hooks/commands | Review its behavior and costs separately from permission to read API documentation |
-
-This proposal needs no copy of vendor knowledge into the collection. Adapted collection skills still follow [ADR 0002](../docs/adr/0002-every-skill-lives-in-this-repo.md); externally selected vendor material remains external project knowledge. The [vendoring report](vendoring.md) concerns maintaining borrowed/adapted skills and should not be stretched into a requirement to vendor all dependency documentation.
-
-## 7. How setup, pack lists and core can see it
-
-### Existing decisions
-
-[ADR 0003](https://github.com/Hissal/hskills/blob/6042982096e43b4722f924d8bc962c2046ad1fca/docs/adr/0003-core-reaches-packs-through-the-pack-list.md) already separates two paths. `setup-project` discovers installed pack guides and reads their `SETUP.md`; ordinary core extension points consult the project's configured pack list. The guide answers a stated need. A knowledge answer stays in the caller's job and does not start the core workflow on which a pack skill normally layers. The [core extension-point index](../docs/agents/core-extension-points.md) records these needs.
-
-[ADR 0004](https://github.com/Hissal/hskills/blob/6042982096e43b4722f924d8bc962c2046ad1fca/docs/adr/0004-skill-dependencies-use-agent-skills-sync-metadata.md) separates publisher-qualified skill identity, source resolution, availability and permission to invoke. External hard requirements need a later locator/version contract. Nothing found here implements that contract merely by sharing `skills-lock.json` or publishing a package `skills` field.
-
-### Proposed route, with no new core vendor names
-
-1. **Setup enters the relevant pack's `SETUP.md`.** That document supplies ecosystem-specific inspection knowledge: dependency/lock files, workspace boundaries, known package locations and supported delivery formats. Generic setup does not need to know Intent, Next.js, npm, NuGet or UPM by name.
-2. **Discover without activating.** Inspect project declarations, already-restored package files, existing instruction markers, skill links/copies and enabled vendor plugins. If dependencies are absent, record that limit. Do not download or invoke a package's setup command as a discovery shortcut.
-3. **Present concrete choices once.** Distinguish merely available knowledge from selected sources, native skill placement, always-on text, hooks and automatic syncing. Show actual files, loader versions, additional writes and any remote fetch/lifecycle behavior. Preserve decisions already made for the project.
-4. **Record only project facts and selections.** Keep package versions and dependency graphs in their existing lockfiles. Record how this project reaches selected vendor knowledge, which scope it serves, and who owns refresh/removal. Reuse native vendor policy/configuration rather than duplicate its whole catalog in a new document.
-5. **Keep the pack list unchanged in meaning.** It names actual pack guides and their domains. Raw `SKILL.md` paths, npm package names, remote skill packs and Next.js docs are not pack guides simply because they carry knowledge. The pack guide consults the selected sources when answering a caller.
-6. **Check effective visibility during implementation.** Placement, instruction-file selection, missing dependencies, conflicts and actual content versions are separate checks. Availability is not proof of activation or successful application.
-
-**Proposed small project record:** a pointer beside the pack list to a scoped vendor-knowledge section in the project's existing agent configuration document. For each selected source, it could state package/tool identity, workspace scope, document or native skill/Intent route, configuration owner, and refresh condition. This is an illustrative information set, not a chosen filename, JSON schema, mandatory manifest or new glossary term. A project with a sufficient native policy may need only a pointer to it.
-
-Example of information a future setup might record, without copying vendor instructions:
-
-```text
-Scope: apps/store
-Knowledge: installed framework documentation
-Resolve relative to: apps/store (use its restored dependency version)
-Delivery: existing vendor-managed AGENTS.md block
-Claude visibility: project CLAUDE.md imports that AGENTS.md
-Ownership: vendor owns its markers; setup owns the pack-list section
-Refresh: dependency update; missing docs are reported as unavailable
-```
-
-The example is a proposal, not a file to write now. It deliberately does not freeze a machine-specific `node_modules` or cache path in committed configuration.
-
-### What an extension-point answer should return
-
-The core caller still asks its existing need. For example, `verifying` asks how to check a change compiles or works. The web guide can return the project's verification commands, installed-version framework references and selected browser tooling. A review asks for failure modes and receives relevant facts; it does not start Playwright setup or a migration workflow. A dependency audit asks about ecosystem dependencies and receives scope/version evidence. No core sentence needs to name a vendor.
-
-**Proposed answer contract:** relevant knowledge, source/version/workspace identity, how it was obtained (read file or load output), and any unavailable or conflicting evidence. Workflow suggestions preserve user invocation gates. This applies whether the source is a native skill, an Intent body, a plain doc or a marketplace plugin.
-
-**Inference:** no amendment to ADR 0003 is necessary if vendor knowledge is an internal source consulted by a pack guide. A direct core-to-vendor registry, or admitting arbitrary vendor skills into the pack list without guides, would change the architecture and requires a separate owner decision. Calling an npm publisher's “skills pack” a collection pack would obscure this distinction.
-
-### Updates and removal
-
-Proposed lifecycle policy: dependency changes invalidate previous evidence about package knowledge. Refresh discovery/metadata when packages change; compare relevant changed instructions before expanding permission. Links may update bytes immediately while leaving catalog/lock observations old. Copies need refresh. Remote declarations keep their own immutable source selection. Removed packages should lose their owned delivery artifacts without deleting handwritten configuration or separately installed skills. No installer should claim ownership of an existing file solely because its name matches.
-
-These are proposed acceptance conditions. Current Intent does not supply instruction-change notifications; current sync has its own ownership heuristics; current Playwright copying supplies no complete managed-artifact lifecycle. None should be described as already implementing the whole policy. [I-trust], [S-sync], [P-install]
-
-## 8. NuGet and Unity: how far the analogy holds
+## 7. NuGet and Unity: how far the analogy holds
 
 ### NuGet — observed
 
@@ -273,35 +212,7 @@ Unity's documented package layout includes `Documentation~`; its contents can ho
 
 **Inference:** a Unity guide can locate the package actually in use and consult its approved documentation for a relevant need. Embedded/local sources require attention to actual content, not only a manifest version. Unity explicitly discourages general access to the package cache outside its documented embedding procedure; a custom cache crawler is not established as a supported integration by `resolvedPath` existing. Prefer supported package metadata and documentation entry points. Do not rewrite `Library/PackageCache` or embed a package merely to expose its documentation. A `documentationUrl` may lead away from version-matched local material. [U-embed], [U-path], [U-docs]
 
-**Evidence limit:** these facts do not establish automatic skill discovery inside UPM packages. Existing Unity Agent Skills Sync is a separate delivery route: the [dependency research](2026-10-16-skill-dependency-metadata.md) describes its GitHub lock support and limits. It is not evidence that an arbitrary installed UPM package's documentation or `SKILL.md` becomes a native harness skill. The `skills-lock.json` npm entries described here must not be assumed compatible with that tool. No UPM agent loader or Unity-specific hook is proposed adopted.
-
-## 9. Newly sharp owner decisions
-
-The research ticket can be resolved as an investigation without resolving these adoption questions. Suggested questions for the parent to carry to a decision session:
-
-| Decision | Alternatives now distinguishable | Proposed starting point, not adopted |
-|---|---|---|
-| **Where vendor knowledge becomes reachable** | Pack guide consults selected project sources; or a new direct core/provider registry | Use existing pack setup and guide path; leave the pack list as guides |
-| **What dependency installation permits** | All shipped instructions automatically; explicit package permission including future skills; exact skill selections | Explicit selection with scope and update implications visible; package availability alone grants no instruction authority |
-| **What should be always-on** | Minimal discovery pointer; full mapping/catalog; native skill descriptions; hook catalog | Reuse the smallest sufficient existing pointer; evaluate catalogs/hooks per project against their actual output |
-| **Who owns refresh and generated files** | Manual setup refresh; package lifecycle automation; vendor producer owns a block/copy; collection takes ownership | Preserve producer markers and one writer per artifact; choose automation separately and record how removal works |
-| **What counts as version evidence** | Installed package identity only; package plus content/source record; independent remote ref | Package resolution plus relevant content identity; remote skills need separate immutable refs; copied skills need supplying-tool evidence |
-| **How package and marketplace guidance coexist** | Automatic package precedence; automatic marketplace precedence; choose per job and compatibility | Choose by task and version relevance, identify conflicts, avoid duplicate guidance for the same job |
-
-The first and fourth questions are architecture/setup decisions with effects beyond the web pack. The second and third are instruction-admission/context policy. The fifth intersects ADR 0004 but does not by itself decide an external dependency contract. The sixth belongs in pack setup and project choices. They may be answered together; nothing here authorizes a new installer or pack adoption.
-
-### Later validation, only after the owner selects a route
-
-A small authorized trial should cover one dependency-only project and one workspace with different versions, on both actual target harnesses. Its acceptance evidence would include:
-
-- Correct installed-version source, including missing dependencies and an embedded/local override where applicable.
-- Effective Claude and Codex instruction/skill discovery, including a conflicting existing instruction file and duplicate native/plugin skills.
-- Idle text/description/hook-output sizes from the real project, with body/reference loads recorded separately.
-- Dependency upgrade, package removal, stale copied content, changed remote ref and preservation of handwritten artifacts.
-- Windows link/checkout behavior and the exact tool/hook paths the host actually exposes.
-- For any hook candidate: trusted versus untrusted state, catalog failure, list without load, failed load and shell-write bypass. Passing the Intent gate cannot be the success criterion.
-
-This is a bounded verification proposal, not work performed in this report. Source inspection is sufficient to select which route deserves that trial; it cannot prove harness activation, instruction quality or improved task outcomes.
+**Evidence limit:** these facts do not establish automatic skill discovery inside UPM packages. Existing Unity Agent Skills Sync is a separate delivery route: the [dependency research](https://github.com/Hissal/hskills/blob/archive/research-2027-01/research/2026-10-16-skill-dependency-metadata.md) describes its GitHub lock support and limits. It is not evidence that an arbitrary installed UPM package's documentation or `SKILL.md` becomes a native harness skill. The `skills-lock.json` npm entries described here must not be assumed compatible with that tool. No UPM agent loader or Unity-specific hook is proposed adopted.
 
 ## Sources
 

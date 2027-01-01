@@ -1,6 +1,8 @@
 # Vendoring and intake runbook
 
-How to bring a skill in from a source and how to take a source's later updates. The files involved (lock, baseline, licence area, `NOTICE.md`) and their exact formats are in [Copied skills](skill-format.md#copied-skills); this runbook gives the order of work. Background: [research/vendoring.md](../research/vendoring.md), [ADR 0002](adr/0002-every-skill-lives-in-this-repo.md).
+How to bring a skill in from a source and how to take a source's later updates. The files involved (lock, baseline, licence area, `NOTICE.md`) and their exact formats are in [Copied skills](skill-format.md#copied-skills); this runbook gives the order of work. Every skill lives here by [ADR 0002](adr/0002-every-skill-lives-in-this-repo.md).
+
+A copy keeps a pin and a baseline because that is what lets one skill take a source's update and keep its local changes. `npx skills` overwrites local edits, and git subtrees and submodules follow a whole repository, not one skill ([comparison, read 2026-10-09](https://github.com/Hissal/hskills/blob/archive/research-2027-01/research/vendoring.md)).
 
 Placeholders: `<owner>/<repo>` is the source, `<path>` the skill folder inside it, `<sha>` the full commit you pin, `<skill>` the copy's folder in this tree (`skills/...`), `<name>` that folder's last segment, `<tmp>` a scratch directory outside the repository. Commands run from the repository root in bash (Git Bash on Windows).
 

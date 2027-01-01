@@ -123,6 +123,12 @@ does not prove that a higher-precedence personal copy stopped being used.
 Verify effective selection and mixed-scope reachability in each intended
 harness during build verification and record the results separately.
 
+Observed on 2026-10-30 and 2026-10-31 with Claude Code 2.1.314 and Codex 0.166.0,
+on Linux and Windows: with the same skill at both scopes, Claude loaded the user
+copy and Codex read the project copy. One run per case does not show that Codex
+always picks that one. A project skill loaded its requirement from user scope, and
+a user skill loaded its requirement from project scope, references included, on both.
+
 Resolve required skills and their bundled references through installed identity
 and visibility, wherever installed, rather than assuming sibling folders or a
 collection checkout. For Claude reads outside the working directory, including linked skills,
@@ -145,6 +151,6 @@ expect it to stop before review work, naming `reviewing` and
 that case. This is the install arrangement, not a claim that the case has run
 or that those skills already ship at this revision.
 
-When verifying effective selection or mixed-scope reference reads, consult the
-[#127 evidence and remaining matrix](evidence/issue-127-cross-scope.md) before
-claiming runtime support.
+Before claiming that a harness selects a copy or reads references across scopes,
+check it in a real session: what was observed is under
+[Scopes and harnesses](#scopes-and-harnesses).

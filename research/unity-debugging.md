@@ -1,6 +1,8 @@
 # Research: Unity debugging mechanics
 
-Status: historical evidence for the Unity pack, not a collection decision. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references. Bare `#N` issue numbers refer to the tracker of the repo this note was written in.
+**Read and run:** from 2026-09-24 to 2026-10-05 on Editor 6000.6.2f1, CLI 1.0.0-beta.11 and later, `com.unity.pipeline` 0.7.0-exp.1 and 0.8.0-exp.1. Windows, Mono.
+
+Status: evidence behind the Unity pack; the skills hold the rules. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references. Bare `#N` issue numbers refer to the tracker of the repo this note was written in.
 
 Ticket: [#23](https://github.com/Hissal/mattpocock-skills-unity/issues/23), part of [#1](https://github.com/Hissal/mattpocock-skills-unity/issues/1). Feeds `unity-debugging` and the Unity delta of `diagnosing-bugs` ([#16](https://github.com/Hissal/mattpocock-skills-unity/issues/16)). Researched 2026-09-24.
 

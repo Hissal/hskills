@@ -4,9 +4,14 @@ Use this fixture only for the [plugin gate](https://github.com/Hissal/hskills/is
 Plugin manifests are templates materialized only in the scratch copy, outside
 release stamping. Its separate test marketplace is outside the release marketplace, collection
 manifest, catalog and install selection. The one-skill pack is test data.
-The [authenticated gate passed](../../../../research/plugin-guide-reach.md)
-for bare and qualified references on both hosts, with controls recorded on
-#123 and #124. Production plugin generation remains separate. It carries no hooks.
+It carries no hooks.
+
+The gate passed on 2026-10-30 on Linux, with Claude Code 2.1.314
+(`claude-opus-5-5`) and Codex 0.166.0 (`gpt-6.1-sol`). In all 12 guide requests the
+guide loaded and then the plugin's skill, whether the guide gave the bare name or
+the plugin-qualified one. None of the 12 unrelated requests loaded either, and with
+the plugin disabled both hosts stopped at the missing skill. This is why a guide
+may name a plugin's skill without its prefix.
 
 Run `node scripts/eval/trigger.js --help`, then:
 

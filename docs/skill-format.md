@@ -81,7 +81,7 @@ For owner installation, conflicts or drift verification, read
 Attribution belongs to the comment and PR skills, per [the superseding owner
 decision](https://github.com/Hissal/hskills/issues/88#issuecomment-6512311352),
 and is absent from this source. For line admission and the measured source snapshot, read
-[#118 evidence](../research/steering-source-118.md). The current text (the naming
+[#118 evidence](https://github.com/Hissal/hskills/blob/archive/research-2027-01/research/steering-source-118.md). The current text (the naming
 convention and the labels-in-reports line) is authoritative; the historical
 tooling-note requirement was [retired](https://github.com/Hissal/hskills/issues/118#issuecomment-6543671754).
 The source is user scope: it is linked into `~/.claude/CLAUDE.md` and the

@@ -1,6 +1,8 @@
 # Research: Unity prototypes
 
-Status: historical evidence for the Unity pack, not a collection decision. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references.
+**Read and run:** 2026-09-25 on Editor 6000.6.2f1, CLI 1.0.0-beta.11 and `com.unity.pipeline` 0.7.0-exp.1. Windows, Mono.
+
+Status: evidence behind the Unity pack; the skills hold the rules. The skills it names as planned were built differently: assembly, serialization and lifecycle material lives in `unity-guide`'s references.
 
 Ticket: [#34](https://github.com/Hissal/mattpocock-skills-unity/issues/34), designed in [#19](https://github.com/Hissal/mattpocock-skills-unity/issues/19), part of [#1](https://github.com/Hissal/mattpocock-skills-unity/issues/1). Feeds the `unity-prototyping` skill and the prototype folder question in setup. Researched 2026-09-25.
 

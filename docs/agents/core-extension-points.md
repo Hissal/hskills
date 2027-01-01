@@ -72,7 +72,7 @@ Decided in [Design and refactoring](https://github.com/Hissal/hskills/issues/40#
 
 ## Setup and discovery
 
-`setup-project` discovers guidance through the collection catalog, the installed skill listing and relevant vendor sources; it can read selected packs' `SETUP.md` material before installation. The [project setup decision](https://github.com/Hissal/hskills/issues/71#issuecomment-6419435777) records the sequence, recommendations and escalation paths. Normal extension points consult the project's configured pack list under [ADR 0003](../adr/0003-core-reaches-packs-through-the-pack-list.md). The core guide suggests workflows and does not execute them.
+`setup-project` discovers guidance through [`catalog.json` and `collection.json`](../skill-format.md#generated-skill-catalog), the installed skill listing and relevant vendor sources; it can read selected packs' `SETUP.md` material before installation. The [project setup decision](https://github.com/Hissal/hskills/issues/71#issuecomment-6419435777) records the sequence, recommendations and escalation paths. Normal extension points consult the project's configured pack list under [ADR 0003](../adr/0003-core-reaches-packs-through-the-pack-list.md). The core guide suggests workflows and does not execute them.
 
 The [guide-content decision](https://github.com/Hissal/hskills/issues/50#issuecomment-6426359993) records the pack needs tables and caller-to-knowledge mappings. It also distinguishes direct project-guidance lookup from pack lookup: setup writes a pointer to the selected project conventions in project instructions, and ordinary work and core writing/review workflows read those project files directly. Pack style templates are setup inputs.
 

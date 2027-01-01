@@ -145,32 +145,13 @@ module.exports = [
 module.exports.push({
   name: 'tripwire figures print even for an empty collection',
   files: {}, expect: [],
-  output: ['TRIPWIRE core: 0 tokens', 'TRIPWIRE always-on: not measured (file absent from collection: steering.md)'],
-});
-module.exports.push({
-  name: 'the steering source crossing 500 tokens warns by default',
-  files: { 'steering.md': 'x'.repeat(2001) },
-  expect: ['warn idle-cost steering.md'],
-  output: ['TRIPWIRE always-on: 500.25 tokens'],
-});
-module.exports.push({
-  name: 'the steering source within 500 tokens is measured by default and passes',
-  files: { 'steering.md': 'x'.repeat(2000) },
-  expect: [],
-  output: ['TRIPWIRE always-on: 500 tokens'],
+  output: ['TRIPWIRE core: 0 tokens'],
 });
 module.exports.push({
   name: 'core description and when_to_use cross 1000 tokens and only warn',
   files: skill('skills/core/alpha', { fm: { description: ' ' + 'x'.repeat(4000), when_to_use: ' yyyy' } }),
   expect: ['warn idle-cost skills/core'],
   output: ['TRIPWIRE core: 1001 tokens'],
-});
-module.exports.push({
-  name: 'always-on text crossing 500 tokens warns and exits zero',
-  alwaysOnPath: 'fixture-steering.txt',
-  files: { 'fixture-steering.txt': 'x'.repeat(2001) },
-  expect: ['warn idle-cost fixture-steering.txt'],
-  output: ['TRIPWIRE always-on: 500.25 tokens'],
 });
 module.exports.push({
   name: 'pack costs aggregate within each pack and warn independently',
@@ -183,21 +164,14 @@ module.exports.push({
 });
 module.exports.push({
   name: 'exact thresholds pass and user-invoked and external skills do not count',
-  alwaysOnPath: 'fixture-steering.txt',
   files: tree(
-    { 'fixture-steering.txt': 'x'.repeat(2000) },
     skill('skills/core/alpha', { fm: { description: ' "' + 'x'.repeat(3996) + '"', when_to_use: " 'yyyy'" } }),
     skill('skills/core/beta', { fm: { description: ' ' + 'x'.repeat(8000), 'disable-model-invocation': ' true # explicit gate' } }),
     skill('skills/packs/web/gamma', { fm: { description: ' >-\n  ' + 'x'.repeat(4000), 'disable-model-invocation': ' false' } }),
     skill('fixtures/skills/core/external', { fm: { description: ' ' + 'x'.repeat(8000) } }),
     skill('skills/packs/empty/delta', { fm: { description: ' ' + 'x'.repeat(8000), 'disable-model-invocation': ' true' } })),
   expect: [],
-  output: ['TRIPWIRE core: 1000 tokens', 'TRIPWIRE pack/web: 1000 tokens', 'TRIPWIRE pack/empty: 0 tokens', 'TRIPWIRE always-on: 500 tokens'],
-});
-module.exports.push({
-  name: 'an absent configured always-on source is not measured and passes',
-  alwaysOnPath: 'missing-steering.txt', files: {}, expect: [],
-  output: ['TRIPWIRE always-on: not measured (file absent from collection: missing-steering.txt)'],
+  output: ['TRIPWIRE core: 1000 tokens', 'TRIPWIRE pack/web: 1000 tokens', 'TRIPWIRE pack/empty: 0 tokens'],
 });
 module.exports.push({ name: 'missing schema fails', files: skill('skills/core/alpha', { fm: { metadata: '\n  agent-skills-sync.id: "hissal.hskills/alpha"' } }), expect: ['fail skill-metadata skills/core/alpha/SKILL.md'] });
 
@@ -461,7 +435,7 @@ module.exports.push(
   { name: 'an onboarding pack of two skills fails plugin output', files: tree(skill('skills/packs/onboarding/alpha'), skill('skills/packs/onboarding/beta'), manifest([], { onboarding: ['skills/packs/onboarding/alpha', 'skills/packs/onboarding/beta'] }), published({ onboarding: ['alpha', 'beta'] })), expect: ['fail plugin-output collection.json'] },
   { name: 'an onboarding pack of one skill passes plugin output', files: tree(skill('skills/packs/onboarding/alpha'), manifest([], { onboarding: ['skills/packs/onboarding/alpha'] }), published({ onboarding: ['alpha'] })), expect: [] },
 );
-module.exports.push(...require('./release-steering-cases')({ skill }));
+module.exports.push(...require('./release-version-cases'));
 module.exports.push(...require('./schema-examples-cases')({ skill }));
 const packRef = (ref) => skill('skills/packs/web/gamma', { body: 'Read [ref](REF.md).\n', files: { 'REF.md': ref } });
 const noted = '# Ref\n\n**Versions.** Run on widget 2.1: every command below.\n\n## One\n';

@@ -4,7 +4,6 @@ What a skill folder in this collection holds, and the check that keeps the tree 
 
 - [Skill tree](#skill-tree)
 - [Collection manifest](#collection-manifest)
-- [Personal steering source](#personal-steering-source)
 - [Skill folder](#skill-folder)
 - [Frontmatter](#frontmatter)
 - [Harness gates](#harness-gates)
@@ -26,7 +25,7 @@ One skill tree serves both install routes (folder and plugin):
 - core skills: `skills/core/<skill>/`
 - pack skills: `skills/packs/<pack>/<skill>/`
 
-Vendor baselines, licences and scripts sit outside the skill tree; the manifest and the always-on source sit at the root.
+Vendor baselines, licences and scripts sit outside the skill tree; the manifest sits at the root.
 
 ## Collection manifest
 
@@ -68,30 +67,6 @@ entries without a skill. It is silent when the manifest is absent in a fixture
 collection. `pack-membership` fails a skill listed in neither core nor a pack, or
 in more than one; plugin-list agreement and onboarding cardinality are
 `plugin-output`'s (see [Generated plugin lists](#generated-plugin-lists)).
-
-## Personal steering source
-
-[`steering.md`](../steering.md) at the repository root is the owner's personal
-always-on steering source, shared by Claude Code and Codex. It is separate
-from this repository's contributor instructions in `AGENTS.md`.
-
-For owner installation, conflicts or drift verification, read
-[Owner-only personal steering](user-install.md#owner-only-personal-steering).
-
-Attribution belongs to the comment and PR skills, per [the superseding owner
-decision](https://github.com/Hissal/hskills/issues/88#issuecomment-6512311352),
-and is absent from this source. For line admission and the measured source snapshot, read
-[#118 evidence](../research/steering-source-118.md). The current text (the naming
-convention and the labels-in-reports line) is authoritative; the historical
-tooling-note requirement was [retired](https://github.com/Hissal/hskills/issues/118#issuecomment-6543671754).
-The source is user scope: it is linked into `~/.claude/CLAUDE.md` and the
-global `AGENTS.md` and loaded in every project, so no path in it resolves
-against this repository. The `steering-paths` rule therefore fails any relative
-or root-absolute Markdown link (link with an absolute URL instead; in-page
-`#anchors` pass) and does not check paths in
-code. It also fails a `/skill` or `$skill` command for a skill that any release
-tag carried and no skill carries now. The always-on tripwire (#92) measures
-this file by default; see [Idle-cost tripwires](#idle-cost-tripwires).
 
 ## Skill folder
 
@@ -257,7 +232,6 @@ It exits 1 on any `FAIL`; warnings never fail the run. Rules:
 | `plugin-paths` | fail | a skill listed in a plugin declares `paths:` |
 | `plugin-requirements` | fail | a plugin skill's requirement resolves outside its plugin (plus core, for a pack) |
 | `release-version` | fail | a plugin manifest version differs from the last release tag, or from the newer version a release PR records in `.release-please-manifest.json`; silent until the first release tag |
-| `steering-paths` | fail | `steering.md` has a relative or root-absolute Markdown link (it is user scope, so links must be absolute URLs), or names a `/skill` or `$skill` command (optionally `<plugin>:`-qualified) for a skill that any `v*` release tag carried and no skill carries now |
 | `harness-gates` | fail | a Codex or OpenCode gate is missing, unreadable or disagrees with `disable-model-invocation` |
 | `expensive-workflow` | fail | a skill on the manifest's `expensive` list is model-invoked and is not `code-review` or `research` |
 | `core-names-pack` | fail | a text file in a core skill other than `setup-project` and the core guide names a pack skill from the manifest (see [Extension points](#extension-points)) |
@@ -340,20 +314,14 @@ excludes a skill. Bodies, reference files and skills outside the collection's
 core and pack tree contribute nothing. Quoting and block-scalar markers are
 syntax rather than listing text.
 
-The always-on source is `steering.md` by default, the
-[personal steering source](#personal-steering-source).
-`HSKILLS_ALWAYS_ON_PATH` overrides it with another repository-relative path.
-When the file is absent from the checked collection, the check prints “not
-measured” with the reason and continues successfully.
-
-The `idle-cost` warning fires above 500 tokens for the always-on source,
-1,000 for core descriptions, or 1,000 for one pack's descriptions. Equality
+The `idle-cost` warning fires above 1,000 tokens for core descriptions, or
+1,000 for one pack's descriptions. Equality
 passes; warnings leave the exit code zero unless another rule fails.
 When it warns, cut something, or raise the figure on purpose.
 
-Tripwire fixtures may set `alwaysOnPath` and assert figure text with `output`
-(an array of expected stdout substrings); the runner clears an inherited
-always-on setting for other fixtures.
+Tripwire fixtures assert figure text with `output` (an array of expected
+stdout substrings).
+
 ## Skill identity and hard requirements
 
 Author identity once, in string-valued `metadata` in `SKILL.md`:

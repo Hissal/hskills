@@ -2,7 +2,6 @@
 
 const { value } = require('./frontmatter-value');
 function report(c) {
-  const alwaysOnPath = process.env.HSKILLS_ALWAYS_ON_PATH || 'steering.md';
   const layers = new Map([['core', 0]]);
   for (const skill of c.skills) {
     const match = skill.dir.match(/^skills\/(core)\/[^/]+$|^skills\/packs\/([^/]+)\/[^/]+$/);
@@ -14,7 +13,8 @@ function report(c) {
     layers.set(layer, layers.get(layer) + Array.from(text).length / 4);
   }
   const findings = [];
-  function figure(label, tokens, limit, file) {
+  function figure(label, tokens, file) {
+    const limit = 1000;
     console.log('TRIPWIRE ' + label + ': ' + tokens + ' tokens (characters / 4; threshold ' + limit + ')');
     if (tokens > limit) findings.push({
       rule: 'idle-cost', level: 'warn', file,
@@ -22,10 +22,8 @@ function report(c) {
     });
   }
   for (const [layer, tokens] of [...layers].sort()) {
-    figure(layer, tokens, 1000, layer === 'core' ? 'skills/core' : 'skills/packs/' + layer.slice(5));
+    figure(layer, tokens, layer === 'core' ? 'skills/core' : 'skills/packs/' + layer.slice(5));
   }
-  if (!c.files.includes(alwaysOnPath)) console.log('TRIPWIRE always-on: not measured (file absent from collection: ' + alwaysOnPath + ')');
-  else figure('always-on', Array.from(c.text(alwaysOnPath)).length / 4, 500, alwaysOnPath);
   return findings;
 }
 

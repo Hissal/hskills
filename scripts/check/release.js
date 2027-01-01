@@ -41,18 +41,4 @@ function lastRelease(root) {
   return { tag, skills, paths: all };
 }
 
-function releasedNames(root) {
-  const names = new Map();
-  const tags = git(root, ['tag', '--list', '--sort=v:refname', RELEASE_TAG]);
-  if (tags.status !== 0) return names;
-  for (const tag of tags.stdout.toString('utf8').split('\n').filter(Boolean)) {
-    const ls = git(root, ['ls-tree', '-r', '-z', '--name-only', tag + '^{commit}', '--', 'skills']);
-    if (ls.status !== 0) throw new Error('git ls-tree failed at ' + tag + ': ' + ls.stderr.toString('utf8').trim());
-    for (const f of ls.stdout.toString('utf8').split('\0')) {
-      if (/^skills\/(.+\/)?SKILL\.md$/.test(f)) names.set(path.posix.basename(path.posix.dirname(f)), tag);
-    }
-  }
-  return names;
-}
-
-module.exports = { lastRelease, releasedNames };
+module.exports = { lastRelease };

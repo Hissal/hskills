@@ -29,7 +29,6 @@ module.exports = [
   require('./catalog-totals'),
   require('./release-config'),
   require('./release-version'),
-  require('./steering-paths'),
   require('./plugin-output'),
   require('./pack-membership'),
   require('./plugin-paths'),

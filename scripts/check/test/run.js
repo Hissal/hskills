@@ -97,7 +97,7 @@ try {
     }
     const dirty = c.clean ? spawnSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' }).stdout.trim() : '';
 
-    const env = Object.assign({}, process.env, { HSKILLS_ALWAYS_ON_PATH: c.alwaysOnPath || '', HSKILLS_CHECK_AGNIX: STUB, AGNIX_STUB: '' });
+    const env = Object.assign({}, process.env, { HSKILLS_CHECK_AGNIX: STUB, AGNIX_STUB: '' });
     if (c.agnix === 'real') delete env.HSKILLS_CHECK_AGNIX;
     else if (c.agnix === 'missing') env.HSKILLS_CHECK_AGNIX = path.join(dir, 'no-agnix-here.js');
     else if (c.agnix) env.AGNIX_STUB = JSON.stringify(c.agnix);

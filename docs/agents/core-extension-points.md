@@ -1,6 +1,6 @@
 # Core extension points
 
-Read this when you design a pack, or when a core skill should ask the packs for something. A core skill that needs stack knowledge names the need in its own text and asks the pack guides the project lists. The rules for asking and answering are in [Extension points](../skill-format.md#extension-points) and [Pack skills](../skill-format.md#pack-skills); [ADR 0003](../adr/0003-core-reaches-packs-through-the-pack-list.md) holds the decision.
+Read this when you design a pack, or when a core skill should ask the packs for something. A core skill that needs stack knowledge names the need in its own text and asks the pack guides the project lists. The rules for asking and answering are in [Extension points](../packs.md#extension-points) and [Pack skills](../packs.md#pack-skills); [ADR 0003](../adr/0003-core-reaches-packs-through-the-pack-list.md) holds the decision.
 
 ## Finding the needs
 

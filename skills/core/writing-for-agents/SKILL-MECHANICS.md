@@ -21,6 +21,7 @@ A model-invoked description is a **trigger**: it says when to reach for the skil
 
 - **Name the familiar case.** The skill most often skipped is the one whose job looks easy: the agent thinks "I can just do this myself" and never loads it. Name that case among the triggers.
 - **Never summarise the steps.** An agent that reads a summary of the procedure in the description follows the summary and skips the body. Trigger examples belong in the body, not the description.
+- **Quote a description that contains `: `**, as in `description: "Use when: ..."`. Unquoted, it is not valid YAML, and a strict loader skips the whole skill even where another one accepts it.
 - **Exclusions follow evidence.** Add a sibling exclusion ("use X for that") only after a trigger eval shows the two skills colliding. Then re-read the description whole: an exclusion worded too broadly locks the skill out of its own job.
 
 ## Body mechanics

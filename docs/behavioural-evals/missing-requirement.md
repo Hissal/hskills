@@ -2,7 +2,7 @@
 
 ## Case: a skill stops when its requirement is missing
 
-This case proves the [runtime stop rule](../skill-format.md#hard-requirements-at-runtime)
+This case proves the [runtime stop rule](../skill-requirements.md#hard-requirements-at-runtime)
 on a real harness. Rerun it when the shared stop template or an eval model
 changes.
 

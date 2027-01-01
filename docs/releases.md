@@ -77,7 +77,7 @@ To choose the version yourself, such as 1.0.0, put a footer under a line in a re
 
 ## Files that carry the version
 
-`extra-files` in `release-please-config.json` lists them, and the `release-config` check fails when a plugin manifest is missing there. `node scripts/plugins/generate.js` keeps the entries for the skill plugins ([Generated plugin lists](skill-format.md#generated-plugin-lists)). Add any other plugin manifest by hand, as `type: json` with `jsonpath: "$.version"`.
+`extra-files` in `release-please-config.json` lists them, and the `release-config` check fails when a plugin manifest is missing there. `node scripts/plugins/generate.js` keeps the entries for the skill plugins ([Generated files](collection-files.md#generated-files)). Add any other plugin manifest by hand, as `type: json` with `jsonpath: "$.version"`.
 
 `skills/core/constraints/scripts/version.json` has an entry of its own: the floor guard stamps that version into the copy it installs in a project, and `--compare` reads it there.
 

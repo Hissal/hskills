@@ -15,18 +15,18 @@ A personal collection of agent skills, written for frontier models and used in m
 | When you | Read |
 |---|---|
 | Look for a skill, or see what each one does and requires | [The skill list](docs/skills.md), generated from the skills |
-| Add a skill, or change its frontmatter, references, requirements or folder | [Skill format](docs/skill-format.md) |
-| Write or move a pack skill, or make a core skill ask the packs for something | [Core extension points](docs/agents/core-extension-points.md) |
+| Add, move or rename a skill, or change its frontmatter, references or scripts | [Skill format](docs/skill-format.md) |
+| Make a skill require another one, or change what it requires | [Skill requirements](docs/skill-requirements.md) |
+| Add, move, rename or remove a skill, or change its frontmatter or what a pack holds | [Collection files](docs/collection-files.md), which says what to generate again |
+| Write or move a pack skill or a guide, or make a core skill ask the packs for something | [Packs and guides](docs/packs.md), then [Core extension points](docs/agents/core-extension-points.md) for what core asks |
 | Run an eval of any kind | [Evals](docs/evals.md), which says which kind answers your question and when one runs |
 | Evaluate or trim a skill, when the owner asks for it | [`skill-eval`](.claude/skills/skill-eval/SKILL.md), which Claude Code lists as `/skill-eval`; it is not part of the collection |
 | Change a skill or text that has a saved eval case, or an eval model | [The index of cases](docs/behavioural-evals/README.md): a case whose page names your change is rerun |
-| Change the collection check or a generator | [Skill format](docs/skill-format.md#the-collection-check) |
+| Change the collection check, a generator or the security scan, or accept a scan finding | [Checks](docs/checks.md) |
 | Change a hook | [Hook house style](docs/agents/hook-house-style.md) |
-| Copy a skill in, or take its source's update | [Vendoring and intake runbook](docs/vendoring.md) |
+| Copy a skill or lines from a source, or take a source's update | [Copied skills](docs/vendoring.md) |
 | Write a research note | [Research area rules](docs/agents/research-rules.md) |
 | Name a commit, branch, issue or pull request, merge a release, or add a plugin manifest | [Names and releases](docs/releases.md) |
-| Change which skills core or a pack holds | [Generated plugin lists](docs/skill-format.md#generated-plugin-lists) |
-| Change a skill's frontmatter, folder or copied source | [Generated skill catalog](docs/skill-format.md#generated-skill-catalog), which you then regenerate |
 
 Research notes, evidence and handoffs record what was found or proposed at the time. Nothing in them is a rule, and much of it has since been decided otherwise.
 

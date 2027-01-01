@@ -8,13 +8,13 @@ metadata:
   opencode/autoinvoke: "false"
 ---
 
-You have been provided a spec. This spec should have tickets associated with it, describing how to implement the spec.
+You have been given a spec, with tickets describing how to implement it.
 
-Read the issue tracker from the project's configuration: the tracker file linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`. If the project names no tracker, tell the user to run `/setup-project`, and stop.
+Read the issue tracker and its triage label mapping from the project's configuration: the files linked from the `## Agent skills` block in `AGENTS.md` or `CLAUDE.md`. If the project names no tracker, tell the user to run `/setup-project`, and stop.
 
-The goal is the entire spec implemented on a single **integration branch**, delivered as one PR or, when the tickets carry PR groups, as a stack of PRs split from it, with every ticket and the spec closed or left open by the state of its work, and every gap that needs the owner reported.
+The goal is the entire spec implemented on a single **integration branch**, delivered as one PR or, when the tickets carry PR groups, as a stack of PRs split from it, with every ticket and the spec closed or left open by the state of its work.
 
-The tickets are not a list of steps. They are a **task graph** with blocking relationships between them. This means there is always a **frontier** of tickets which are ready to be grabbed.
+The tickets are a **task graph** with blocking relationships, not a list of steps. Its **frontier** is the tickets that are ready for an agent and whose blockers are closed, or merged into the integration branch.
 
 Remove each worktree with `git worktree remove`, keeping its branch, as soon as no agent will work in it again: a ticket's once it merges or goes to the report, step 7's once its fixes merge, a split boundary's once its checks return. Each worktree is a full checkout, so a run that holds them all to the end can fill the disk.
 
@@ -44,9 +44,11 @@ The same rules bind your own choices. Put each held question to the owner when i
 
 ## Steps
 
-1. Read the spec, and from each ticket its blocking relationships, PR group and acceptance criteria, to understand the task graph. Keep only those in your context; reach a ticket's body by its pointer when a step needs it.
+1. Read the spec, and from each ticket its state, blocking relationships, PR group and acceptance criteria. Keep only those in your context; reach a ticket's body by its pointer when a step needs it.
 
-2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. Where a ticket needs facts from outside sources, it may call the Skill tool with `research`; its brief names its role, researcher, so `research` does the reading in that subagent instead of starting another.
+   A ticket's state is its triage label, read through the mapping, or the status line of a local file. One with no state is ready for an agent: the owner started this run on it. One in any other state gets no implementer and goes in the report with what it needs.
+
+2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. It saves its notes as markdown outside the repo, where every later subagent can read them. Where a ticket needs facts from outside sources, it may call the Skill tool with `research`; its brief names its role, researcher, so `research` does the reading in that subagent instead of starting another.
 
 3. Create the integration branch. When the tickets carry PR groups (their **PR group** field, a position and name or `none`), open no PR here: the groups are the request for PRs, and step 9 splits the verified branch into a stack of them. Otherwise, if the issue tracker closes work through PRs, or the user asks for one, open a draft PR after the first merge in step 5 (a branch with no commits ahead of the default branch can't open one). Write its body through `pr`, whose issue links set each ticket and the spec to `Closes` or `Refs` by the state of its work on every update.
 
@@ -80,9 +82,9 @@ The same rules bind your own choices. Put each held question to the owner when i
    - **fix**: a blocker or should-fix is left. Read [FIX-ROUNDS.md](references/FIX-ROUNDS.md) before starting a round: what a round and its re-check cover, when to rethink instead of patching again, and when the rounds end. Skip it and the rounds reopen checked code and patch a failing approach.
    - **needs decision**: a criterion that is wrong, contradicts the spec, or can't be checked as written. The ticket is not merged and goes in the report with the reason.
 
-   A ticket that is not merged, one still in a fix round included, stays open, and so does a merged one with a held decision, which goes in the report. The tickets an open ticket blocks stay off the frontier.
+   A ticket that is not merged, one still in a fix round included, stays open, and so does a merged one with a held decision, which goes in the report. Either way, the tickets it blocks stay off the frontier.
 
-6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets, in the background where possible.
+6. When the **frontier** gains tickets, start **implementer subagents** on them, in the background where possible.
 
 7. Once no more tickets will merge in this run, check the integration branch tip once through `verifying` with the `task end` checks that waited from step 4. Then call the Skill tool with `code-review` on the integration branch. Skip that review only when nothing can behave differently, and say so in the report; text an agent follows counts as behaviour. Call the Skill tool with `receiving-review` on its findings and the gaps step 5 carried here, except those carried as settled, which are not fixed: each is judged before anything changes. Give the fixes it settles on, and that pass's failures, to a single fresh **implementer subagent**, check each fix through `verifying`, then merge with the **merger subagent**. An unfixed finding or carried gap, or a check still failing, goes on the **Not done** line; open no ticket for it. Nothing here runs `/second-opinion`.
 
@@ -97,8 +99,8 @@ The same rules bind your own choices. Put each held question to the owner when i
 
    Report the integration branch, the PR if any or the stack's PRs in order, what stayed unvalidated, with the reason, and what step 5 put in the report, with its verdicts and reasons.
 
-   After the report, offer `/handoff` only when the owner chooses to defer or hand over the remaining tickets or findings and the evidence gathered would be costly to rebuild, giving that reason. Nothing already in the tracker is recorded again. The owner starts it; you never run it.
+   After the report, offer `/handoff` only when the owner chooses to defer or hand over the remaining tickets or findings and the evidence gathered would be costly to rebuild. The owner starts it; you never run it.
 
-   When you run for a parent agent, make no offer: return the observed follow-up needs, and the parent decides what to offer the user.
+   When you run for a parent agent, make no offer: return the observed follow-up needs.
 
 10. Remove any worktree this run created that is still left.

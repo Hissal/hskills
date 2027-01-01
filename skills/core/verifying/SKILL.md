@@ -13,7 +13,7 @@ A claim is what you say about the work; evidence is what you showed. Say only wh
 
 Done when every claim you hand back carries its evidence and a status word, every check you ran has its command, tree and real exit code recorded, the floor guard has run on the final tree when the project configures one, each finding it left is stated, and what you did not check is named with the reason.
 
-The owner is away when they say so, when the run is meant to go on without them (headless, delegated, `full-stop` and the like), or when a question gets no answer.
+The owner is away when they say so, when a question gets no answer, or in a run meant to go on without them (headless, delegated, `full-stop`) unless they have been answering in it.
 
 ## 1. List the claims
 
@@ -76,7 +76,7 @@ When the check-commands file names a floor-guard command, run it at task end on 
 
 For each `FINDING:` line, make the proper fix where one exists, then run the guard again. A finding stands only when the flagged move is itself the correct change. State each one that stands under a `## Floor findings` heading in the pull request body, the one place it is written down: its rule and location, what you did, why, and the alternative you weighed. Deleted tests with the same cause may share one entry, which gives that cause once and lists every location.
 
-- **With the owner present**, also tell them at task end, and wait for their answer before you call the work done.
+- **With the owner present**, also tell them at task end, and wait for their answer before you call the work done. Silence leaves the work waiting; it does not make them away.
 - **With the owner away**, finish the work, open the pull request and hand it back as finished.
 
 ## 7. Report
@@ -92,12 +92,11 @@ Give each claim one status word:
 A red check is reported as failed, with its command, tree and exit code. A check that cannot run leaves its claims unvalidated, and the report names the blocker in prose. A claim the evidence contradicts, such as a delegate's "done" against a diff that lacks part of the task, is reported as failed with that evidence.
 
 - List each check as command, tree, exit code and counts.
-- Say what was not investigated, and why.
 - Give observed numbers exactly as measured. Give projections as rough magnitudes ("tens of milliseconds", "a few times slower"), never as precise figures.
 
 Running as a delegate, hand back the evidence and any follow-up needs; the parent owns the recommendations the user sees.
 
-When changed installation, public entry points or quickstart behaviour leave a consequential consumer scenario unproven by these producer-side checks, ask the project's listed pack guides for ship-readiness for this kind of project, and at handback suggest the fresh-consumer review they name, with the package, version and scenario. When no guide names one, report that scenario as **unvalidated**. The required checks still complete, or the report says plainly that verification is incomplete.
+When changed installation, public entry points or quickstart behaviour leave a consequential consumer scenario unproven by these producer-side checks, ask the project's listed pack guides for ship-readiness for this kind of project, and at handback suggest the fresh-consumer review they name, with the package, version and scenario. When no guide names one, report that scenario as **unvalidated**.
 
 ## Evidence ladder
 

@@ -20,11 +20,11 @@ The skills called below are process calls, not requirements: when one is not ins
 
 If the user passes a ticket reference, fetch it from the issue tracker the project's configuration names and state its title before starting. If the reference is ambiguous, ask. When the project's configuration names no tracker, tell the user to run `/setup-project`, and work from what the user supplies.
 
-Then check the ticket against the code. Reproduce what it reports and trace it to its cause. What the ticket says about the cause, the fix and the size of the change are its author's guesses: when the cause is where the ticket says and its fix removes it, build that fix. When the cause lies elsewhere, or produces the same fault in places the ticket does not report, build the fix the cause needs and name the difference in the report. Stop and ask only when the outcome the ticket asks for no longer makes sense.
+Then check the ticket against the code. Reproduce what it reports and trace it to its cause. What the ticket says about the cause, the fix and the size of the change are its author's guesses, unless the owner settled them. Build the fix you judge best for the cause you found, whatever its size, in every place that cause produces the fault, and say in the report where it differs from the ticket. Stop and ask only when the outcome the ticket asks for no longer makes sense.
 
 ## 2. Settle the behaviour
 
-Once the cause is traced, and before you build, list every behaviour that the ticket, the code and the project docs leave open, and every owner decision you think is wrong. An owner decision is one the ticket or the owner states as decided. The approach is yours to decide: take the fix you judge best, whatever its size.
+Once the cause is traced, and before you build, list every behaviour that the ticket, the code and the project docs leave open, and every owner decision you think is wrong. An owner decision is one the ticket or the owner states as decided. The approach and the size of the fix are yours to decide.
 
 - **Left open, owner present**: ask about all of it in one round, then build.
 - **Left open, owner away**: build the option you judge best, and report the choice.
@@ -36,7 +36,7 @@ Once the cause is traced, and before you build, list every behaviour that the ti
 
 The same rules hold for what you find at a later step. First set an open PR back to draft, and take out what you already built of it.
 
-The owner is away when they say so, when the run is meant to go on without them (headless, delegated, `full-stop` and the like), or when a question gets no answer.
+The owner is away when they say so, when a question gets no answer, or in a run meant to go on without them (headless, delegated, `full-stop`) unless they have been answering in it.
 
 ## 3. Choose the branch
 
@@ -70,8 +70,8 @@ Commit by the repo's convention. Before you push, call the Skill tool with `pr`:
 
 - **Issue link.** `pr` links the ticket `Closes` or `Refs` by the state of its work, on every write.
 - **Decisions.** The body's `## Decisions` section holds the Choices and Objections of step 8.
-- **Ready** when every acceptance criterion is verified or waits only on a check a human must make.
-- **Draft** otherwise, or when you hold something for the owner.
+- **Ready** when the work is complete and at most checks a human must make remain.
+- **Draft** while anything else is open: a held decision, missing work, a failing check, or a defect that should have been fixed.
 - **Not done.** What stays open, a human's check included, goes on `pr`'s Not done line, each with what it needs from the owner.
 - **Existing PR.** When the branch already has an open PR, push to it, update its body and set it to ready or draft as above; never open a second one.
 - **No PR.** With no remote, a project that does not close work through PRs, or the user saying no PR, skip the PR and report the branch.

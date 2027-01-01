@@ -26,7 +26,7 @@ Name each agent's kind before starting it:
 - A **role agent** plays a part the caller relies on for judgment (implementer, reviewer, researcher). It may start helpers and run the workflows its own role calls for, never an agent for a peer role.
 - A **helper** runs one narrow errand and returns facts. It starts no agent.
 
-A run is unattended when the owner is away: they say so, the run is meant to go on without them (headless, delegated, `full-stop` and the like), or a question gets no answer.
+A run is unattended when the owner is away: they say so, a question gets no answer, or the run is meant to go on without them (headless, delegated, `full-stop`) and they have not been answering in it.
 
 The same rules bind you when you are yourself a dispatched agent. A helper, or a role agent that would need an agent for a peer role, returns that need to its parent instead.
 
@@ -48,7 +48,7 @@ For every other agent, the personal delegation policy decides what explicit inst
 
 Project facts and the host's real limits bind every policy choice: no rule widens authority, isolation or a concurrency limit.
 
-- **Automatic** (no explicit instruction, and no policy rule matching): choose from suitable available models. Suitable means strong enough for the role's difficulty: a small fast model can run a simple helper, difficult work and final reviews need a frontier model. Your own model family is an acceptable default.
+- **Automatic** (no explicit instruction, and no policy rule matching): choose from suitable available models. Suitable means strong enough for the role's difficulty: a small fast model can run a simple helper, difficult work and final reviews need a frontier model.
 - **Family names** ("Opus", "GPT Sol") resolve against the live catalog to the newest suitable stable version, from advertised IDs and reliable version information. A preview or experimental variant only when named. Surface an ambiguity you cannot resolve.
 - **Diversity groups** are selected together, never one agent at a time. Prefer different model families, then different lines within one family. The same model through two harnesses is not diversity. A model too weak for the role stays out, whatever its family. Preferred diversity unavailable: reuse a model and report it. Required diversity unavailable: the dispatch is blocked.
 - **Effort**: low for simple quick work, medium for normal work, high for difficult work, unless the policy's `effortDefaults` replace them. xhigh only with an exceptional reason, stated in the summary. max only on the user's explicit instruction or a policy entry naming it; never raise effort to max on your own. A policy rule's effort counts as explicit. Map the intent to the harness's own control, reading the levels each model takes from a live listing, and reporting a limitation when none shows them: equal option names do not mean equal effort or cost. An automatic default may take the nearest level or the model's fixed behaviour, reported as such, and never lands upward on max. An explicit effort with no supported equivalent makes that choice unavailable.
@@ -82,7 +82,7 @@ Role: <role agent: may start helpers and run the workflows this role calls for, 
 Objective: <the outcome, in one or two sentences>
 Authority: <what this agent may do, from the invoking workflow, and where it must stay out: scope, files to leave alone, isolation from step 2. Say plainly whether it may edit and whether it may start jobs (a test run, a build, an eval batch). Running on another harness grants nothing more>
 Stop when: <a condition anyone can check, naming the check, with its command when there is one>
-Unattended: at a decision this brief leaves open, take the option you judge best and list it as a ruling. Where the brief is wrong about a cause or a fix, do what the cause needs and say how it differs. An owner decision you would only have made differently stands: say what you prefer. Hold a choice that cannot be undone once it takes effect, an owner decision you truly think is wrong, and an action outside Authority: do everything that does not depend on it, then return blocked with the option you recommend and the reason. Return blocked at once when the objective no longer makes sense.
+Unattended: at a decision this brief leaves open, take the option you judge best and list it as a ruling. Where the brief is wrong about a cause or a fix, do what the cause needs and say how it differs. An owner decision you would only have made differently stands: say what you prefer. Hold a choice that cannot be undone once it takes effect, and an owner decision you truly think is wrong: do everything that does not depend on it, then return blocked with the option you recommend and the reason. Return blocked at once when the objective no longer makes sense, and needs more scope for an action outside Authority.
 Return: <from step 7: the calling skill's shape plus the core lines it lacks, or else the default shape>
 ```
 
@@ -99,7 +99,7 @@ Add the defaults that fit, before `Unattended`:
 
   ```md
   Never weaken, skip, delete or narrow a test to make it pass.
-  When the objective cannot be met correctly without changing something this brief does not name, make that change, whatever its size. Return needs more scope instead only when Authority rules it out.
+  When the objective cannot be met correctly without changing something this brief does not name, make that change, whatever its size. Return needs more scope instead only when Authority rules it out, or when it reaches another project's code, stored data or an interface that code outside this repository calls and Authority does not cover that.
   ```
 
 - **When you have something to put in them**: `Skills to call: <skill names the agent calls, e.g. testing, verifying>` and `Extension points: <the parent's pack-guide sentences, verbatim; never the answers>`.
@@ -107,7 +107,7 @@ Add the defaults that fit, before `Unattended`:
 
 Write every other skill name in a brief or a task title inside backticks, and when the agent may quote skill names, end the Return line with `Write skill names in backticks.` A host that expands mentions loads a bare `$<name>` wherever it delivers the text, your own completion notices included.
 
-Write no field as `none`: a field with nothing to say is left out.
+Leave out a field with nothing to say.
 
 A calling skill may add fields or replace any default; the core stays. A caller's field that means the same as a core field under another name (a `Boundary` saying what the agent may do, a `Return shape`) is that core field. Add a core line only where the caller leaves the field out entirely.
 
@@ -127,7 +127,7 @@ For example: `implementer: Claude Opus 5.5 on Claude Code, high effort, via a T3
 - **Transport** is the host tool in plain words ("a T3 thread", "a Claude Code subagent") or the CLI command. Leave out tool parameters and mode names such as `existing_worktree`.
 - **Why this choice** is the shortest true source: `you asked`, `a share of my own job`, `policy <rule, e.g. rules[1]>`, or `automatic: <no policy | no matching rule>`.
 
-Add a `Note:` sentence under an agent's line only when something differs from what the reader would expect: the model or effort that ran differs from the one requested or from the policy's default, it could not be confirmed, a choice fell back or went outside the policy's list, diversity was asked for and reused or lost, or the caller left out a hint you decided. Say the difference and its cause in one sentence. When nothing differs, the line stands alone.
+Add a one-sentence `Note:` under an agent's line only when something differs from what the reader would expect: the model or effort that ran differs from the one requested or from the policy's default, it could not be confirmed, a choice fell back or went outside the policy's list, diversity was asked for and reused or lost, or the caller left out a hint you decided. When nothing differs, the line stands alone.
 
 ## 7. Check the return
 
@@ -139,17 +139,17 @@ Every return carries the core: exactly one state (`done`, `blocked` or `needs mo
   Status: done | blocked | needs more scope
   Evidence: <what shows the state: commands and results, files, quoted lines>
   Blocked on / scope needed: <only when not done>
-  Rulings: <each open decision you settled, with its reason and the alternatives; only when any were>
+  Rulings: <each open decision you settled, with its reason and the alternatives; each departure from the brief's cause or fix; each owner decision you followed but would have made differently; only when any were>
   ```
 
-- **It defines none**: use this default as written. It already carries the core, so add nothing to it and invent no fields for it:
+- **It defines none**: use this default as written, with nothing added:
 
   ```md
   Status: done | blocked | needs more scope
   Changed: <paths, or none>
   Seen to fail: <commands and results>
   Seen to pass: <commands and results>
-  Rulings: <each open decision you settled, with its reason and the alternatives; only when any were>
+  Rulings: <each open decision you settled, with its reason and the alternatives; each departure from the brief's cause or fix; each owner decision you followed but would have made differently; only when any were>
   Blocked on / scope needed: <only when not done>
   ```
 

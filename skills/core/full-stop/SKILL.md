@@ -28,7 +28,7 @@ Check only whether the required material loads; the installer verifies identity
 and content. Loading this requirement grants no permission to invoke a
 user-invoked workflow; wait for the human to invoke that workflow.
 
-Then read the [delivery procedure](references/DELIVERY.md): branch authority, scope, stop conditions and the run's steps live there, and `babysit-pr` tends the open PR. This file only adds the authority, the merge guard and the handoff. Skip the procedure and you will act without the rules that bound every push and reply.
+Then read the [delivery procedure](references/DELIVERY.md): branch authority, scope, stop conditions and the run's steps live there, and `babysit-pr` tends the open PR. Skip the procedure and you will act without the rules that bound every push and reply.
 
 ## Authority this invocation adds
 

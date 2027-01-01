@@ -2,13 +2,11 @@
 
 One fixed bar, the same for every change, checked before anyone says done. A task's acceptance criteria ask whether this is the right thing; this bar asks whether it is finished. Done needs both.
 
-Ship and release claims add the project's ship-readiness answer from its pack guides (step 2 of the skill) on top of this bar.
-
 ## Correctness
 
 - Every acceptance criterion of the task is checked against the diff or a run.
 - The changed behaviour was seen running; a compile or type check alone does not show it.
-- Changed behaviour that is worth a test has one, and it is green. `testing` decides what is worth one; a value someone may retune never is. A fixed bug's test was also seen red without the fix.
+- Changed behaviour that is worth a test has one, and it is green. `testing` decides what is worth one: critical paths, complex logic, behaviour the change puts at risk, and a rule that reads two ways, never a value someone may retune. A fixed bug's test was also seen red without the fix.
 - The existing checks that cover the change are green on the final tree.
 - The failure paths and boundary inputs the change touches behave correctly too.
 

@@ -17,7 +17,7 @@ For *building a feedback loop, instrumenting or profiling for this stack*, ask t
 
 The calls below to `testing` and `verifying` are process calls, not requirements: when one is not installed, say so once and carry on doing its part as the step describes.
 
-**When the user is away** (they said so, or a question gets no answer), settle what you can take back yourself, such as the new frame after three strikes, carry on, and report the choice. When you need what only they can give, such as access or a decision to change intended behaviour, end the run with that question first in your final message, with the option you recommend and why.
+**When nobody can answer during the run** (the user is away, or the run is delegated or unattended), settle what you can take back yourself, a new frame after three strikes included, and report the choice. Hold what only the user can give, such as access or a decision to change intended behaviour: finish what does not depend on it, remove your instrumentation, then end with that question first in your final message, with the option you recommend and why.
 
 ## Redact
 
@@ -137,7 +137,7 @@ When an earlier mantra meets the target, stop.
 
 **Refuted hypotheses.** A probe that contradicts its prediction refutes that hypothesis. Revert every change it motivated (probes, tweaks, attempted fixes) and see the loop red again before testing the next one, so no change survives without evidence.
 
-**Three strikes.** After three refuted hypotheses in a row, or a fix that does not turn the loop green (Phase 5), stop testing hypotheses. The frame is likely wrong: question the loop and the architecture with the user (does the loop still assert the user's exact symptom? is the design itself what keeps producing this bug?), and resume only on what that settles.
+**Three strikes.** After three refuted hypotheses in a row, or a fix that does not turn the loop green (Phase 5), stop testing hypotheses. The frame is likely wrong: question the loop and the architecture, with the user when they can answer (does the loop still assert the user's exact symptom? is the design itself what keeps producing this bug?), and resume only on what that settles.
 
 ## Phase 5: Fix + regression test
 

@@ -79,7 +79,7 @@ Report what you found in two lines, then ask only what is left.
 
 ## 4. Interview
 
-Ask these four in one numbered round, each with the answer you recommend from what you detected, else its default. "I don't know" accepts the default, and the defaults alone give a working bar.
+Ask whichever of these four are still unsettled in one numbered round, each with the answer you recommend from what you detected, else its default. "I don't know" accepts the default, and the defaults alone give a working bar.
 
 1. **Which dimensions, beyond the floor, should be enforced?** Offer the ones the project can check with what it has or the guides named: types, lint, tests, coverage of changed lines, secrets, dependency vulnerabilities, architecture boundaries, performance or accessibility budgets. Say what each costs to set up, such as a tool to install or a running app to measure. Default: what the project's tooling already checks, plus one External check (see [step 5](#5-place-and-rank-the-checks)).
 2. **What is the slowest check you will wait for before work is handed back?** Default: about 90 seconds at task end; anything slower runs in CI.

@@ -467,11 +467,14 @@ const routed = (row, head) => skill('skills/core/guide', { body: 'Read [routes](
 const badRoute = ['fail guide-route-target skills/core/guide/ROUTES.md'];
 module.exports.push(
   { name: 'a guide route to a skill that does not exist fails', files: routed('| Lock a folder | `/lock` |'), expect: badRoute },
+  { name: 'a guide route to a missing skill fails with arguments too', files: routed('| Lock a folder | `/lock <folder>` |'), expect: badRoute },
+  { name: 'a pack guide route to a skill that does not exist fails', files: skill('skills/packs/web/web-guide', { body: '| Situation | Invocation |\n|---|---|\n| Lock a folder | `/lock` |\n' }), expect: ['fail guide-route-target skills/packs/web/web-guide/SKILL.md'] },
   { name: 'a guide route to an existing skill passes, arguments included', files: tree(routed('| Lock a folder | `/alpha <folder>` |'), skill('skills/core/alpha')), expect: [] },
   { name: 'a guide route in the SKILL.md body is checked', files: skill('skills/core/guide', { body: '| Situation | Recommend |\n|---|---|\n| Lock a folder | `$lock` |\n' }), expect: ['fail guide-route-target skills/core/guide/SKILL.md'] },
-  { name: 'every cell of a guide route row is checked', files: tree(routed('| Lock a folder | `/alpha` | `/lock` to lock it |', '| Situation | Invocation | Alternative |\n|---|---|---|\n'), skill('skills/core/alpha')), expect: badRoute },
+  { name: 'a path in the situation cell of a guide route is not a command', files: tree(routed('| Free space in `/tmp` | `/alpha` |'), skill('skills/core/alpha')), expect: [] },
   { name: "a guide route to another publisher's plugin command passes", files: routed('| Lock a folder | `/other:lock` |'), expect: [] },
-  { name: "a guide route under this collection's plugin prefix is checked", files: routed('| Lock a folder | `/hskills-core:lock` |'), expect: badRoute },
+  { name: 'a guide route to a skill in the plugin it names passes', files: tree(routed('| Lock a folder | `/hskills-core:alpha` |'), skill('skills/core/alpha')), expect: [] },
+  { name: 'a guide route naming the wrong plugin fails', files: tree(routed('| Lock a folder | `/hskills-web:alpha` |'), skill('skills/core/alpha')), expect: badRoute },
   { name: "a guide route to the host's own command passes", files: routed("| Start afresh | The host's own command: `/clear` |"), expect: [] },
   { name: 'a command outside a guide route table is not a route', files: routed('| Lock a folder | `/lock` |', '| Key | Meaning |\n|---|---|\n'), expect: [] },
   { name: 'a guide route table in a code example is not checked', files: routed('| Lock a folder | `/lock` |\n```', '```md\n| Situation | Recommend |\n|---|---|\n'), expect: [] },

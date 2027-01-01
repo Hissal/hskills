@@ -18,7 +18,7 @@ A failing run is not yet evidence against the text. Give it one class first:
 - **Harness**: the run never tested the document: a permission or sandbox denial, a tool error, a timeout, the document missing from what the harness loaded. Fix the setup.
 - **Routing**: the agent never reached the material, because the pointer to it did not fire. Sharpen the pointer's wording.
 
-Only a run where the agent read the material and still missed the bar is a fault in the text. Rewrite the text then. Rerun, against the unchanged bar, only a change large enough for the runs to show; a sentence goes in on judgement and is watched in real use.
+Only a run where the agent read the material and still missed the bar is a fault in the text. Rewrite the text then, and make the reruns the project requires, against the unchanged bar. Where it requires none, a sentence goes in on judgement and is watched in real use.
 
 ## Reader Testing
 

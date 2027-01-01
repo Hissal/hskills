@@ -107,7 +107,7 @@ Pick the file by what exists:
 | Neither `AGENTS.md` nor `CLAUDE.md` | Create `AGENTS.md` with the content, and `CLAUDE.md` holding only `@AGENTS.md` |
 | `CLAUDE.md` holding only `@AGENTS.md` | `AGENTS.md`, creating it if it is missing |
 | `CLAUDE.md` with real content | `CLAUDE.md`, in place, then make the move offer |
-| `AGENTS.md` alone | `AGENTS.md`, in place, then offer to add `CLAUDE.md` holding only `@AGENTS.md`, since a `CLAUDE.md` in a folder above or a personal `CLAUDE.local.md` stops Claude Code from reading `AGENTS.md` by itself |
+| `AGENTS.md` alone | `AGENTS.md`, in place, then offer to add `CLAUDE.md` holding only `@AGENTS.md`, since by default a `CLAUDE.md` in a folder above or a personal `CLAUDE.local.md` stops Claude Code from reading `AGENTS.md` by itself |
 
 An `## Agent skills` block already in either file stays where it is: update it there, so the project keeps one block.
 
@@ -199,7 +199,7 @@ Once step 6's draft is approved and before writing `check-commands.md`, run each
 
 ### Style guide
 
-When no pointer is recorded, or the guide it names has gone, read [style-guide-choice.md](references/style-guide-choice.md) and follow it: offer the choice and the code comment rule in step 3, put the guide in the project and write the one pointer line in step 4, and in step 6 name the tooling step 5 added and flag each conflict with tooling configuration. With a pointer already settled, run only that reference's steps for the code comment rule and for conflicts.
+When no pointer is recorded, or the guide it names has gone, read [style-guide-choice.md](references/style-guide-choice.md) and follow it: offer the choice and the [code comment rule](code-comments.md) in step 3, put the guide in the project and write the one pointer line in step 4, and in step 6 name the tooling step 5 added and flag each conflict with tooling configuration. With a pointer already settled, run only that reference's steps for the code comment rule and for conflicts.
 
 A block holding `### Domain docs` with no `### Style guide` has settled on no guide, so only the code comment rule is offered, and a skip writes nothing. Exploration reopens it by finding a written guide or tooling configuration, as does a newly selected pack that offers a template.
 

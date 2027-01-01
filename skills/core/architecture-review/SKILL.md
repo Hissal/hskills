@@ -145,7 +145,7 @@ End the report with a **Top recommendation** section: which candidate you'd tack
 
 **Use GLOSSARY.md vocabulary for the domain, and the `/codebase-design` vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module," not "the FooBarHandler," and not "the Order service."
 
-**ADR conflicts**: mark every candidate that contradicts an existing ADR in its card (e.g. a warning callout: _"contradicts ADR-0007, but worth reopening because…"_), and name the conflict in your final message.
+**ADR conflicts**: report every conflict between a candidate and an existing ADR, in its card (e.g. a warning callout: _"contradicts ADR-0007: …"_) or its Also found line, and in your final message. Recommend reopening the ADR only when its `Void if` condition has come true or the friction is real enough to warrant it.
 
 See [HTML-REPORT.md](HTML-REPORT.md) for the full HTML scaffold, diagram patterns, and styling guidance.
 

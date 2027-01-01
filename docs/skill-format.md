@@ -242,7 +242,7 @@ It exits 1 on any `FAIL`; warnings never fail the run. Rules:
 | `requirement-reference` | fail | a Markdown link names a missing file in a required skill's folder |
 | `guide-needs-target` | fail | a guide needs-table target is not its own file, a skill in the same pack (core for core guides), or explicitly project-selected vendor guidance |
 | `guide-routes-paths` | fail | a pack guide shipping `ROUTES.md` declares `paths:` |
-| `guide-route-target` | fail | a table in a guide with a `Recommend` or `Invocation` column names a `/skill` or `$skill` command that no skill here has; a command under another publisher's plugin prefix passes, and so does a cell that says whose "own command" it is, such as "the host's own command" |
+| `guide-route-target` | fail | a `Recommend` or `Invocation` cell of a table in a guide names a `/skill` or `$skill` command that no skill here has, or, with an `hskills-<group>:` prefix, that the plugin lacks; another publisher's prefix passes, and so does a cell that says whose "own command" it is, such as "the host's own command" |
 | `install-cases` | fail | the temporary-filesystem user installer cases fail, crash, or run past 900s (`HSKILLS_INSTALL_CASES_TIMEOUT_MS` overrides the limit); the harness runs its units on every core (`HSKILLS_INSTALL_CASES_JOBS`, a positive whole number, sets how many run at once); a unit's time limit is on one stage, not its whole run, and a unit that fails or times out lists the stages it reached, each with its time |
 | `guard-cases` | fail | a [command guard case](../hooks/command-guard/test/run.js) fails, or the harness exits non-zero; a passing harness prints only its `guard:` summary line |
 | `requirement-body-id` | fail | a required ID is absent from the requiring skill's body |

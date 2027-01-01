@@ -12,7 +12,7 @@ This is an optional convention for consuming Unity repos. Setup offers adoption 
 
 Use Markdown rules, tables and pointers to canonical repo conventions. The skills are prompt-driven and already interpret repo mappings, so a new expression language or general inference framework would add machinery without a current deterministic consumer.
 
-RaveRampage demonstrates the existing flexibility. Its `docs/agents/triage-labels.md` maps upstream roles to Project status and human-involvement labels rather than dedicated readiness labels. Todo with review involvement permits agent work; Backlog does not; Todo with decide involvement requires a human decision. Its config also points at the owning conventions for reading and updating those fields.
+One consuming project demonstrates the existing flexibility. Its `docs/agents/triage-labels.md` maps upstream roles to Project status and human-involvement labels rather than dedicated readiness labels. Todo with review involvement permits agent work; Backlog does not; Todo with decide involvement requires a human decision. Its config also points at the owning conventions for reading and updating those fields.
 
 The Unity addition uses that configuration approach. It preserves upstream readiness definitions and consuming-repo policies, and keeps upstream edits to short Unity router pointers and their documentation.
 
@@ -22,6 +22,6 @@ An absent classification means unknown. Treating absence as no Unity requirement
 
 Selection reports unknown candidates separately and excludes inconsistent classifications from filters that depend on a trustworthy level. It checks readiness, blockers and current capabilities separately; changing the current agent's tools does not change the issue's requirements.
 
-## RaveRampage follow-up
+## Follow-up in a consuming project
 
-The existing RaveRampage rubric conflates interactive Unity requirements with a human looking or playing. [Issue #730](https://github.com/Hissal/RaveRampage-Unity/issues/730) requests the same Unity meanings as this addition while preserving its independent human-involvement and readiness policies. It was filed in Triage; correcting that repo's rubric is separate work.
+That project's rubric conflates interactive Unity requirements with a human looking or playing. Its own tracker asks for the same Unity meanings as this addition while preserving its independent human-involvement and readiness policies. Correcting that repo's rubric is separate work.

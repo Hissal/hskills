@@ -24,7 +24,7 @@ Research for [#3](https://github.com/Hissal/skill-collection/issues/3), part of 
 - **P**: `Unity-Technologies/unity-agent-plugin` @ [`cf6b2da`](https://github.com/Unity-Technologies/unity-agent-plugin/tree/cf6b2da24e424b0a60d560a57f39f676cb6f79f3) (commit 2026-10-06). Links are relative to `https://github.com/Unity-Technologies/unity-agent-plugin/blob/cf6b2da24e424b0a60d560a57f39f676cb6f79f3/`.
 - **F**: the fork, local `C:\dev\skills\mattpocock-skills-unity` @ `3d926c6e1c2024ee2579f9f5fdb362d8dc5e6515`, `skills/unity/` (read locally. Whether this SHA is pushed was not checked).
 - **D**: Unity docs, [About Unity's plugin](https://docs.unity.com/en-us/ai/unity-plugin/about-unity-plugin) (page "last updated a month ago", read 2026-10-09).
-- Local machine state: `C:\Users\hissa\.claude\plugins\installed_plugins.json`, `C:\Users\hissa\.claude\settings.json` (read only).
+- Local machine state: `C:\Users\<user>\.claude\plugins\installed_plugins.json`, `C:\Users\<user>\.claude\settings.json` (read only).
 
 Both repos were shallow-cloned into the session scratchpad. Nothing was executed from them.
 

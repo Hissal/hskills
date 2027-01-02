@@ -35,7 +35,7 @@ no copy of the project's code. Only an adapted or cut-down case holds a project.
 | `source.patch` | The real fix as a patch in this folder, in place of `fix` and `fixFiles` |
 | `source.base`, `source.head`, `source.title` | In place of `parent` and the fix, for a case that gives the agent a finished change, such as one to review: the commits before and after it, and the message its one commit gets. The fixture has the base on `main` and the change on the branch `change`, with no later commit |
 | `source.leaveOut` | Only with `base`: paths kept out of both commits |
-| `source.leaks` | Only with `base`: patterns, any case, for words of the later fix. The build fails when the change holds one |
+| `source.leaks` | Patterns, any case, for words of the later fix. The build fails and leaves nothing when one is in what the case gives a run: its files and their names, commits with the lines they delete and their messages, the prompt, shipped skills, stand-ins and upstream. The skills of an arm and a `home` are named only when a run starts, so check those yourself |
 | `source.project` | A folder here to start from, in place of `parent`. The fix is then `source.patch` or `reference/` |
 | `install` | Skill folders the project ships. They leave the fixture and are installed in every arm |
 | `home` | The name of a folder a run needs in its home, such as a package cache. Its path is given as `--home <name>=<dir>` |

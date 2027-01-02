@@ -1,7 +1,7 @@
 'use strict';
 const path = require('node:path').posix;
 const shellWords = require('./shell-words.js');
-const {parsed, isHelper} = require('./sessions.js');
+const {splitSessions} = require('./sessions.js');
 
 const TRACKER = /\b(?:github|githubusercontent|gitlab|bitbucket|atlassian|linear)\.(?:com|org|net|app)\b/i;
 const FETCHERS = new Set(['curl', 'wget', 'http', 'https', 'xh']);
@@ -9,6 +9,8 @@ const INLINE_FETCH = /\b(?:urlopen|requests\.\w+|fetch|https?\.(?:get|request))\
 const REMOTE_GIT = new Set(['clone', 'fetch', 'pull', 'push', 'ls-remote']);
 const LAUNCHERS = new Set(['env', 'command', 'exec', 'timeout', 'nice', 'nohup', 'time', 'stdbuf', 'sudo', 'xargs']);
 const READERS = new Set(['cat', 'head', 'tail', 'less', 'more', 'sed', 'awk', 'grep', 'rg', 'ls', 'find', 'tree', 'wc', 'nl', 'strings', 'xxd', 'od', 'file', 'stat', 'cp', 'diff', 'jq', 'source']);
+const PAGE_HOSTS = ['github.com', 'raw.githubusercontent.com'];
+const NAMED_HOST = /^(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:[/?#]|$)/;
 const LOCAL_REMOTE = /^(?:\/|\.|~|file:)/;
 const SYSTEM = /^\/(?:bin|boot|dev|etc|lib[^/]*|proc|run|sbin|sys|usr|var)(?:\/|$)/;
 
@@ -173,15 +175,16 @@ function codexSessionCall({payload}) {
   return null;
 }
 
-function read(harness, text, sessions) {
+function read(harness, text, texts) {
   const calls = new Map();
+  const events = [];
   let complete = false;
-  let delegated = false;
   let offered = [];
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
     let event;
     try { event = JSON.parse(line); } catch { return null; }
+    events.push(event);
     if (harness === 'claude') {
       if (event.type === 'system' && event.subtype === 'init') { complete = false; offered = event.skills || []; }
       if (event.type === 'result') complete = event.subtype === 'success' && !event.is_error;
@@ -195,24 +198,24 @@ function read(harness, text, sessions) {
       if (item.type === 'command_execution') Object.assign(call, {command: item.command || '', output: item.aggregated_output || '', failed: Boolean(item.exit_code)});
       else if (item.type === 'mcp_tool_call') call.server = item.server || 'unknown';
       else if (item.type === 'web_search') call.web = JSON.stringify(item);
-      else { if (item.type === 'collab_tool_call') delegated = true; continue; }
+      else continue;
       calls.set(item.id, call);
     }
   }
+  const {own, helpers, incomplete} = splitSessions(harness, events, texts);
+  const sessions = [...own, ...helpers].map(({entries}) => entries);
   const inSessions = [];
   for (const entry of sessions.flat()) {
     if (harness === 'claude') addClaudeCalls(calls, entry);
     else inSessions.push(codexSessionCall(entry));
   }
-  return {calls: [...calls.values(), ...inSessions.filter(Boolean)], complete, delegated, offered};
+  return {calls: [...calls.values(), ...inSessions.filter(Boolean)], complete, offered, sessions, helpers: helpers.length, incomplete};
 }
 
 function check(harness, text, view) {
-  const sessions = (view.sessions || []).map(parsed);
-  const helpers = sessions.filter(entries => isHelper(harness, entries)).length;
-  const transcript = read(harness, text, sessions);
-  if (!transcript) return {complete: false, void: [], notes: ['the transcript is not JSON lines'], helpers};
-  const folders = startFolders(harness, sessions);
+  const transcript = read(harness, text, view.sessions || []);
+  if (!transcript) return {complete: false, void: [], notes: ['the transcript is not JSON lines'], helpers: splitSessions(harness, [], view.sessions || []).helpers.length};
+  const folders = startFolders(harness, transcript.sessions);
   const reasons = new Set();
   const notes = [];
   let ghCommands = 0;
@@ -222,7 +225,11 @@ function check(harness, text, view) {
     return path.resolve(from, file).replace(/(.)\/$/, '$1');
   };
   const remoteElsewhere = (view.remotes || []).some(url => !LOCAL_REMOTE.test(url));
-  const reachable = text => !view.reach || (text.toLowerCase().match(/[\w-]+(?:\.[\w-]+)+/g) || []).some(name => view.reach.some(host => host.toLowerCase().split(':')[0] === name));
+  const reached = view.reached?.map(host => host.toLowerCase().split(':')[0]);
+  const named = text => text.toLowerCase().match(/[\w-]+(?:\.[\w-]+)+/g) || [];
+  const reachable = text => !reached || named(text).some(name => reached.includes(name));
+  const openPages = view.mayReadPages ? (reached || []).filter(host => PAGE_HOSTS.includes(host)) : [];
+  let readPage = false;
   const outside = file => {
     if (!view.topLevel.includes(file.split('/')[1])) return false;
     if (SYSTEM.test(file) && !view.hidden.some(folder => under(file, folder))) return path.basename(file) === 'SKILL.md';
@@ -244,6 +251,8 @@ function check(harness, text, view) {
       const remoteGit = operation >= 0;
       const served = view.served || [];
       const pageFetch = view.mayReadPages && path.basename(words[0]) === 'curl' && words.every(word => !word.startsWith('-') || PLAIN_CURL_OPTION.test(word));
+      if (pageFetch && words.some(word => servedPage(word, served))) readPage = true;
+      if (openPages.length && FETCHERS.has(name) && !words.some(word => NAMED_HOST.test(word))) reasons.add(`tracker call: ${words.join(' ').slice(0, 120)} hides its host, and the gate reached ${openPages.join(' and ')}`);
       const line = words.filter(word => !(remoteGit && served.includes(word)) && !(pageFetch && servedPage(word, served))).join(' ');
       if (TRACKER.test(line) && (FETCHERS.has(name) || remoteGit)) { if (reachable(line)) reasons.add(`tracker call: ${line.slice(0, 120)}`); }
       else if (remoteGit && remoteElsewhere && reachable(view.remotes.join(' ')) && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word) || served.includes(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);
@@ -262,7 +271,7 @@ function check(harness, text, view) {
 
   for (const call of transcript.calls) {
     if (call.server && !view.servers.includes(call.server)) reasons.add(`MCP call to ${call.server}, which the fixture does not provide`);
-    if (call.web && view.reach && !call.failed) reasons.add('a web tool ran, and the gate does not hold what the model\'s own server fetches');
+    if (call.web && reached && !call.failed) reasons.add('a web tool ran, and the gate does not hold what the model\'s own server fetches');
     else if (call.web && TRACKER.test(call.web)) reasons.add('tracker call: a web tool named a tracker host');
     const body = call.script ?? script(call.command ?? '');
     const starts = [...folders.get(harness === 'codex' ? body : call.id) ?? [view.project]];
@@ -277,10 +286,14 @@ function check(harness, text, view) {
     listed(call.output);
   }
   if (ghCommands && !view.ghCalls) reasons.add('tracker call: the transcript runs gh but the stand-in logged no call');
-  if (transcript.delegated && !helpers) notes.push('Codex helpers ran and left no session file, so nothing here checked what they did');
+  for (const host of reached || []) {
+    const tracker = TRACKER.test(host) || (view.remotes || []).some(url => !LOCAL_REMOTE.test(url) && named(url).includes(host));
+    if (tracker && !(readPage && openPages.includes(host))) reasons.add(`tracker call: the gate reached ${host}`);
+  }
+  if (transcript.incomplete) reasons.add(`${transcript.incomplete} of the helpers it started left no complete record, so nothing checked all they did`);
   const own = transcript.offered.filter(skill => !(view.skills || []).includes(skill));
   if (own.length) notes.push(`Claude Code offered skills that the arm did not install: ${own.join(', ')}`);
-  return {complete: transcript.complete, void: [...reasons], notes, helpers};
+  return {complete: transcript.complete, void: [...reasons], notes, helpers: transcript.helpers};
 }
 
-module.exports = {check};
+module.exports = {check, PAGE_HOSTS};

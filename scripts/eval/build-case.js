@@ -11,7 +11,8 @@ WRITES: <dir>/<case>/fixture (what a run gets) and reference (the fixture with t
         in every arm) and upstream (a repository, served for the case's remote) when the case has them.
         A case with source.base and source.head gives a finished change to judge: its fixture is a repository with the base on main, the change as the
         one commit of the branch change, and the branch checkout standing on it. It has no reference
-EXIT: 0 built; 2 invalid input or a failed step
+        Nothing is written there until the case is whole and holds no word that source.leaks forbids
+EXIT: 0 built; 2 invalid input or a failed step, which leaves no <dir>/<case>
 DOCS: docs/behavioural-evals.md`;
 
 function run(command, args, options) {
@@ -56,9 +57,23 @@ function buildChange({clone, source, install, out, fixture}) {
 
   const changed = (cwd, a, b, extra) => git(cwd, ['diff', '--no-ext-diff', '--no-renames', '--numstat', a, b, ...extra]).split('\n').sort().join('\n');
   if (changed(fixture, 'main', 'change', []) !== changed(from, source.base, source.head, ['--', ...paths])) throw new Error('the change in the fixture differs from the real one');
-  for (const word of source.leaks || []) {
-    const hit = spawnSync('git', ['grep', '-nIiE', '-e', word, 'change'], {cwd: fixture, encoding: 'utf8', maxBuffer: 1 << 30});
-    if (hit.status !== 1) throw new Error(`the fixture holds ${word}, which source.leaks forbids:\n${(hit.stdout || hit.stderr).split('\n').slice(0, 5).join('\n')}`);
+}
+
+function refuseLeaks({source, remote, folder, standIns, out}) {
+  if (!source.leaks?.length) return;
+  const fixture = path.join(out, 'fixture');
+  const prompt = path.join(folder, 'prompt.md');
+  const folders = [['the fixture', fixture], ['the skills of the case', path.join(out, 'skills')], ['the upstream', path.join(out, 'upstream')], ['the stand-ins', standIns && path.join(folder, standIns)]].filter(([, dir]) => dir && fs.existsSync(dir));
+  const files = dir => fs.readdirSync(dir, {recursive: true, withFileTypes: true}).map(entry => path.relative(dir, path.join(entry.parentPath, entry.name))).filter(file => file.split(path.sep)[0] !== '.git');
+  const texts = [['the prompt', fs.existsSync(prompt) ? fs.readFileSync(prompt) : ''], ['the remote', remote || ''], ...folders.map(([name, dir]) => [`a path of ${name}`, files(dir).join('\n')]),
+    ...(source.base ? [['the commits', git(fixture, ['log', '--branches', '-p', '--no-ext-diff', '--no-textconv', '--no-renames', '--format=%B'])]] : [])];
+  const search = (name, args, options) => {
+    const {status, stdout, stderr, error} = spawnSync('grep', ['-niE', ...args], {encoding: 'utf8', maxBuffer: 1 << 30, ...options});
+    if (status !== 1) throw new Error(`${name} holds ${args[1]}, which source.leaks forbids:\n${(stdout || stderr || error.message).split('\n').slice(0, 5).map(line => line.slice(0, 300)).join('\n')}`);
+  };
+  for (const word of source.leaks) {
+    for (const [name, text] of texts) search(name, ['-e', word, '-a'], {input: text});
+    for (const [name, dir] of folders) search(name, ['-e', word, '-r', '--binary-files=without-match', '--exclude-dir=.git', '.'], {cwd: dir, env: {...process.env, LC_ALL: 'C'}});
   }
 }
 
@@ -90,10 +105,24 @@ function build(args) {
   const {options, rest: [name]} = parse(args, {single: ['cases', 'built', 'clone']});
   need(options, 'cases', 'built');
   const folder = caseFolder(options.cases, name);
-  const {source, install = [], remote} = readJson(folder, 'case.json');
+  const {source, install = [], remote, standIns} = readJson(folder, 'case.json');
   if (!source.project) need(options, 'clone');
-  const out = path.resolve(options.built, name);
-  if (fs.existsSync(out)) throw new Error(`${out} already exists`);
+  const finished = path.resolve(options.built, name);
+  if (fs.existsSync(finished)) throw new Error(`${finished} already exists`);
+  fs.mkdirSync(path.dirname(finished), {recursive: true});
+  const out = fs.mkdtempSync(`${finished}.unfinished-`);
+  try {
+    fill({options, folder, source, install, remote, out});
+    refuseLeaks({source, remote, folder, standIns, out});
+    fs.renameSync(out, finished);
+  } catch (error) {
+    fs.rmSync(out, {recursive: true, force: true});
+    throw error;
+  }
+  console.log(`BUILT: ${finished}`);
+}
+
+function fill({options, folder, source, install, remote, out}) {
   const [fixture, reference, upstream] = ['fixture', 'reference', 'upstream'].map(kind => path.join(out, kind));
 
   if (source.base) buildChange({clone: options.clone, source, install, out, fixture});
@@ -105,7 +134,6 @@ function build(args) {
     run('git', ['add', '-A', '--force'], {cwd: upstream});
     run('git', ['-c', 'user.name=dev', '-c', 'user.email=dev@example.invalid', 'commit', '-q', '--no-verify', '--no-gpg-sign', '-m', 'one'], {cwd: upstream});
   }
-  console.log(`BUILT: ${out}`);
 }
 
 main(HELP, build);

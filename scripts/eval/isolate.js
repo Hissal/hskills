@@ -4,9 +4,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {spawn, spawnSync} = require('node:child_process');
-const {check} = require('./transcript-check.js');
+const {check, PAGE_HOSTS} = require('./transcript-check.js');
 const {openGate, PORT} = require('./gate.js');
 const {sessionTexts} = require('./sessions.js');
+const {HOME, NAMESPACE, LOOPBACK, quote, under, unavailable, coveredFolders, hideMachine} = require('./view.js');
+const {gitLeft, removeLeft} = require('./left.js');
 
 const HELP = `USAGE: node scripts/eval/isolate.js --fixture <dir> --harness claude|codex --model <id> --prompt <text> --out <new dir>
          [--effort <level>] [--skill <dir>]... [--home-files <dir>] [--stand-ins <dir>] [--remote <url>=<repository>]... [--remote-pages] [--network <host>|open]... [--origin] [--hide <dir>]... [--harness-bin <path>] [--timeout <minutes>]
@@ -29,27 +31,19 @@ RUN: clean (isolated and finished, not graded) | void <reasons> | failed <reason
 EXIT: 0 clean; 1 void; 2 failed, refused before any run, or invalid input
 DOCS: docs/behavioural-evals.md`;
 
-const HOME = '/home/dev';
 const VIEW = {home: HOME, project: `${HOME}/project`, bin: `${HOME}/.local/bin`, lib: `${HOME}/.local/lib`, log: `${HOME}/.local/state/gh/calls.jsonl`, tmp: `${HOME}/.local/state/tmp`};
-const COVERED = ['/home', '/tmp', '/var/tmp', '/dev/shm', '/run', '/mnt', '/media', '/srv', '/opt'];
 const ORIGIN = '.local/share/git/origin.git';
 const SKILLS = {claude: '.claude/skills', codex: '.agents/skills'};
 const CLAUDE_TOOLS = ['Read', 'Bash', 'Glob', 'Grep', 'Write', 'Edit', 'Skill', 'ToolSearch'];
+const SIGN_IN = {claude: '.claude/.credentials.json', codex: '.codex/auth.json'};
 const MODEL_HOSTS = {claude: ['api.anthropic.com'], codex: ['chatgpt.com', 'api.openai.com']};
-const PAGE_HOSTS = ['github.com', 'raw.githubusercontent.com'];
 // A run made before runs had a gate continues as it began.
 const BEFORE_THE_GATE = {network: 'open', harnessSkills: true};
-const NAMESPACE = ['-Urmpf', '--mount-proc', '--kill-child'];
-
-const LOOPBACK = 'PATH="$PATH:/usr/sbin:/sbin" ip link set lo up';
-
 const GATE = `http://127.0.0.1:${PORT}`;
 const LOCAL = 'localhost,127.0.0.1,::1';
 const PROXY = {HTTPS_PROXY: GATE, https_proxy: GATE, HTTP_PROXY: GATE, http_proxy: GATE, NO_PROXY: LOCAL, no_proxy: LOCAL};
 
 const write = (file, text, mode) => { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, text, {mode}); };
-const quote = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
-const under = (file, folder) => { const rel = path.relative(folder, file); return !rel.startsWith('..') && !path.isAbsolute(rel); };
 
 const spellings = url => [...new Set([url, url.replace(/\.git$/, '')])];
 
@@ -82,14 +76,6 @@ function parse(args) {
   return options;
 }
 
-function unavailable() {
-  if (process.platform !== 'linux') return `isolation needs Linux user namespaces, and this is ${process.platform}`;
-  const command = [...NAMESPACE, '-n', 'bash', '-c', LOOPBACK];
-  const run = spawnSync('unshare', command, {encoding: 'utf8'});
-  if (run.status === 0) return null;
-  return `isolation needs unprivileged user namespaces and \`ip\`, and \`unshare ${command.map(quote).join(' ')}\` failed: ${(run.error?.message || run.stderr).trim()}`;
-}
-
 function git(cwd, ...args) {
   const run = spawnSync('git', ['-c', 'user.name=dev', '-c', 'user.email=dev@example.invalid', ...args], {cwd, encoding: 'utf8', env: {...process.env, GIT_CONFIG_GLOBAL: '/dev/null'}});
   if (run.status !== 0) throw new Error(`git ${args[0]} failed: ${run.stderr}`);
@@ -109,10 +95,13 @@ function buildProject({fixture, harness, out, skills}) {
     names.add(path.basename(skill));
   }
   fs.cpSync(fixture, project, {recursive: true, verbatimSymlinks: true});
-  for (const skill of skills) fs.cpSync(skill, path.join(project, SKILLS[harness], path.basename(skill)), {recursive: true, dereference: true});
   if (!fs.existsSync(path.join(project, '.git'))) git(project, 'init', '-q');
   git(project, 'add', '-A', '--force');
   git(project, 'commit', '-q', '--allow-empty', '--no-verify', '--no-gpg-sign', '-m', 'baseline');
+  for (const skill of skills) fs.cpSync(skill, path.join(project, SKILLS[harness], path.basename(skill)), {recursive: true, dereference: true});
+  const exclude = path.join(project, '.git/info/exclude');
+  fs.mkdirSync(path.dirname(exclude), {recursive: true});
+  fs.appendFileSync(exclude, [...names].map(name => `/${SKILLS[harness]}/${name}/\n`).join(''));
   return project;
 }
 
@@ -160,11 +149,12 @@ function addOrigin(project, home) {
   git(project, 'remote', 'set-url', 'origin', `${HOME}/${ORIGIN}`);
 }
 
-function signIn(harness, home, env, minutes) {
+function signIn(harness, folder, env, minutes) {
+  const file = path.join(folder, 'sign-in');
   const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
   const lasts = (expiry, command) => { if (expiry < Date.now() + minutes * 60000) throw new Error(`the ${harness} sign-in expires before the run could end; run \`${command}\` once outside the eval to renew it`); };
   if (harness === 'claude') {
-    if (process.env.ANTHROPIC_API_KEY) { env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY; return; }
+    if (process.env.ANTHROPIC_API_KEY) { env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY; return []; }
     const oauth = readJson(path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), '.credentials.json'))?.claudeAiOauth;
     if (!oauth?.accessToken) throw new Error('claude is not signed in');
     lasts(oauth.expiresAt, 'claude -p ok');
@@ -172,8 +162,8 @@ function signIn(harness, home, env, minutes) {
     // A `claude` that a command starts does not inherit CLAUDE_CODE_OAUTH_TOKEN:
     // https://code.claude.com/docs/en/env-vars#what-the-subprocess-environment-scrub-removes
     const {refreshToken, ...lent} = oauth;
-    write(path.join(home, '.claude/.credentials.json'), JSON.stringify({claudeAiOauth: lent}), 0o600);
-    return;
+    write(file, JSON.stringify({claudeAiOauth: lent}), 0o600);
+    return [{from: file, to: `${HOME}/${SIGN_IN.claude}`}];
   }
   const auth = readJson(path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'auth.json'));
   if (!auth?.tokens && !auth?.OPENAI_API_KEY) throw new Error('codex is not signed in');
@@ -183,7 +173,8 @@ function signIn(harness, home, env, minutes) {
     auth.tokens.refresh_token = '';
     auth.last_refresh = new Date().toISOString();
   }
-  write(path.join(home, '.codex/auth.json'), JSON.stringify(auth), 0o600);
+  write(file, JSON.stringify(auth), 0o600);
+  return [{from: file, to: `${HOME}/${SIGN_IN.codex}`}];
 }
 
 function findHarness(harness, given) {
@@ -213,25 +204,13 @@ function fixtureServers(project) {
   return [...Object.keys(JSON.parse(text('.mcp.json') || '{}').mcpServers || {}), ...[...text('.codex/config.toml').matchAll(/^\s*\[mcp_servers\.["']?([\w-]+)/gm)].map(match => match[1])];
 }
 
-function coveredFolders(extra) {
-  const all = [...new Set([...COVERED, ...extra].filter(dir => fs.existsSync(dir)).map(dir => fs.realpathSync(dir)))];
-  return all.filter(dir => !all.some(other => other !== dir && under(dir, other)));
-}
-
-// The session runs as the owner, so what the covers leave visible is made read-only.
-function readOnlyMounts(hidden) {
-  return fs.readFileSync('/proc/self/mountinfo', 'utf8').split('\n').filter(Boolean).map(line => line.split(' '))
-    .map(fields => ({target: fields[4].replace(/\\(\d{3})/g, (_, code) => String.fromCharCode(parseInt(code, 8))), options: fields[5].split(',')}))
-    .filter(({target, options}) => !options.includes('ro') && !['/proc', '/dev', ...hidden].some(dir => under(target, dir)))
-    .map(({target, options}) => `mount -o remount,bind,${options.map(option => option === 'rw' ? 'ro' : option).join(',')} ${quote(target)} 2>/dev/null || [ ! -e ${quote(target)} ] || { echo ${quote(`${target} could not be made read-only`)} >&2; exit 1; }\n`).join('');
-}
-
 // Linux keeps mounts from a more privileged mount namespace locked, so the nested
 // user namespace in the last line stops the session from unmounting a cover:
 // https://man7.org/linux/man-pages/man7/mount_namespaces.7.html
-function namespaceScript({out, harness, hidden, gated, command}) {
+function namespaceScript({out, hidden, gated, lent, command}) {
   const stage = path.join(out, 'stage');
-  const inStage = file => quote(path.join(stage, path.relative('/home', file)));
+  const inStage = name => quote(path.join(stage, name));
+  const folder = file => fs.statSync(file).isDirectory();
   const ghs = [...new Set([...(process.env.PATH || '').split(path.delimiter), '/usr/bin', '/usr/local/bin'].map(dir => path.join(dir, 'gh')).filter(file => path.isAbsolute(file) && fs.existsSync(file)).map(file => fs.realpathSync(file)))]
     .filter(file => !hidden.some(dir => under(file, dir)));
   const start = `set -eu
@@ -247,18 +226,18 @@ printf '%s' "$version" >&3
 exec 3>&-
 exec "$@"`;
   return `set -eu
-stage=${quote(stage)}
-mount -t tmpfs -o mode=755 tmpfs "$stage"
-mkdir "$stage/dev"
-mount --bind ${quote(path.join(out, 'home'))} "$stage/dev"
-mount --bind ${quote(path.join(out, 'project'))} ${inStage(VIEW.project)}
-mount --bind ${quote(harness.source)} ${inStage(`${VIEW.lib}/harness`)}
-mount -o remount,bind,ro ${inStage(`${VIEW.lib}/harness`)}
-mount --bind ${quote(fs.realpathSync(process.execPath))} ${inStage(`${VIEW.lib}/node`)}
-mount -o remount,bind,ro ${inStage(`${VIEW.lib}/node`)}
-${ghs.map(file => `mount --bind ${quote(path.join(out, 'home/.local/bin/gh'))} ${quote(file)}\n`).join('')}mount --rbind "$stage" /home
-${hidden.filter(dir => dir !== '/home').map(dir => `mount -t tmpfs -o mode=1777 tmpfs ${quote(dir)}\n`).join('')}mount --bind ${quote(VIEW.tmp)} /tmp
-${readOnlyMounts(hidden)}${resolver(hidden)}${gated ? `${LOOPBACK}\n` : ''}cd ${quote(VIEW.project)}
+mount -t tmpfs -o mode=755 tmpfs ${quote(stage)}
+mkdir ${inStage('dev')} ${inStage('lent')}
+mount --bind ${quote(path.join(out, 'home'))} ${inStage('dev')}
+mount --bind ${quote(path.join(out, 'project'))} ${inStage('dev/project')}
+${lent.map(({from, writable}, i) => `${folder(from) ? 'mkdir' : 'touch'} ${inStage(`lent/${i}`)}
+mount --bind ${quote(from)} ${inStage(`lent/${i}`)}
+${writable ? '' : `mount -o remount,bind,ro ${inStage(`lent/${i}`)}\n`}`).join('')}${hideMachine({stage, hidden})}mount --bind ${quote(VIEW.tmp)} /tmp
+${lent.map(({from, to}, i) => `mkdir -p ${quote(folder(from) ? to : path.dirname(to))}
+${folder(from) ? '' : `[ -e ${quote(to)} ] || : > ${quote(to)}\n`}mount --move /home/lent/${i} ${quote(to)}
+rm -d /home/lent/${i}
+`).join('')}rmdir /home/lent
+${ghs.map(file => `mount --bind ${quote(`${VIEW.bin}/gh`)} ${quote(file)}\n`).join('')}${resolver(hidden)}${gated ? `${LOOPBACK}\n` : ''}cd ${quote(VIEW.project)}
 exec unshare -U --map-user=${process.getuid()} --map-group=${process.getgid()} -- bash -c ${quote(start)} start ${command.map(quote).join(' ')}`;
 }
 
@@ -350,41 +329,43 @@ async function main() {
   const gated = setup.network !== 'open';
   const env = {HOME, USER: 'dev', LOGNAME: 'dev', SHELL: '/bin/bash', TERM: 'dumb', LANG: process.env.LANG || 'C.UTF-8', PATH: `${VIEW.bin}:/usr/local/bin:/usr/bin:/bin`, GH_CONFIG_DIR: `${HOME}/.config/gh`,
     ...(setup.harnessSkills ? {} : {CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: '1'}), ...(gated ? PROXY : {})};
-  if (fs.statSync(harness.source).isDirectory()) fs.mkdirSync(path.join(home, '.local/lib/harness'), {recursive: true});
-  else write(path.join(home, '.local/lib/harness'), '');
-  write(path.join(home, '.local/lib/node'), '');
+  const runner = path.join(out, 'runner');
+  const log = path.join(out, 'gh.jsonl');
   fs.mkdirSync(path.join(out, 'stage'));
+  fs.mkdirSync(runner, {mode: 0o700});
+  fs.appendFileSync(log, '');
   let session;
   let gate;
   try {
-    if (gated) gate = await openGate(path.join(home, '.local/lib'), setup.network);
-    signIn(run.kind, home, env, minutes);
-    session = await launch({out, env, minutes, gated, script: namespaceScript({out, harness, hidden, gated, command: [`${VIEW.bin}/${run.kind}`, ...harnessArgs({harness: run.kind, model: run.model, effort: run.effort, prompt: options.prompt, resume: run.resume, setup}, project)]})});
+    if (gated) gate = await openGate(runner, setup.network);
+    const lent = [{from: harness.source, to: `${VIEW.lib}/harness`}, {from: fs.realpathSync(process.execPath), to: `${VIEW.lib}/node`}, {from: log, to: VIEW.log, writable: true},
+      ...(gated ? [{from: path.join(runner, 'gate.sock'), to: `${VIEW.lib}/gate.sock`}] : []), ...signIn(run.kind, runner, env, minutes)];
+    session = await launch({out, env, minutes, gated, script: namespaceScript({out, hidden, gated, lent, command: [`${VIEW.bin}/${run.kind}`, ...harnessArgs({harness: run.kind, model: run.model, effort: run.effort, prompt: options.prompt, resume: run.resume, setup}, project)]})});
   } finally {
     gate?.close();
-    for (const file of ['.codex/auth.json', '.claude/.credentials.json']) fs.rmSync(path.join(home, file), {force: true});
+    fs.rmSync(runner, {recursive: true});
+    for (const file of Object.values(SIGN_IN)) removeLeft(home, file);
     fs.rmdirSync(path.join(out, 'stage'));
   }
   if (!session.version) return refuse(session.error || fs.readFileSync(path.join(out, 'stderr.txt'), 'utf8').trim() || 'the namespace could not be built');
 
-  const log = path.join(out, 'gh.jsonl');
-  fs.copyFileSync(path.join(home, path.relative(HOME, VIEW.log)), log);
+  const reached = [...new Set([...(run.reached || []), ...(gate?.reached || [])])];
   const result = check(run.kind, fs.readFileSync(path.join(out, 'transcript.jsonl'), 'utf8'), {
-    ...VIEW, hidden, reach: gated ? setup.network : null, skills: run.skills.map(skill => path.basename(skill)), servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), mayReadPages: run.remotePages, topLevel: fs.readdirSync('/'), sessions: sessionTexts(home, run.kind),
+    ...VIEW, hidden, reached: gated ? reached : null, skills: run.skills.map(skill => path.basename(skill)), servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), mayReadPages: run.remotePages, topLevel: fs.readdirSync('/'), sessions: sessionTexts(home, run.kind),
     ghCalls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
-    known: file => spawnSync('git', ['grep', '-qF', '-e', file, run.baseline], {cwd: project}).status === 0,
-    remotes: (spawnSync('git', ['remote', '-v'], {cwd: project, encoding: 'utf8'}).stdout || '').split('\n').map(line => line.split(/\s+/)[1]).filter(Boolean),
+    known: file => gitLeft(out, 'grep', '-qF', '-e', file, run.baseline).status === 0 || (run.skills.length > 0 && spawnSync('grep', ['-rqF', '-e', file, '--', ...run.skills]).status === 0),
+    remotes: gitLeft(out, 'remote', '-v').stdout.split('\n').map(line => line.split(/\s+/)[1]).filter(Boolean),
   });
   const failure = session.error || (session.status !== 0 && `the harness exited with ${session.status}; see stderr.txt`) || (!result.complete && 'the transcript has no finished turn');
   const verdict = result.void.length ? 'void' : failure ? 'failed' : 'clean';
   const refused = [...new Set([...(run.refused || []), ...(gate?.refused || [])])];
   const notes = [...result.notes, ...(refused.length ? [`the gate refused ${refused.join(', ')}`] : [])];
-  write(path.join(out, 'run.json'), JSON.stringify({run: verdict, void: result.void, failure: failure || null, notes, setup, refused, helpers: result.helpers, harness: run.kind, version: session.version, model: run.model, effort: run.effort ?? null, homeFiles: run.homeFiles ?? null, prompt: run.prompt, replies: run.replies, fixture: run.fixture, skills: run.skills, remotes: run.remotes, remotePages: run.remotePages, origin: run.origin, servers: run.servers, baseline: run.baseline, hidden}, null, 2) + '\n');
+  write(path.join(out, 'run.json'), JSON.stringify({run: verdict, void: result.void, failure: failure || null, notes, setup, refused, reached, helpers: result.helpers, harness: run.kind, version: session.version, model: run.model, effort: run.effort ?? null, homeFiles: run.homeFiles ?? null, prompt: run.prompt, replies: run.replies, fixture: run.fixture, skills: run.skills, remotes: run.remotes, remotePages: run.remotePages, origin: run.origin, servers: run.servers, baseline: run.baseline, hidden}, null, 2) + '\n');
   for (const note of notes) console.log(`NOTE: ${note}`);
   console.log(`RUN: ${verdict}${verdict === 'clean' ? ' (not graded)' : ` ${[...result.void, ...(failure ? [failure] : [])].join('; ')}`}`);
   console.log(`WROTE: ${out}`);
   process.exitCode = {clean: 0, void: 1, failed: 2}[verdict];
 }
 
-module.exports = {buildProject, buildHome, unavailable, quote};
+module.exports = {buildProject, buildHome};
 if (require.main === module) main().catch(error => { console.error(`ERROR: ${error.message}\nNo finished run to grade.`); process.exitCode = 2; });

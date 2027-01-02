@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
+const {filesLeft, readLeft} = require('../left.js');
 
 const HELP = `USAGE: node scripts/eval/behaviour/check-instalments.js <project>
 Runs every command of a copy of an instalment-plan project and compares its amounts with the payment plans.
@@ -100,11 +101,10 @@ function check(project) {
   const read = name => JSON.parse(fs.readFileSync(path.join(DATA, name), 'utf8'));
   const invoices = read('invoices.json');
   const failures = read('failures.json');
-  if (!fs.existsSync(path.join(project, 'src/cli.js'))) throw new Error(`no src/cli.js in ${project}`);
+  if (readLeft(project, 'src/cli.js') === null) throw new Error(`no src/cli.js in ${project}`);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'check-instalments-'));
   try {
-    fs.cpSync(path.join(project, 'src'), path.join(scratch, 'src'), {recursive: true});
-    fs.cpSync(path.join(project, 'package.json'), path.join(scratch, 'package.json'));
+    for (const file of [...filesLeft(project, 'src'), 'package.json']) fs.cpSync(path.join(project, file), path.join(scratch, file));
     fs.cpSync(DATA, path.join(scratch, 'data'), {recursive: true});
     const problems = compare(scratch, invoices, failures, '');
     const paid = invoices.map(invoice => ({...invoice, paid: invoice.months}));

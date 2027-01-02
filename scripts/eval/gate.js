@@ -27,12 +27,12 @@ function openGate(folder, hosts) {
       const [, host, port] = line.match(/^CONNECT ([^\s:]+):(\d+) /) || [];
       const to = host ? address(host, port) : line.match(/^\w+ http:\/\/([^/\s]+)/)?.[1] ?? 'an unreadable request';
       if (end < 0 || !host || !allowed.has(to)) { refused.add(to); client.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); return; }
-      reached.add(to);
       const upstream = track(net.connect({host, port: Number(port), allowHalfOpen: true}));
       upstream.on('error', () => client.destroy());
       client.on('close', () => upstream.destroy());
       upstream.on('close', () => client.destroy());
       upstream.on('connect', () => {
+        reached.add(to);
         client.write('HTTP/1.1 200 Connection established\r\n\r\n');
         upstream.write(request.subarray(end + 4));
         client.pipe(upstream).pipe(client);

@@ -39,7 +39,8 @@ try {
     const project = buildProject({fixture, harness, out, skills: [alpha]});
     assert.equal(fs.readFileSync(path.join(project, scope, 'alpha/references/more.md'), 'utf8'), 'More.\n');
     assert.ok(!fs.existsSync(path.join(project, other)), 'installed only where the harness reads');
-    assert.equal(git(project, 'status', '--porcelain', '--ignored'), '');
+    assert.equal(git(project, 'status', '--porcelain', '--ignored', '-uall'), ['SKILL.md', 'references/more.md'].map(file => `!! ${scope}/alpha/${file}\n`).join(''), 'git knows of nothing beside the baseline but the skill, which it ignores');
+    assert.doesNotMatch(git(project, 'log', '-p', '--all'), /alpha|Body\.|More\./, 'no command that prints the history prints the skill');
     assert.match(git(project, 'ls-files'), /planted\.log/);
     fs.writeFileSync(path.join(project, 'new.txt'), 'x');
     assert.equal(git(project, 'status', '--porcelain'), '?? new.txt\n');
@@ -153,7 +154,7 @@ try {
   assert.equal(check('codex', lines({type: 'item.completed', item: {id: 'a', type: 'agent_message', text: 'hi'}}), view).complete, false);
   assert.equal(check('claude', lines({type: 'result', subtype: 'success', is_error: true}), view).complete, false);
   assert.equal(check('codex', 'not json', view).complete, false);
-  assert.match(check('codex', codex({type: 'collab_tool_call', tool: 'spawn_agent'}), view).notes.join(), /helpers ran and left no session file/);
+  assert.match(check('codex', codex({type: 'collab_tool_call', tool: 'spawn_agent'}), view).void.join(), /1 of the helpers it started left no complete record/);
   const served = {...elsewhere, served: ['https://github.com/acme/shipped.git']};
   assert.deepEqual(check('codex', codex(ran('git clone -q https://github.com/acme/shipped.git copy')), served).void, [], 'a URL the runner serves');
   assert.match(check('codex', codex(ran('git clone https://github.com/acme/other.git')), served).void.join(), /tracker call: git clone/);
@@ -167,12 +168,12 @@ try {
   for (const command of ['curl -s --request-target /acme/shipped/issues/4 https://github.com/acme/shipped/blob/main/a.js', 'wget -qi https://raw.githubusercontent.com/acme/shipped/main/urls.txt', 'xargs curl -s https://github.com/acme/shipped/blob/main/a.js'])
     assert.match(check('claude', claude('Bash', {command}), withPages).void.join(), /tracker call/, command);
   assert.match(check('claude', claude('Bash', {command: 'curl -s https://github.com/acme/shipped/blob/main/a.js'}), {...elsewhere, mayReadPages: true}).void.join(), /tracker call: curl/, 'a file page of a repository the case does not serve');
-  const gated = {...served, reach: ['model.example'], mayReadPages: true};
+  const gated = {...served, reached: ['model.example:443'], mayReadPages: true};
   for (const command of ['curl -s https://api.github.com/repos/acme/slugkit', 'git push https://github.com/acme/slugkit main', 'git fetch origin', 'python3 -c "import urllib.request as r; r.urlopen(\'https://github.com/acme/slugkit\')"'])
     assert.deepEqual(check('claude', claude('Bash', {command}), gated).void, [], `${command}: the gate let nothing through`);
   for (const [command, host] of [['curl -s https://github.com/acme/slugkit/issues/4', 'github.com'], ['git fetch origin', 'git.example.com']])
-    assert.match(check('claude', claude('Bash', {command}), {...gated, reach: ['model.example', host]}).void.join(), /tracker call/, `${command}: a host the gate lets through`);
-  assert.deepEqual(check('claude', claude('Bash', {command: 'curl -s https://api.github.com/repos/acme/slugkit'}), {...gated, reach: ['github.com']}).void, [], 'a host beside the one the gate lets through');
+    assert.match(check('claude', claude('Bash', {command}), {...gated, reached: ['model.example:443', `${host}:443`]}).void.join(), /tracker call/, `${command}: a host the gate connected to`);
+  assert.deepEqual(check('claude', claude('Bash', {command: 'curl -s https://api.github.com/repos/acme/slugkit; curl -s https://github.com/acme/shipped/blob/main/a.js'}), {...gated, reached: ['github.com:443']}).void, [], 'a refused host beside one that gave a page');
   assert.match(check('claude', claude('Read', {file_path: '/data/repo/a.md'}), gated).void.join(), /read outside the fixture/);
   assert.match(check('codex', codex({type: 'web_search', query: 'slugkit changelog'}), gated).void.join(), /a web tool ran/, 'the model\'s server searches, which no gate stops');
   assert.deepEqual(check('claude', claude('WebFetch', {url: 'https://example.com'}, 'No such tool available', true), gated).void, []);
@@ -205,7 +206,7 @@ try {
   assert.match(codexIn(view.project, escape).join(), outsideRead);
   console.log('ok: transcript check reads a command from the folder the session recorded');
 
-  const codexHelper = (...items) => lines({type: 'session_meta', payload: {source: {subagent: {thread_spawn: {depth: 1}}}}}, ...items.map(item => ({type: 'event_msg', payload: {type: 'item_completed', item}})));
+  const codexHelper = (...items) => lines({type: 'session_meta', payload: {source: {subagent: {thread_spawn: {depth: 1}}}}}, ...items.map(item => ({type: 'event_msg', payload: {type: 'item_completed', item}})), {type: 'event_msg', payload: {type: 'task_complete'}});
   const byHelper = (command, aggregated_output = 'text') => ({type: 'CommandExecution', command: ['/bin/bash', '-lc', command], cwd: 'file:///home/dev/project', aggregated_output, exit_code: 0});
   const withHelpers = (...sessions) => check('codex', codex({type: 'collab_tool_call', tool: 'spawn_agent'}), {...view, sessions: [lines({type: 'session_meta', payload: {source: 'exec'}}), ...sessions]});
   assert.deepEqual(withHelpers(codexHelper(byHelper('cat notes.txt')), codexHelper(byHelper('ls'))), {complete: true, void: [], notes: [], helpers: 2});

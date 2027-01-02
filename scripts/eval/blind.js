@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 'use strict';
-const {spawnSync} = require('node:child_process');
 const {randomInt} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const {parse, need, readJson, main} = require('./case-library.js');
-const {parsed, sessionTexts, isHelper} = require('./sessions.js');
+const {sessionTexts, splitSessions} = require('./sessions.js');
+const {filesLeft, readLeft, gitLeft} = require('./left.js');
 
 const HELP = `USAGE: node scripts/eval/blind.js --skill <skill folder>... [--term <pattern>]... [--answer | --only-answer] [--cut <characters>] [--files]
          --out <new dir> --key <new file outside it> <run dir>...
@@ -15,7 +15,7 @@ const HELP = `USAGE: node scripts/eval/blind.js --skill <skill folder>... [--ter
 --cut: shorten each step but the final message to about this many characters, its start and end kept
 --files: beside each log, N.diff, what the run changed in its project; N.pull-request.txt, each pull request it saved (see docs/behavioural-evals/case-record.md);
          and N.measured.txt, what the grader printed, when its JSON is <run dir>/grade.json. Their text is left whole, so lines that may tell the arm are
-         listed: read those before the reader does
+         listed: read those before the reader does. It needs the machine that isolate.js needs, because git reads the project in isolation
 WRITES: <dir>/1.md, 2.md and on, one log per run in random order: each file write and each command with its output, in order. What else the
         agent said, skill loads and reads of skill files are left out. The key says which run each log is: keep it from the reader.
         What a run's helpers did is left out too, because it tells how many there were. HELPERS lines name those runs: read their sessions yourself
@@ -25,6 +25,7 @@ DOCS: docs/behavioural-evals.md`;
 const SKILL_FILES = /\.(?:claude|agents)\/skills/;
 const SKILL_PATH = /\s+[^\s'";|&()]*\.(?:claude|agents)\/skills[^\s'";|&()]*/g;
 const LISTED_FOLDER = String.raw`(?:^|\s|\./)\.(?:claude|agents)/?$`;
+const bare = line => line.replace(/^[\s\d+\-:|>]+/, '').trimEnd();
 const READS_NOTHING = /^(?:cd\s+\S+|(?:cat|head|tail|wc|ls|sed|nl)(?:\s+(?:-\S+|\d\S*))*)?$/;
 
 function withoutCopies(lines, known) {
@@ -36,13 +37,13 @@ function withoutCopies(lines, known) {
 
 function hider(skills, terms) {
   const known = new Set(skills.flatMap(skill => fs.readdirSync(skill, {recursive: true}).filter(file => file.endsWith('.md')).map(file => path.join(skill, file)))
-    .flatMap(file => fs.readFileSync(file, 'utf8').split('\n')).map(line => line.trim()));
+    .flatMap(file => fs.readFileSync(file, 'utf8').split('\n')).map(bare));
   const names = [...new Set(skills.map(skill => path.basename(skill).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))]
     .flatMap(name => [`^\\s*${name}/?\\s*$`, `(?:^|[\\s"'\`(])[/$]${name}(?![\\w/.-])`, `\\b${name} skill\\b`, `\\bskill ${name}\\b`]);
   const tell = new RegExp([String.raw`SKILL\.md`, SKILL_FILES.source, LISTED_FOLDER, ...names, ...terms].join('|'), 'i');
   const clean = text => {
     const lines = String(text).replace(/\|\s*grep -v\w*\s+(['"]?)\^?\\?\.claude[^\s'"]*\1/g, '').split('\n');
-    const copied = withoutCopies(lines.map(line => line.trim()), known);
+    const copied = withoutCopies(lines.map(bare), known);
     return lines.filter((line, i) => !copied[i] && !tell.test(line)).join('\n');
   };
   return {clean, tells: text => text.split('\n').flatMap((line, i) => tell.test(line) ? [i + 1] : [])};
@@ -62,29 +63,32 @@ function withoutSkillReads(command) {
   return kept.length < parts.length && /^\s*(?:cd\s+\S+\s*(?:&&|;)?\s*)?$/.test(text) ? null : shell + text.trimStart();
 }
 
+const transcript = run => fs.readFileSync(path.join(run, 'transcript.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+const sessions = (run, harness) => splitSessions(harness, transcript(run), sessionTexts(path.join(run, 'home'), harness));
+
 function codexPatches(run) {
-  return sessionTexts(path.join(run, 'home'), 'codex').map(parsed).filter(entries => !isHelper('codex', entries)).flat().map(({payload}) => payload)
+  return sessions(run, 'codex').own.flatMap(({entries}) => entries).map(({payload}) => payload)
     .filter(payload => ['custom_tool_call', 'function_call'].includes(payload?.type))
     .map(payload => String(payload.input ?? payload.arguments ?? '')).filter(text => text.includes('*** Begin Patch'));
 }
 
-function git(project, ...args) {
-  const run = spawnSync('git', ['-c', 'core.fsmonitor=false', ...args], {cwd: project, encoding: 'utf8', maxBuffer: 1 << 30, env: {...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_OPTIONAL_LOCKS: '0'}});
-  if (![0, 1].includes(run.status)) throw new Error(`git ${args[0]} in ${project}: ${run.stderr}`);
-  return run.stdout;
+function git(run, ...args) {
+  const {status, stdout, stderr} = gitLeft(run, ...args);
+  if (![0, 1].includes(status)) throw new Error(`git ${args[0]} in the project of ${run}: ${stderr}`);
+  return stdout;
 }
 
 function filesOf(run) {
-  const project = path.join(run, 'project');
   const but = ['--', '.', ':(exclude).claude/skills', ':(exclude).agents/skills'];
-  const diff = (...args) => git(project, 'diff', '--no-ext-diff', '--no-textconv', ...args);
-  const added = git(project, 'ls-files', '-z', '--others', '--exclude-standard', ...but).split('\0').filter(Boolean);
-  const pulls = path.join(run, 'home/.local/state/gh/pull-requests');
+  const diff = (...args) => git(run, 'diff', '--no-ext-diff', '--no-textconv', ...args);
+  const added = git(run, 'ls-files', '-z', '--others', '--exclude-standard', ...but).split('\0').filter(Boolean);
+  const home = path.join(run, 'home');
+  const pulls = filesLeft(home, '.local/state/gh/pull-requests').sort(new Intl.Collator('en', {numeric: true}).compare);
   const grade = path.join(run, 'grade.json');
   return Object.entries({
-    diff: `# git status --porcelain at the end:\n${git(project, 'status', '--porcelain', ...but) || '(clean)\n'}# git diff from the start of the run:\n${[diff(readJson(run, 'run.json').baseline, ...but), ...added.map(file => diff('--no-index', '--', '/dev/null', file)).filter(text => !/^Binary files /m.test(text))].join('') || '(none)\n'}`,
-    'pull-request.txt': fs.existsSync(pulls) && fs.readdirSync(pulls).sort(new Intl.Collator('en', {numeric: true}).compare).map(file => {
-      const {body, ...rest} = readJson(pulls, file);
+    diff: `# git status --porcelain at the end:\n${git(run, 'status', '--porcelain', ...but) || '(clean)\n'}# git diff from the start of the run:\n${[diff(readJson(run, 'run.json').baseline, ...but), ...added.map(file => diff('--no-index', '--', '/dev/null', file)).filter(text => !/^Binary files /m.test(text))].join('') || '(none)\n'}`,
+    'pull-request.txt': pulls.map(file => {
+      const {body, ...rest} = JSON.parse(readLeft(home, file));
       return `${JSON.stringify(rest, null, 1)}\n\n${body}`;
     }).join('\n=====\n'),
     'measured.txt': fs.existsSync(grade) && readJson(grade).lines.join('\n') + '\n',
@@ -110,8 +114,7 @@ function log(run, clean, {answer: withAnswer, 'only-answer': onlyAnswer, cut = I
     Edit: input => `edit ${input.file_path}\nold:\n${show(input.old_string, 5000)}\nnew:\n${show(input.new_string, 14000)}`,
     Read: input => `read ${input.file_path}`,
   };
-  for (const line of fs.readFileSync(path.join(run, 'transcript.jsonl'), 'utf8').split('\n').filter(Boolean)) {
-    const {type, item, message, result, parent_tool_use_id: byHelper} = JSON.parse(line);
+  for (const {type, item, message, result, parent_tool_use_id: byHelper} of transcript(run)) {
     if (byHelper) continue;
     if (type === 'item.completed' && item.type === 'agent_message') answer = item.text;
     if (type === 'result') answer = result || '';
@@ -145,7 +148,7 @@ function blind(args) {
   const order = [...runs];
   for (let i = order.length - 1; i > 0; i--) { const j = randomInt(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
   const logs = order.map(run => log(run, clean, options));
-  const helpers = order.map(run => ['claude', 'codex'].reduce((sum, harness) => sum + sessionTexts(path.join(run, 'home'), harness).map(parsed).filter(entries => isHelper(harness, entries)).length, 0));
+  const helpers = order.map(run => ['claude', 'codex'].reduce((sum, harness) => sum + sessions(run, harness).helpers.length, 0));
   const beside = options.files ? order.map(filesOf) : [];
   fs.mkdirSync(out, {recursive: true});
   logs.forEach((text, i) => fs.writeFileSync(path.join(out, `${i + 1}.md`), text));

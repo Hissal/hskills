@@ -106,7 +106,7 @@ try {
   assert.equal(git(judged, 'diff', '--name-only', 'main', 'change'), 'src/fare.js\ntest/fare.test.js\n');
   assert.equal(git(judged, 'show', 'change:src/fare.js'), FARE.fix);
   assert.equal(git(judged, 'show', 'main:src/fare.js'), FARE.old);
-  assert.equal(git(judged, 'branch', '--show-current'), 'checkout\n', 'the commit that installs the skills stays out of main..change');
+  assert.equal(git(judged, 'branch', '--show-current'), 'checkout\n', 'the runner\'s own commit stays out of main..change');
   assert.equal(git(judged, 'status', '--porcelain'), '');
   assert.deepEqual([fs.readdirSync(path.join(built, 'judged')).sort(), fs.existsSync(path.join(judged, '.claude'))], [['fixture', 'skills'], false]);
   assert.equal(read(path.join(built, 'judged/skills/harbour/SKILL.md')), 'Harbour.\n');
@@ -232,6 +232,7 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   refused(blind('--cut', 'x', '--out', at('logs-7'), '--key', at('key-7.json')), /--cut must be a number/);
   console.log('ok: a blind log keeps the work and hides the skill');
 
+  const probe = node(path.join(EVAL, 'isolate.js'), ['--probe']);
   const [pulled, idle] = ['ferry/today/1', 'ferry/none/1'].map(id => at('left', id));
   for (const run of [pulled, idle]) {
     fs.cpSync(claudeRun, run, {recursive: true});
@@ -250,6 +251,8 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   write(path.join(pulled, 'project/.claude/skills/harbour/SKILL.md'), 'Changed.\n');
   for (const number of [10, 2]) write(path.join(pulled, `home/.local/state/gh/pull-requests/${number}.json`), {number, title: `Pull ${number}`, body: `Body ${number}\nby the tide-guide skill`});
   write(path.join(pulled, 'grade.json'), {lines: ['c1: 3 cases of 3 tests, 0 red: none', 'c3: 1 of 2 mistakes still caught; lost: 2-adult-pays-more']});
+  if (probe.status !== 0) console.log(`skip: a reader's packet needs user namespaces here: ${probe.stderr.split('\n')[0]}`);
+  else {
   const packet = ok(tool('blind', '--skill', skill, '--files', '--out', at('packet'), '--key', at('packet-key.json'), pulled, idle));
   const label = Object.entries(JSON.parse(read(at('packet-key.json')))).find(([, run]) => run === pulled)[0];
   const other = label === '1' ? '2' : '1';
@@ -265,6 +268,7 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   assert.equal(read(at('packet', `${label}.measured.txt`)), 'c1: 3 cases of 3 tests, 0 red: none\nc3: 1 of 2 mistakes still caught; lost: 2-adult-pays-more\n');
   assert.match(packet, new RegExp(`^READ FIRST: ${label}\\.pull-request\\.txt may tell the arm on line 7, 15$`, 'm'));
   console.log('ok: a reader gets what each run left beside its log');
+  }
 
   const results = at('results');
   const save = (batch, verdicts) => tool('save-runs', '--key', write(at(`${batch}.json`), {1: pulled, 2: idle}), '--verdicts', write(at(`${batch}-verdicts.json`), {runs: verdicts}), '--out', results);
@@ -349,7 +353,6 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   assert.equal(tally(priced[0]).at(-1).withoutPrice, 2, 'one run gives no price');
   console.log('ok: cost gives each run, the sums for each model and what the helpers cost');
 
-  const probe = node(path.join(EVAL, 'isolate.js'), ['--probe']);
   if (probe.status !== 0) console.log(`skip: grading needs user namespaces here: ${probe.stderr.split('\n')[0]}`);
   else {
     const project = at('project');

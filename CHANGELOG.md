@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.1](https://github.com/Hissal/hskills/compare/v0.5.0...v0.5.1) (2027-01-02)
+
+
+### Features
+
+* **evals:** run skills that start helpers, isolated and counted in full ([#552](https://github.com/Hissal/hskills/issues/552)) ([a1d5986](https://github.com/Hissal/hskills/commit/a1d5986423dcda89ea782b1083cf1080310c8f73))
+* **pr:** score a pull request 4 of 4 when it adds or widens a dependency on the internals of an engine, framework or package ([#543](https://github.com/Hissal/hskills/issues/543)) ([807b3ab](https://github.com/Hissal/hskills/commit/807b3abfdd060cab0bcb5bdc7ed488846dddadd6))
+* **unity-guide:** keep one list of the places that rely on private parts of Unity or a package, and check it on every update ([#543](https://github.com/Hissal/hskills/issues/543)) ([807b3ab](https://github.com/Hissal/hskills/commit/807b3abfdd060cab0bcb5bdc7ed488846dddadd6))
+
+
+### Bug Fixes
+
+* **delegating:** keep a review off the model that wrote the work ([#549](https://github.com/Hissal/hskills/issues/549)) ([7791f4c](https://github.com/Hissal/hskills/commit/7791f4c55462c222e4f15d7f3b2528148e8f4e13))
+* **delegating:** let a held agent on T3 end its turn to wait ([#557](https://github.com/Hissal/hskills/issues/557)) ([c5fab79](https://github.com/Hissal/hskills/commit/c5fab79f94ab944ddea2d88c5fcaba80c044e1af))
+* **evals:** keep a clean run clean and a final report whole ([#553](https://github.com/Hissal/hskills/issues/553)) ([f734127](https://github.com/Hissal/hskills/commit/f734127f2c2950166e0cf1ea18e6fb141be7645a))
+* **full-send:** leave a pull request scored 4 of 4 for the owner to merge ([#544](https://github.com/Hissal/hskills/issues/544)) ([1e999ac](https://github.com/Hissal/hskills/commit/1e999ace5405bfaa525104d8f8a2acb778b6f5a7))
+* **install:** give the guard probe a minute and say how it failed ([#556](https://github.com/Hissal/hskills/issues/556)) ([621a308](https://github.com/Hissal/hskills/commit/621a308aa5f7903faaeed9858f2fcad07d46f831))
+* **unity-verification:** launch editors detached from the shell call ([#555](https://github.com/Hissal/hskills/issues/555)) ([d71d524](https://github.com/Hissal/hskills/commit/d71d524d42caf91c86db828aa441eef7b5de698b))
+
 ## [0.5.0](https://github.com/Hissal/hskills/compare/v0.4.0...v0.5.0) (2027-01-01)
 
 

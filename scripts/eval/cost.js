@@ -3,10 +3,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {parse, readJson, main} = require('./case-library.js');
+const {parsed, sessionTexts, isHelper} = require('./sessions.js');
 
 const HELP = `USAGE: node scripts/eval/cost.js [--helpers <folder of Claude session files>]... <run dir>...
 PRINTS: one JSON line per run: its verdict, model, effort, the skills it loaded, the skill files it read, calls, tokens, and for Claude turns,
-        seconds and dollars. Then, for more than one run, a line with the sums for each model and effort.
+        seconds and dollars. Then, for more than one run, a line with the sums for each model, effort and setup.
+        The calls and tokens are those of the whole run. When it started helpers, "helpers" says how many and "ofHelpers" what part was theirs;
+        "uncounted" there is how many left no token count. "setup" is what isolate.js gave the run, and a run from before it had a gate has none
 --helpers: the sessions of the agents that wrote bars, edited or read, such as <session>/subagents under ~/.claude/projects. Prints a line for each, then
         what the runs and helpers cost together. A helper's file holds tokens and no price, so the price of its model comes from the runs: three runs of that
         model or more. "off" is the most that price misses one of those runs by. A helper of another model stays without a price, and is counted
@@ -17,38 +20,83 @@ DOCS: docs/behavioural-evals.md`;
 const events = run => fs.readFileSync(path.join(run, 'transcript.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
 const skillFiles = (texts, pattern) => [...new Set(texts.flatMap(text => [...text.matchAll(pattern)].map(match => match[1])))];
 
-function codex(all) {
-  const items = all.filter(event => event.type === 'item.completed').map(event => event.item);
-  const commands = items.filter(item => item.type === 'command_execution');
-  const read = skillFiles(commands.filter(item => item.exit_code === 0).map(item => item.command), /\.agents\/skills\/([\w./-]+\.md)/g);
-  const turns = all.filter(event => event.type === 'turn.completed').map(event => event.usage);
-  const sum = key => turns.reduce((total, turn) => total + (turn[key] || 0), 0);
+const total = (list, key) => list.reduce((sum, one) => sum + (one[key] || 0), 0);
+const helperSessions = (run, harness) => sessionTexts(path.join(run, 'home'), harness).map(parsed).filter(entries => isHelper(harness, entries));
+
+function codexHelpers(run) {
+  const sessions = helperSessions(run, 'codex');
+  const own = sessions.map(entries => {
+    const {id} = entries.find(entry => entry.type === 'session_meta').payload;
+    return [...new Map(entries.filter(({type, payload}) => type === 'token_usage_record' && payload.thread_id === id).map(({payload}) => [payload.response_id, payload.usage])).values()];
+  });
+  const items = sessions.flatMap(entries => entries.filter(({payload}) => payload?.type === 'item_completed').map(({payload}) => payload.item));
+  const commands = items.filter(item => item.type === 'CommandExecution');
+  const uncounted = own.filter(usage => !usage.length).length;
+  const usage = own.flat();
   return {
-    skills: [...new Set(read.filter(file => file.endsWith('/SKILL.md')).map(file => file.split('/')[0]))], read,
-    calls: commands.length + items.filter(item => item.type === 'file_change').length,
-    input: sum('input_tokens') - sum('cached_input_tokens'), cacheRead: sum('cached_input_tokens'), output: sum('output_tokens'),
+    count: sessions.length, commands: commands.filter(item => item.exit_code === 0).map(item => item.command.at(-1)),
+    part: {
+      calls: commands.length + items.filter(item => item.type === 'FileChange').length,
+      input: total(usage, 'input_tokens') - total(usage, 'cached_input_tokens'), cacheRead: total(usage, 'cached_input_tokens'), output: total(usage, 'output_tokens'), ...(uncounted ? {uncounted} : {}),
+    },
   };
 }
 
+function withHelpers(numbers, count, part) {
+  if (!count) return numbers;
+  const added = Object.fromEntries(Object.entries(part).filter(([key]) => key in numbers).map(([key, value]) => [key, numbers[key] + value]));
+  return {...numbers, ...added, helpers: count, ofHelpers: part};
+}
+
+function codex(all, run) {
+  const items = all.filter(event => event.type === 'item.completed').map(event => event.item);
+  const commands = items.filter(item => item.type === 'command_execution');
+  const helpers = codexHelpers(run);
+  const read = skillFiles([...commands.filter(item => item.exit_code === 0).map(item => item.command), ...helpers.commands], /\.agents\/skills\/([\w./-]+\.md)/g);
+  const turns = all.filter(event => event.type === 'turn.completed').map(event => event.usage);
+  const sum = key => total(turns, key);
+  return withHelpers({
+    skills: [...new Set(read.filter(file => file.endsWith('/SKILL.md')).map(file => file.split('/')[0]))], read,
+    calls: commands.length + items.filter(item => item.type === 'file_change').length,
+    input: sum('input_tokens') - sum('cached_input_tokens'), cacheRead: sum('cached_input_tokens'), output: sum('output_tokens'),
+  }, helpers.count, helpers.part);
+}
+
 function claudeLoads(run) {
-  const folder = path.join(run, 'home/.claude/projects');
-  if (!fs.existsSync(folder)) return [];
-  return fs.readdirSync(folder, {recursive: true}).filter(file => file.endsWith('.jsonl'))
-    .flatMap(file => fs.readFileSync(path.join(folder, file), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)))
+  return sessionTexts(path.join(run, 'home'), 'claude').flatMap(parsed)
     .flatMap(({type, message}) => type === 'user' && Array.isArray(message?.content) ? message.content : [])
     .flatMap(({text}) => /^Base directory for this skill: \S*\/([^/\s]+)\n/.exec(text || '')?.[1] ?? []);
 }
 
-function claude(all, run) {
-  const uses = all.flatMap(event => event.type === 'assistant' ? event.message.content.filter(part => part.type === 'tool_use') : []);
-  const results = all.filter(event => event.type === 'result');
-  const sum = key => results.reduce((total, {usage}) => total + (usage?.[key] || 0), 0);
+// A session file holds one entry for each part of a message, each with the usage of the whole.
+const answers = entries => [...new Map(entries.filter(({type, message}) => type === 'assistant' && message?.usage && message.model !== '<synthetic>').map(({message}) => [message.id, message])).values()];
+const toolUses = entries => entries.flatMap(({type, message}) => type === 'assistant' && Array.isArray(message?.content) ? message.content.filter(part => part.type === 'tool_use') : []);
+
+function claudeHelpers(run) {
+  const sessions = helperSessions(run, 'claude');
+  const usage = answers(sessions.flat()).map(message => message.usage);
+  const uses = toolUses(sessions.flat());
   return {
+    count: sessions.length, uses,
+    part: {
+      calls: new Set(uses.map(use => use.id)).size, input: total(usage, 'input_tokens'), cacheWrite: total(usage, 'cache_creation_input_tokens'), cacheRead: total(usage, 'cache_read_input_tokens'), output: total(usage, 'output_tokens'),
+    },
+  };
+}
+
+function claude(all, run) {
+  const helpers = claudeHelpers(run);
+  // The transcript also shows calls of helpers, and names the call that started each.
+  const ownUses = toolUses(all.filter(event => !event.parent_tool_use_id));
+  const uses = [...ownUses, ...helpers.uses];
+  const results = all.filter(event => event.type === 'result');
+  const sum = key => total(results.map(({usage}) => usage || {}), key);
+  return withHelpers({
     skills: [...new Set([...uses.filter(use => use.name === 'Skill').map(use => use.input.skill), ...claudeLoads(run)])],
     read: skillFiles(uses.map(use => String(use.input.file_path || use.input.command || '')), /\.claude\/skills\/([\w./-]+\.md)/g),
-    calls: uses.length, turns: results.reduce((total, result) => total + (result.num_turns || 0), 0), seconds: Math.round(results.reduce((total, result) => total + (result.duration_ms || 0), 0) / 1000),
+    calls: ownUses.length, turns: total(results, 'num_turns'), seconds: Math.round(total(results, 'duration_ms') / 1000),
     input: sum('input_tokens'), cacheWrite: sum('cache_creation_input_tokens'), cacheRead: sum('cache_read_input_tokens'), output: sum('output_tokens'), dollars: results.at(-1)?.total_cost_usd,
-  };
+  }, helpers.count, helpers.part);
 }
 
 const inputUnits = (input, hour, minutes) => input + 2 * hour + 1.25 * minutes;
@@ -82,11 +130,10 @@ function pricesOf(runs) {
 }
 
 function helper(file, prices) {
-  const messages = new Map(fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line))
-    .filter(({type, message}) => type === 'assistant' && message?.usage && message.model !== '<synthetic>').map(({message}) => [message.id, message]));
+  const messages = answers(parsed(fs.readFileSync(file, 'utf8')));
   const about = file.replace(/\.jsonl$/, '.meta.json');
   const name = fs.existsSync(about) && readJson(about).description || path.basename(file);
-  return [...Map.groupBy(messages.values(), ({model}) => model)].map(([model, list]) => {
+  return [...Map.groupBy(messages, ({model}) => model)].map(([model, list]) => {
     const sum = of => list.reduce((total, {usage}) => total + (of(usage) || 0), 0);
     const [input, cacheWrite, cacheRead, output] = ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens'].map(key => sum(usage => usage[key]));
     const hour = sum(usage => usage.cache_creation?.ephemeral_1h_input_tokens);
@@ -96,8 +143,8 @@ function helper(file, prices) {
 }
 
 function spent(run) {
-  const {run: verdict, model, effort, version, harness} = readJson(run, 'run.json');
-  return {run, verdict, model, effort, version, ...(harness === 'codex' ? codex : claude)(events(run), run)};
+  const {run: verdict, model, effort, version, harness, setup} = readJson(run, 'run.json');
+  return {run, verdict, model, effort, version, ...(setup ? {setup} : {}), ...(harness === 'codex' ? codex : claude)(events(run), run)};
 }
 
 function cost(args) {
@@ -107,14 +154,14 @@ function cost(args) {
   for (const run of runs) {
     const line = spent(run);
     console.log(JSON.stringify(line));
-    const {run: _, verdict, model, effort, version, ...numbers} = line;
-    const key = `${model} ${effort}`;
-    const total = totals.get(key) || {total: 0, model, effort};
-    total.total++;
-    for (const [name, value] of Object.entries(numbers)) if (typeof value === 'number') total[name] = (total[name] || 0) + value;
-    totals.set(key, total);
+    const {run: _, verdict, model, effort, version, setup, ...numbers} = line;
+    const key = JSON.stringify([model, effort, setup]);
+    const sums = totals.get(key) || {total: 0, model, effort, ...(setup ? {setup} : {})};
+    sums.total++;
+    for (const [name, value] of Object.entries(numbers)) if (typeof value === 'number') sums[name] = (sums[name] || 0) + value;
+    totals.set(key, sums);
   }
-  if (runs.length > 1) for (const total of totals.values()) console.log(JSON.stringify(total));
+  if (runs.length > 1) for (const sums of totals.values()) console.log(JSON.stringify(sums));
   if (!options.helpers.length) return;
   const prices = pricesOf(runs);
   const helpers = options.helpers.flatMap(folder => fs.readdirSync(folder).filter(file => file.endsWith('.jsonl')).sort().flatMap(file => helper(path.join(folder, file), prices)));

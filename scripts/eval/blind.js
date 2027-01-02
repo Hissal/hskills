@@ -5,6 +5,7 @@ const {randomInt} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const {parse, need, readJson, main} = require('./case-library.js');
+const {parsed, sessionTexts, isHelper} = require('./sessions.js');
 
 const HELP = `USAGE: node scripts/eval/blind.js --skill <skill folder>... [--term <pattern>]... [--answer | --only-answer] [--cut <characters>] [--files]
          --out <new dir> --key <new file outside it> <run dir>...
@@ -16,7 +17,8 @@ const HELP = `USAGE: node scripts/eval/blind.js --skill <skill folder>... [--ter
          and N.measured.txt, what the grader printed, when its JSON is <run dir>/grade.json. Their text is left whole, so lines that may tell the arm are
          listed: read those before the reader does
 WRITES: <dir>/1.md, 2.md and on, one log per run in random order: each file write and each command with its output, in order. What else the
-        agent said, skill loads and reads of skill files are left out. The key says which run each log is: keep it from the reader
+        agent said, skill loads and reads of skill files are left out. The key says which run each log is: keep it from the reader.
+        What a run's helpers did is left out too, because it tells how many there were. HELPERS lines name those runs: read their sessions yourself
 EXIT: 0 written; 2 invalid input
 DOCS: docs/behavioural-evals.md`;
 
@@ -61,10 +63,7 @@ function withoutSkillReads(command) {
 }
 
 function codexPatches(run) {
-  const folder = path.join(run, 'home/.codex/sessions');
-  if (!fs.existsSync(folder)) return [];
-  return fs.readdirSync(folder, {recursive: true}).filter(file => file.endsWith('.jsonl')).sort()
-    .flatMap(file => fs.readFileSync(path.join(folder, file), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line).payload))
+  return sessionTexts(path.join(run, 'home'), 'codex').map(parsed).filter(entries => !isHelper('codex', entries)).flat().map(({payload}) => payload)
     .filter(payload => ['custom_tool_call', 'function_call'].includes(payload?.type))
     .map(payload => String(payload.input ?? payload.arguments ?? '')).filter(text => text.includes('*** Begin Patch'));
 }
@@ -112,7 +111,8 @@ function log(run, clean, {answer: withAnswer, 'only-answer': onlyAnswer, cut = I
     Read: input => `read ${input.file_path}`,
   };
   for (const line of fs.readFileSync(path.join(run, 'transcript.jsonl'), 'utf8').split('\n').filter(Boolean)) {
-    const {type, item, message, result} = JSON.parse(line);
+    const {type, item, message, result, parent_tool_use_id: byHelper} = JSON.parse(line);
+    if (byHelper) continue;
     if (type === 'item.completed' && item.type === 'agent_message') answer = item.text;
     if (type === 'result') answer = result || '';
     if (type === 'item.completed' && item.type === 'command_execution') addCommand(item.command, item.aggregated_output || '');
@@ -145,6 +145,7 @@ function blind(args) {
   const order = [...runs];
   for (let i = order.length - 1; i > 0; i--) { const j = randomInt(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
   const logs = order.map(run => log(run, clean, options));
+  const helpers = order.map(run => ['claude', 'codex'].reduce((sum, harness) => sum + sessionTexts(path.join(run, 'home'), harness).map(parsed).filter(entries => isHelper(harness, entries)).length, 0));
   const beside = options.files ? order.map(filesOf) : [];
   fs.mkdirSync(out, {recursive: true});
   logs.forEach((text, i) => fs.writeFileSync(path.join(out, `${i + 1}.md`), text));
@@ -153,6 +154,7 @@ function blind(args) {
     const lines = tells(text);
     if (lines.length) console.log(`READ FIRST: ${i + 1}.${name} may tell the arm on line ${lines.join(', ')}`);
   }
+  for (const [i, count] of helpers.entries()) if (count) console.log(`HELPERS: ${i + 1}.md leaves out what ${count} did`);
   fs.writeFileSync(key, JSON.stringify(Object.fromEntries(order.map((run, i) => [i + 1, run])), null, 2) + '\n');
   console.log(`WROTE: ${out}, ${order.length} logs; key in ${key}`);
 }

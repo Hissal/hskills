@@ -101,10 +101,10 @@ node scripts/eval/isolate.js --fixture <dir> --harness codex --model <model id> 
 Leave `--skill` out for a control arm, and repeat it for each skill the arm
 needs. `--help` lists the other options and what a run writes.
 
-**Machine requirement:** unprivileged user namespaces on Linux, for both
-harnesses. Check with `unshare -Urm true`, which prints nothing and exits 0.
-Where they are refused (Ubuntu 24.04 sets
-`kernel.apparmor_restrict_unprivileged_userns = 1`) it fails with an error such
+**Machine requirement:** unprivileged user namespaces and the `ip` command on
+Linux, for both harnesses. `--probe` checks both.
+Where the namespaces are refused (Ubuntu 24.04 sets
+`kernel.apparmor_restrict_unprivileged_userns = 1`) `unshare -Urm true` fails with an error such
 as `write failed /proc/self/uid_map: Operation not permitted`, `bwrap` and
 `codex sandbox` fail too, and the runner prints `REFUSED:` and exits 2. Use
 another machine; a refused run is never a result.
@@ -120,6 +120,18 @@ for a session it cannot launch:
   run's project bound back. Claude also gets `--setting-sources project`, so no
   user settings, skills or `CLAUDE.md` load, and
   `--settings '{"autoMemoryEnabled":false}'`, so no memory does.
+  What stays visible is read-only, and `/run` is empty, so no service of the machine answers.
+- **Offer no skill of the harness's own.** Claude Code offers a `code-review` and
+  Codex unpacks a `review-agent` in its home, so a control arm had a skill for the task. Both
+  harnesses start with theirs off. The runner prints a note naming any that Claude Code still
+  offers: when one covers the task of the case, the control arm is no baseline.
+- **Let only the model's own servers through.** A case that replays a change can be
+  solved by reading the later fix on the web. The session has no network but a gate that
+  passes connections to its model's hosts and refuses the rest, and both harnesses start without their
+  web tools, because a search runs on the model's server, where no gate reaches. The run prints
+  the hosts it was refused; a refused call read nothing, so it leaves the run clean.
+- **Start Codex with full access.** Its own sandbox cannot start inside the runner's, so a
+  run had to ask for each command again. The runner's covers and the gate hold it instead.
 - **Put stand-ins first on `PATH` from the scratch home's `.bash_profile`.**
   Codex runs commands through `bash -lc`, and `/etc/profile` resets `PATH`, so
   a stand-in set only in the environment lost to the real `gh` (#140,
@@ -140,9 +152,9 @@ for a session it cannot launch:
   only runs it calls `clean`. When the cause is something the skill sends agents
   to do, such as read one more file, rerunning until a run is clean keeps the runs
   that skipped it. Fix the runner or the fixture instead, then rerun both arms.
-  It cannot see inside Codex sub-agents; when it
-  prints that note, read their sessions under `home/.codex/sessions`.
-  It reads each relative path from the folder that the harness's own session file
+  What helpers did is checked by the same rules, from their session files under `home/`, and
+  `run.json` says how many there were.
+  The check reads each relative path from the folder that the harness's own session file
   under `home/` records for the call, or from the project root when none is
   recorded. When a command may have run in more than one folder, as beside a
   parallel `cd` or after one that may have failed, a read that any of them puts
@@ -160,8 +172,11 @@ These options serve a case that needs more than one prompt and a scratch folder:
 - `--remote-pages` lets a plain `curl` also fetch the file pages (`blob`, `raw`,
   `tree` and `raw.githubusercontent.com`) of every `--remote` repository on
   `github.com`, from the real host. Pass it only when no branch of those
-  repositories holds the case's bar or text the run must not see. Issues, the API
-  and every other repository still make the run void.
+  repositories holds the case's bar or text the run must not see. Issues
+  and every other repository on those hosts still make the run void.
+- `--network <host>` lets the session reach one more host over HTTPS, and is repeated for
+  several. `--network open` takes the gate away and leaves the web tools on, for a skill whose work
+  is to search the web. Pass either only when nothing it opens holds the case's bar or the real fix.
 - `--origin` gives the project an `origin` remote in the session's home, so a run can push
   its branch. With a `gh` in the `--stand-ins` folder that answers `pr create`, a task can
   end in a pull request: grade the pushed branch and the body that `gh` was given. Where
@@ -174,6 +189,14 @@ These options serve a case that needs more than one prompt and a scratch folder:
 To replay a real past session without the agent seeing later material, use the
 same namespace by hand with the log stores snapshotted at a cutoff time, and a
 `gh` stand-in that leaves out later issues and PRs.
+
+#### Compare runs of one setup
+
+`setup` in `run.json` says what the runner gave a run: the hosts it could reach, whether the
+harness offered its own skills, and the sandbox Codex had. Compare runs only when it is equal;
+`cost.js` keeps different ones apart in its sums, and a saved result carries it. A run with no
+`setup` comes from before the gate: the network was open, the harness's own skills were on, and
+Codex asked again for each command its sandbox refused. To set a new text against such a run, run the old arm again.
 
 **Done** when both arms exist, `--probe` passes, and you have recorded harness
 versions, model IDs, reasoning effort and installation scopes.
@@ -237,7 +260,8 @@ skill's product is what the agent says, such as a review: the logs leave out the
 agent's messages otherwise. Pass `--files` when the product is a change or a pull
 request: the reader also gets each run's diff, its pull requests and the grader's lines,
 with their text left whole. Read the lines it prints as `READ FIRST` yourself,
-and take out what tells the arm.
+and take out what tells the arm. What helpers did is left out of every log, because it
+tells how many agents worked; `HELPERS` lines name those runs.
 
 [`grade-tests.js`](../scripts/eval/grade-tests.js) grades the tests a run wrote for
 a case in a case library, and the run's code, with no network and the machine hidden.
@@ -289,7 +313,7 @@ then, and rerun the full eval against the unchanged bar.
 
 Post the results where the bar was recorded, as [Evals](evals.md#recording-a-result)
 says, with anything unexpected in the transcripts.
-[`cost.js`](../scripts/eval/cost.js) prints each run's tokens, time and price, and the sums;
-with `--helpers`, also what the agents that wrote the bars and read the logs cost, which a
+[`cost.js`](../scripts/eval/cost.js) prints each run's tokens, time and price, those of the helpers it started
+included, and the sums; with `--helpers`, also what the agents that wrote the bars and read the logs cost, which a
 spending limit must count. [`save-runs.js`](../scripts/eval/save-runs.js) writes one file for
 each run with its cost, measures and every reader's verdict, so the results outlive the run folders.

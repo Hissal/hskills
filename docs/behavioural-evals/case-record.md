@@ -33,11 +33,15 @@ no copy of the project's code. Only an adapted or cut-down case holds a project.
 | `source.only` | Keep only these paths of that commit |
 | `source.fix`, `source.fixFiles` | The commit of the real fix, and the files taken from it, tests included |
 | `source.patch` | The real fix as a patch in this folder, in place of `fix` and `fixFiles` |
+| `source.base`, `source.head`, `source.title` | In place of `parent` and the fix, for a case that gives the agent a finished change, such as one to review: the commits before and after it, and the message its one commit gets. The fixture has the base on `main` and the change on the branch `change`, with no later commit |
+| `source.leaveOut` | Only with `base`: paths kept out of both commits |
+| `source.leaks` | Only with `base`: patterns, any case, for words of the later fix. The build fails when the change holds one |
 | `source.project` | A folder here to start from, in place of `parent`. The fix is then `source.patch` or `reference/` |
 | `install` | Skill folders the project ships. They leave the fixture and are installed in every arm |
 | `home` | The name of a folder a run needs in its home, such as a package cache. Its path is given as `--home <name>=<dir>` |
 | `standIns` | The stand-ins folder |
 | `remote` | A git URL that `upstream/` answers |
+| `network` | A host the run may reach besides its model's, a list of them, or `open` for the whole web. Without it a run reaches its model alone |
 | `pushes` | `true` gives the project an `origin` it can push to, for a task that ends in a pull request. A `gh` in the stand-ins folder answers `pr create`, and saves each pull request in `~/.local/state/gh/pull-requests/<number>.json` with its text as `body`, where `blind.js --files` finds it |
 
 ## `grade.json`

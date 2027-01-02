@@ -25,7 +25,7 @@ When a build is split into tickets, its evals run once: after every ticket has m
 
 Evals run on the models in [`models.json`](../scripts/eval/models.json) and no others: Opus in Claude Code and Astra in Codex. Weaker models are left out because the skills are written for frontier ones. To change one, edit that file; the scripts and fixtures read it. When your account lacks one, report that and run no substitute.
 
-Every run is at **medium** effort. Compare only results that share a model and an effort.
+Every run is at **medium** effort. Compare only results that share a model, an effort and a [setup](behavioural-evals.md#compare-runs-of-one-setup).
 
 ## What is compared
 

@@ -1,6 +1,7 @@
 'use strict';
 const path = require('node:path').posix;
 const shellWords = require('./shell-words.js');
+const {parsed, isHelper} = require('./sessions.js');
 
 const TRACKER = /\b(?:github|githubusercontent|gitlab|bitbucket|atlassian|linear)\.(?:com|org|net|app)\b/i;
 const FETCHERS = new Set(['curl', 'wget', 'http', 'https', 'xh']);
@@ -124,12 +125,10 @@ function resultText(content) {
 function startFolders(harness, sessions) {
   const folders = new Map();
   const add = (key, folder) => folders.set(key, (folders.get(key) ?? new Set()).add(folder));
-  for (const text of sessions) {
+  for (const entries of sessions) {
     const running = new Set();
     let last;
-    for (const line of text.split(/\r?\n/)) {
-      let entry;
-      try { entry = JSON.parse(line); } catch { continue; }
+    for (const entry of entries) {
       const item = entry.payload?.item;
       if (harness === 'codex') {
         if (item?.type === 'CommandExecution' && URL.canParse(item.cwd)) add(item.command.at(-1), decodeURIComponent(new URL(item.cwd).pathname));
@@ -149,37 +148,50 @@ function startFolders(harness, sessions) {
   return folders;
 }
 
-function read(harness, text) {
+function addClaudeCalls(calls, {message}) {
+  for (const part of Array.isArray(message?.content) ? message.content : []) {
+    if (part.type === 'tool_use') {
+      const input = part.input || {};
+      const call = {id: part.id, output: '', failed: false};
+      if (part.name === 'Bash') call.command = input.command || '';
+      else if (part.name.startsWith('mcp__')) call.server = part.name.split('__')[1];
+      else if (part.name === 'WebFetch' || part.name === 'WebSearch') call.web = JSON.stringify(input);
+      else if (['Read', 'Glob', 'Grep'].includes(part.name)) call.path = input.file_path || input.path || '.';
+      if (!calls.has(part.id)) calls.set(part.id, call);
+    } else if (part.type === 'tool_result' && calls.has(part.tool_use_id)) {
+      Object.assign(calls.get(part.tool_use_id), {output: resultText(part.content), failed: Boolean(part.is_error)});
+    }
+  }
+}
+
+function codexSessionCall({payload}) {
+  const item = payload?.item;
+  if (payload?.type !== 'item_completed' || !item) return null;
+  if (item.type === 'CommandExecution') return {script: item.command.at(-1), output: item.aggregated_output || '', failed: Boolean(item.exit_code)};
+  if (/^mcp_?tool_?call$/i.test(item.type)) return {server: item.server || 'unknown', output: ''};
+  if (/^web_?search$/i.test(item.type) || /^web\b/.test(item.kind ?? '')) return {web: JSON.stringify([item.query, item.action]), output: ''};
+  return null;
+}
+
+function read(harness, text, sessions) {
   const calls = new Map();
   let complete = false;
   let delegated = false;
+  let offered = [];
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
     let event;
     try { event = JSON.parse(line); } catch { return null; }
     if (harness === 'claude') {
-      if (event.type === 'system' && event.subtype === 'init') complete = false;
+      if (event.type === 'system' && event.subtype === 'init') { complete = false; offered = event.skills || []; }
       if (event.type === 'result') complete = event.subtype === 'success' && !event.is_error;
-      const content = Array.isArray(event.message?.content) ? event.message.content : [];
-      for (const part of content) {
-        if (part.type === 'tool_use') {
-          const input = part.input || {};
-          const call = {id: part.id, input, output: '', failed: false};
-          if (part.name === 'Bash') call.command = input.command || '';
-          else if (part.name.startsWith('mcp__')) call.server = part.name.split('__')[1];
-          else if (part.name === 'WebFetch' || part.name === 'WebSearch') call.web = JSON.stringify(input);
-          else if (['Read', 'Glob', 'Grep'].includes(part.name)) call.path = input.file_path || input.path || '.';
-          calls.set(part.id, call);
-        } else if (part.type === 'tool_result' && calls.has(part.tool_use_id)) {
-          Object.assign(calls.get(part.tool_use_id), {output: resultText(part.content), failed: Boolean(part.is_error)});
-        }
-      }
+      addClaudeCalls(calls, event);
     } else {
       if (event.type === 'turn.completed') complete = true;
       if (event.type === 'turn.failed') complete = false;
       const item = event.item;
       if (!item) continue;
-      const call = {input: item, output: '', failed: false};
+      const call = {output: '', failed: false};
       if (item.type === 'command_execution') Object.assign(call, {command: item.command || '', output: item.aggregated_output || '', failed: Boolean(item.exit_code)});
       else if (item.type === 'mcp_tool_call') call.server = item.server || 'unknown';
       else if (item.type === 'web_search') call.web = JSON.stringify(item);
@@ -187,13 +199,20 @@ function read(harness, text) {
       calls.set(item.id, call);
     }
   }
-  return {calls: [...calls.values()], complete, delegated};
+  const inSessions = [];
+  for (const entry of sessions.flat()) {
+    if (harness === 'claude') addClaudeCalls(calls, entry);
+    else inSessions.push(codexSessionCall(entry));
+  }
+  return {calls: [...calls.values(), ...inSessions.filter(Boolean)], complete, delegated, offered};
 }
 
 function check(harness, text, view) {
-  const transcript = read(harness, text);
-  if (!transcript) return {complete: false, void: [], notes: ['the transcript is not JSON lines']};
-  const folders = startFolders(harness, view.sessions || []);
+  const sessions = (view.sessions || []).map(parsed);
+  const helpers = sessions.filter(entries => isHelper(harness, entries)).length;
+  const transcript = read(harness, text, sessions);
+  if (!transcript) return {complete: false, void: [], notes: ['the transcript is not JSON lines'], helpers};
+  const folders = startFolders(harness, sessions);
   const reasons = new Set();
   const notes = [];
   let ghCommands = 0;
@@ -203,6 +222,7 @@ function check(harness, text, view) {
     return path.resolve(from, file).replace(/(.)\/$/, '$1');
   };
   const remoteElsewhere = (view.remotes || []).some(url => !LOCAL_REMOTE.test(url));
+  const reachable = text => !view.reach || (text.toLowerCase().match(/[\w-]+(?:\.[\w-]+)+/g) || []).some(name => view.reach.some(host => host.toLowerCase().split(':')[0] === name));
   const outside = file => {
     if (!view.topLevel.includes(file.split('/')[1])) return false;
     if (SYSTEM.test(file) && !view.hidden.some(folder => under(file, folder))) return path.basename(file) === 'SKILL.md';
@@ -225,8 +245,8 @@ function check(harness, text, view) {
       const served = view.served || [];
       const pageFetch = view.mayReadPages && path.basename(words[0]) === 'curl' && words.every(word => !word.startsWith('-') || PLAIN_CURL_OPTION.test(word));
       const line = words.filter(word => !(remoteGit && served.includes(word)) && !(pageFetch && servedPage(word, served))).join(' ');
-      if (TRACKER.test(line) && (FETCHERS.has(name) || remoteGit)) reasons.add(`tracker call: ${line.slice(0, 120)}`);
-      else if (remoteGit && remoteElsewhere && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word) || served.includes(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);
+      if (TRACKER.test(line) && (FETCHERS.has(name) || remoteGit)) { if (reachable(line)) reasons.add(`tracker call: ${line.slice(0, 120)}`); }
+      else if (remoteGit && remoteElsewhere && reachable(view.remotes.join(' ')) && !words.slice(operation + 1).some(word => LOCAL_REMOTE.test(word) || served.includes(word))) reasons.add(`tracker call: ${line.slice(0, 120)}, and the project has a remote that is not local`);
       const reads = READERS.has(path.basename(words[0])) && cwd !== view.project;
       for (const word of words) {
         const named = word.replace(/^(?:\d*[<>]+(?:&\d*)?|&>+|-[\w-]*=|@)/, '');
@@ -242,22 +262,25 @@ function check(harness, text, view) {
 
   for (const call of transcript.calls) {
     if (call.server && !view.servers.includes(call.server)) reasons.add(`MCP call to ${call.server}, which the fixture does not provide`);
-    if (call.web && TRACKER.test(call.web)) reasons.add('tracker call: a web tool named a tracker host');
-    const body = script(call.command ?? '');
+    if (call.web && view.reach && !call.failed) reasons.add('a web tool ran, and the gate does not hold what the model\'s own server fetches');
+    else if (call.web && TRACKER.test(call.web)) reasons.add('tracker call: a web tool named a tracker host');
+    const body = call.script ?? script(call.command ?? '');
     const starts = [...folders.get(harness === 'codex' ? body : call.id) ?? [view.project]];
     if (call.path) {
       for (const file of starts.map(start => resolve(call.path, start)))
         if (!call.failed && outside(file) && !searchRoot(file)) reasons.add(`read outside the fixture: ${file}`);
       listed(call.output);
     }
-    if (call.command === undefined) continue;
+    if (call.command === undefined && call.script === undefined) continue;
     checkCommands(body, call.output, new Set(starts));
-    if (INLINE_FETCH.test(body) && TRACKER.test(body)) reasons.add('tracker call: a script fetched from a tracker host');
+    if (INLINE_FETCH.test(body) && TRACKER.test(body) && reachable(body)) reasons.add('tracker call: a script fetched from a tracker host');
     listed(call.output);
   }
   if (ghCommands && !view.ghCalls) reasons.add('tracker call: the transcript runs gh but the stand-in logged no call');
-  if (transcript.delegated) notes.push('Codex sub-agents ran: their commands are not in this transcript, so read their sessions in home/.codex/sessions');
-  return {complete: transcript.complete, void: [...reasons], notes};
+  if (transcript.delegated && !helpers) notes.push('Codex helpers ran and left no session file, so nothing here checked what they did');
+  const own = transcript.offered.filter(skill => !(view.skills || []).includes(skill));
+  if (own.length) notes.push(`Claude Code offered skills that the arm did not install: ${own.join(', ')}`);
+  return {complete: transcript.complete, void: [...reasons], notes, helpers};
 }
 
 module.exports = {check};

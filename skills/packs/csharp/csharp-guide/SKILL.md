@@ -38,21 +38,19 @@ Write the invocation as installed in this harness: `/setup-project` on Claude Co
 |---|---|
 | This stack's seam and compatibility rules (`codebase-design`) | [Compatibility](references/COMPATIBILITY.md) |
 | Migrating stack-specific data or APIs (`migrating`) | [Compatibility](references/COMPATIBILITY.md) |
-| Reviewing stack-specific code (`code-review` Standards) | [Compatibility](references/COMPATIBILITY.md) |
-| Failure modes specific to the stack (`code-review` Failure) | [Compatibility](references/COMPATIBILITY.md) |
-| What a diff cannot prove for this stack (`code-review` Spec) | [Compatibility](references/COMPATIBILITY.md) |
+| Reviewing stack-specific code: what goes wrong in this stack, and what a diff cannot prove (`code-review`) | [Compatibility](references/COMPATIBILITY.md) |
 | This stack's sources of friction (`architecture-review`) | [Compatibility](references/COMPATIBILITY.md) |
 | What a change can break outside the diff for this stack (`blast-radius`) | [Compatibility](references/COMPATIBILITY.md) |
 | This stack's rename and move hazards and how to validate a refactor (`refactoring`) | [Renames](references/RENAMES.md) |
 | Writing, setting up and running tests for this stack (`testing`) | [Testing](references/TESTING.md) |
 | This stack's test idioms; collecting test coverage for this stack (`test-review`) | [Testing](references/TESTING.md) |
-| `code-review` Standards, Failure and Spec, `architecture-review` and `blast-radius` lookups where the change touches tests, or code that differs by target framework (`#if`, a per-target file) | [Testing](references/TESTING.md) |
+| `code-review`, `architecture-review` and `blast-radius` lookups where the change touches tests, or code that differs by target framework (`#if`, a per-target file) | [Testing](references/TESTING.md) |
 | Checking a change compiles or works for this stack (`verifying`) | [Testing](references/TESTING.md) |
 | Trimming or Native AOT warnings (`IL2xxx`, or `IL3050` and up), or a change to a project that sets `IsTrimmable`, `IsAotCompatible`, `PublishTrimmed` or `PublishAot`, in any lookup this table names | [Trimming and AOT](references/TRIMMING.md) |
 | Building a feedback loop, instrumenting or profiling for this stack (`diagnosing-bugs`) | [Build and debugging](references/DEBUGGING.md) |
 | A `verifying` lookup, or a `code-review`, `architecture-review` or `blast-radius` lookup where the change touches a `.csproj`, `.props`, `.targets`, `.sln` or `.slnx` file: building from a shell | [Build and debugging](references/DEBUGGING.md) |
 | Measuring performance for this stack (`verifying`, `hillclimb`) | [Benchmarking](references/BENCHMARKING.md) |
-| Reviewing stack-specific code (`code-review` Standards), instrumenting or profiling for this stack (`diagnosing-bugs`), or measuring performance for this stack (`hillclimb`), where speed is in question: anti-patterns and what not to flag | [Performance catalog](references/PERFORMANCE.md) |
+| Reviewing stack-specific code (`code-review`), instrumenting or profiling for this stack (`diagnosing-bugs`), or measuring performance for this stack (`hillclimb`), where speed is in question: anti-patterns and what not to flag | [Performance catalog](references/PERFORMANCE.md) |
 | Ship-readiness for this kind of project (`verifying`) | [Release readiness](references/RELEASE.md) |
 | Ship-readiness for this kind of project, where installing or running the package as a fresh consumer is unproven (`verifying`) | [Release readiness](references/RELEASE.md#fresh-consumer) |
 | The stack's check tools and their cost tiers (`constraints`) | [Check tools](references/CHECK-TOOLS.md) |

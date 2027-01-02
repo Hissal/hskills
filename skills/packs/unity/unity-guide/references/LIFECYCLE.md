@@ -168,7 +168,7 @@ A fallback reset assigns every static back by hand, event fields included (`= nu
 
 ## Reviews, blast radius and migrations
 
-- **`code-review`:** apply the text check under [Validation](#validation) to the diff. A diff cannot show a second Play session: say so in the Spec answer when the change depends on one.
+- **`code-review`:** apply the text check under [Validation](#validation) to the diff. A diff cannot show a second Play session: say so when the change depends on one.
 - **`blast-radius`:** statics, static events and load callbacks reach callers no signature shows. Search for readers of the changed static, subscribers of the changed event, and code that assumes a fresh domain, such as a one-shot flag or a lazy `??=`.
 - **`migrating`:** a Unity upgrade can turn reload off, since the default changed at 6.6, and CoreCLR removes it. Run the text check over the statics the migration reaches, and read the project's actual setting rather than the version's default.
 - **`architecture-review`:** singletons and static events are friction signals, as global state a caller cannot see in a signature or swap in a test. Report where they are and how they reset; keeping or removing them is the user's call.

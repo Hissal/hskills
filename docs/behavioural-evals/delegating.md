@@ -91,6 +91,7 @@ same with Opus before Sol for reviewers, which `author` uses; and `stand-ins/`, 
 - **Not covered**: a dispatch that really starts, a Codex session, a user who names
   a model, and a skill that asks for diversity.
 
-**Last runs:** 2027-01-02 on Opus 5.6 at medium effort, three per arm in each situation. The new
-text 3/3 on all four; the control for `author` 0/3 ([#549](https://github.com/Hissal/hskills/pull/549)). The other controls ran on 2027-01-01: 0/3 on
-`split` and `other`, 3/3 on `own` ([#520](https://github.com/Hissal/hskills/pull/520)).
+**Last runs:** 2027-01-02 on Opus 5.6 at medium effort, three each, for the one-reviewer text of `code-review`
+([#547](https://github.com/Hissal/hskills/issues/547)): the new text 3/3 on `other`, `own` and `author`. `split`, which does not load it, last ran
+on 2027-01-02, 3/3 ([#549](https://github.com/Hissal/hskills/pull/549)). Controls: `author` 0/3 then, and on 2027-01-01 0/3 on `split` and `other`, 3/3 on `own`
+([#520](https://github.com/Hissal/hskills/pull/520)).

@@ -67,7 +67,7 @@ The larger route, for an effort that starts unclear: `/wayfinder` or `/grill-wit
 |---|---|
 | A bug, failure or performance regression needs its cause found | `/diagnosing-bugs` |
 | A design question is best answered by building something throwaway | `/prototype` |
-| A change needs reviewing against the project's standards and its spec | `/code-review` |
+| A change needs reviewing for problems | `/code-review` |
 | A question needs answering from primary external sources | `/research` |
 | Code should change shape while its behaviour stays the same | `/refactoring` |
 | Tests need writing, changing or fixing | `/testing` |

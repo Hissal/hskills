@@ -18,10 +18,10 @@ Done when one complete patch file exists, its size and file count are known, and
 
 ## The first review
 
-Give the reader what the first review reported, as it reported it: each axis's findings, **Declined to judge**, missing coverage and out-of-scope observations. When no review ran, say: "No review of this change exists yet. You are its first reader."
+Give the reader what the first review reported, as it reported it: its findings, **Declined to judge**, missing coverage and out-of-scope observations. When no review ran, say: "No review of this change exists yet. You are its first reader."
 
 ## The ask
 
-> Your job is not to repeat the first review. Find what it missed: defects, risks and wrong assumptions it passed over, and gaps between its axes. Then name one agreed premise you think is wrong (something the change and the first review both take for granted) and what evidence would prove you right.
+> Your job is not to repeat the first review. Find what it missed: defects, risks and wrong assumptions it passed over. Then name one agreed premise you think is wrong (something the change and the first review both take for granted) and what evidence would prove you right.
 
 The mode's required answer in the return shape is **Wrong premise:** the premise and its evidence, or "none found" with what was checked.

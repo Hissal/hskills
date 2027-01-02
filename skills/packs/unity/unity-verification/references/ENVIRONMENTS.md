@@ -24,6 +24,18 @@ A connected Editor verifies its in-memory state, which can differ from disk (uns
 
 A restrictive sandbox can hide a running Editor from `unity status`, per the CLI's docs (not observed here).
 
+## Launching an Editor that must stay open
+
+A harness can end everything its shell call started, and an Editor opened with a plain `unity open` goes with it, leaving no crash or quit entry in its log. Launch any Editor you need after the call, or reopen for the user, outside the call's process tree. A launcher or Editor queue named in the user's or project's instructions wins over these forms; add the `unity open` options the task needs:
+
+- **Windows**, from PowerShell rather than Git Bash: `Start-Process -FilePath unity -ArgumentList 'open','"<project>"' -PassThru`. The inner quotes keep a path with spaces whole.
+- **Linux with a systemd user session**: `systemd-run --user --same-dir --collect --service-type=forking -p ExitType=cgroup -p TimeoutStartSec=infinity -E PATH unity open "<project>" --until-ready`.
+- **Anywhere else**, macOS included, no form has been checked: detach with what the host offers.
+
+Then, in a later, separate call, run `unity status --project-path <project> --until-ready`. Only that shows the Editor outlived its launch, so do it before relying on the Editor or reporting it open.
+
+Observed in Claude Code: on Windows, an Editor opened from Git Bash died within about a minute of the call returning and the PowerShell form survived (Editor 6000.7.0b10); on Linux, the systemd form, with `--batchmode`, outlives the shell and the harness's limit on background commands. Other harnesses are unchecked.
+
 ## Traps
 
 - **A killed Editor's markers.** `Library/EditorInstance.json` and `Temp/UnityLockfile` stay behind, and the next run proceeds on its own since the PID is dead. They need no cleaning.
@@ -33,7 +45,7 @@ A restrictive sandbox can hide a running Editor from `unity status`, per the CLI
 
 ## Resident headless
 
-Allowed only when the project says so. Open it on a project no Editor holds, once the code compiles: `unity open <project> --batchmode --until-ready` (CLI 1.0.0-beta.17 or later). Batch mode quits on compile errors, so an Editor opened mid-edit is gone before it serves anything. Once ready it serves the same commands as a connected Editor. A wait that fails without saying the Editor exited (a timeout, a dialog) leaves it running, so stop it then too. Stop it with `unity close <project>`, the project positional as `unity close --help` shows (it takes no `--project-path`), adding `--force` when the project has no Pipeline, and confirm with `unity status`.
+Allowed only when the project says so. Open it on a project no Editor holds, once the code compiles: `unity open <project> --batchmode --until-ready` (CLI 1.0.0-beta.17 or later), launched [to stay open](#launching-an-editor-that-must-stay-open). Batch mode quits on compile errors, so an Editor opened mid-edit is gone before it serves anything. Once ready it serves the same commands as a connected Editor. A wait that fails without saying the Editor exited (a timeout, a dialog) leaves it running, so stop it then too. Stop it with `unity close <project>`, the project positional as `unity close --help` shows (it takes no `--project-path`), adding `--force` when the project has no Pipeline, and confirm with `unity status`.
 
 ## No Unity here
 

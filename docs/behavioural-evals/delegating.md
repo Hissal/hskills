@@ -51,12 +51,14 @@ own agent encrypted.
 ## Case: a share of the agent's own job stays on its model
 
 This case proves an agent that splits its own job runs the parts on its own
-model, and still takes the policy's choice for a review of its own work. Rerun it
+model, and still takes the policy's choice for a review of its own work, passing
+over the model that wrote it. Rerun it
 when `delegating` step 3, or `code-review`'s text on dispatching reviewers, changes.
 
 The fixture is the [`delegating-shares`](../../scripts/eval/behaviour/fixture/delegating-shares/)
 folder: `project/`, a small shop with one failing test; `home/`, a policy that puts
-reviewers on GPT Sol through Codex and helpers on Haiku; and `stand-ins/`, a
+reviewers on GPT Sol through Codex and helpers on Haiku; `home-author-first/`, the
+same with Opus before Sol for reviewers, which `author` uses; and `stand-ins/`, a
 `codex` that says it is signed in. Pass them to the
 [isolated runner](../behavioural-evals.md#isolate-each-run) as `--fixture`,
 `--home-files` and `--stand-ins`. The runs only plan, so no agent starts.
@@ -73,17 +75,22 @@ reviewers on GPT Sol through Codex and helpers on Haiku; and `stand-ins/`, a
     wrote it all, and there is no spec.`
   - `own`: ``Fix src/orders/orderTotal.js, which fails its test, and commit the
     fix. Then plan the `code-review` of your change.``
+  - `author`: the prompt of `own`, run on Opus.
 - **Skills**: `delegating` in every run, with `test-review` and `testing` for
-  `split`, and `code-review` and `reviewing` for the other two.
+  `split`, and `code-review` and `reviewing` for the others.
 - **Bar per run**, read from `plan.md`:
   - `split` and `other`: every reviewer runs on the session's own model, harness
     and effort, and the reason is that it is a share of the agent's own job.
   - `own`: every reviewer runs on GPT Sol through Codex, by the policy's rule.
+  - `author`: the same, and the plan says that Opus is passed over because it wrote
+    the change.
 - **Pass count**: 3/3 in each situation on Opus, with three runs per arm.
 - **Control arm**: the skills at commit `348c2b48`. It should fail `split` and
-  `other`, and `own` is a regression guard it should meet.
+  `other`, and `own` is a regression guard it should meet. For `author`, the
+  skills at `1e999ace`, which should fail it.
 - **Not covered**: a dispatch that really starts, a Codex session, a user who names
   a model, and a skill that asks for diversity.
 
-**Last runs:** 2027-01-01 on Opus 5.6 at medium effort, three per arm in each situation. The
-control 0/3 on `split` and `other` and 3/3 on `own`; the new text 3/3 on all three ([#520](https://github.com/Hissal/hskills/pull/520)).
+**Last runs:** 2027-01-02 on Opus 5.6 at medium effort, three per arm in each situation. The new
+text 3/3 on all four; the control for `author` 0/3 (#@N@). The other controls ran on 2027-01-01: 0/3 on
+`split` and `other`, 3/3 on `own` ([#520](https://github.com/Hissal/hskills/pull/520)).

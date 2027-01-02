@@ -35,7 +35,7 @@ A choice says where the model runs and which model it is:
 - `model`: an exact ID as the harness or provider takes it (OpenCode: `provider/model-id`). Used exactly or not at all; it may name a preview.
 - `family`: a version-independent name (`opus`, `sol`, `glm`). It matches a model whose ID or display name holds every hyphen-separated part of the family as a whole word, ignoring case (words split at any character that is not a letter or digit). Resolve it in the harness or provider's live catalog to the newest suitable stable version, by advertised IDs and reliable version information; a preview, beta or experimental model is reached only through an exact `model`. When two candidates cannot be ordered, ask the owner; unattended, skip that choice and report the ambiguity.
 
-Each choice must still be suitable for the role's difficulty and available (skill step 3). Record why each skipped choice was skipped.
+Each choice must still be suitable for the role's difficulty, and for a reviewer not the author's model, and available (skill step 3). Record why each skipped choice was skipped.
 
 - **Order**: take the first suitable available choice.
 - **Pool**: choose among the suitable available members, by fit to the task. A pool supplies choices, never extra agents or work.

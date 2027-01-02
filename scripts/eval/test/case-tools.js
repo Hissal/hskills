@@ -108,7 +108,7 @@ try {
   assert.equal(git(judged, 'show', 'main:src/fare.js'), FARE.old);
   assert.equal(git(judged, 'branch', '--show-current'), 'checkout\n', 'the runner\'s own commit stays out of main..change');
   assert.equal(git(judged, 'status', '--porcelain'), '');
-  assert.deepEqual([fs.readdirSync(path.join(built, 'judged')).sort(), fs.existsSync(path.join(judged, '.claude'))], [['fixture', 'skills'], false]);
+  assert.deepEqual([fs.readdirSync(path.join(built, 'judged')).sort(), fs.existsSync(path.join(judged, '.claude'))], [['fixture', 'prompt.md', 'skills'], false]);
   assert.equal(read(path.join(built, 'judged/skills/harbour/SKILL.md')), 'Harbour.\n');
   assert.equal(git(repository, 'status', '--porcelain'), '', 'the clone is only read');
   git(dir, 'clone', '-q', '--bare', repository, at('bare'));
@@ -152,7 +152,7 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   const armless = args => args.filter((arg, i) => !['--skill', '--out'].includes(arg) && !['--skill', '--out'].includes(args[i - 1]));
   assert.deepEqual(armless(none), armless(withSkill), 'the arms differ in their skills alone');
   assert.deepEqual(['prompt', 'effort', 'home-files', 'stand-ins', 'remote'].flatMap(name => all(none, name)),
-    ['Let a child pay half.', 'medium', cache, path.join(cases, 'ferry/stand-ins'), `https://example.invalid/tide.git=${path.join(built, 'ferry/upstream')}`]);
+    ['Let a child pay half.', 'medium', cache, path.join(built, 'ferry/stand-ins'), `https://example.invalid/tide.git=${path.join(built, 'ferry/upstream')}`]);
   assert.deepEqual(['home-files', 'stand-ins', 'remote'].flatMap(name => all(plain, name)), []);
   assert.deepEqual([none, withSkill, plain].map(args => args.includes('--origin')), [true, true, false]);
   const [bare, called, codex] = [['claude', 'none'], ['claude', 'today'], ['codex', 'today']].map(([harness, arm]) => {
@@ -313,7 +313,8 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   const [ofClaude, ofCodex] = ok(tool('cost', helpedClaude, helpedCodex)).trim().split('\n').map(line => JSON.parse(line));
   const figures = ({calls, input, cacheWrite, cacheRead, output, dollars, helpers, ofHelpers}) => ({calls, input, cacheWrite, cacheRead, output, dollars, helpers, ofHelpers});
   assert.deepEqual(figures(ofClaude), {calls: 3, input: 12, cacheWrite: 24, cacheRead: 36, output: 48, dollars: 0.9, helpers: 2, ofHelpers: {calls: 2, input: 2, cacheWrite: 4, cacheRead: 6, output: 8}});
-  assert.deepEqual(figures(ofCodex), {calls: 2, input: 80, cacheWrite: undefined, cacheRead: 120, output: 17, dollars: undefined, helpers: 2, ofHelpers: {calls: 1, input: 40, cacheRead: 60, output: 10, uncounted: 1}}, 'a helper that began with its parent\'s history pays for its own answers only');
+  assert.deepEqual(figures(ofCodex), {calls: 2, input: 80, cacheWrite: undefined, cacheRead: 120, output: 17, dollars: undefined, helpers: 2, ofHelpers: {calls: 1, input: 40, cacheRead: 60, output: 10}}, 'a helper that began with its parent\'s history pays for its own answers only');
+  assert.equal(ofCodex.incomplete, 2, 'neither helper finished, and one left no tokens');
   assert.deepEqual([ofClaude.setup, ofCodex.setup, ofCodex.skills], [setup, undefined, ['tide-guide']]);
   const earlier = at('helped/earlier');
   fs.cpSync(helpedClaude, earlier, {recursive: true});

@@ -11,7 +11,7 @@ no copy of the project's code. Only an adapted or cut-down case holds a project.
 | File | Holds |
 | --- | --- |
 | `case.json` | Where the project and the real fix come from, and what a run needs (below) |
-| `prompt.md` | What the agent is told, the same in every arm |
+| `prompt.md` | What the agent is told, the same in every arm. A run gets it and the stand-ins as they were when the case was built: build again after a change |
 | `bar.md` | The observations one run is graded by |
 | `grade.json` | How `grade-tests.js` runs the case's tests (below) |
 | `wrong/`, `refactor/`, `retune/` | Patches on the real fix, one change each: a planted wrong version, a refactor that keeps behaviour, a changed tuning value |

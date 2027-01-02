@@ -101,7 +101,9 @@ function buildProject({fixture, harness, out, skills}) {
   for (const skill of skills) fs.cpSync(skill, path.join(project, SKILLS[harness], path.basename(skill)), {recursive: true, dereference: true});
   const exclude = path.join(project, '.git/info/exclude');
   fs.mkdirSync(path.dirname(exclude), {recursive: true});
-  fs.appendFileSync(exclude, [...names].map(name => `/${SKILLS[harness]}/${name}/\n`).join(''));
+  const rules = fs.existsSync(exclude) ? `${fs.readFileSync(exclude, 'utf8')}\n` : '';
+  fs.rmSync(exclude, {force: true});
+  fs.writeFileSync(exclude, rules + [...names].map(name => `/${SKILLS[harness]}/${name}/\n`).join(''));
   return project;
 }
 
@@ -353,8 +355,8 @@ async function main() {
   const result = check(run.kind, fs.readFileSync(path.join(out, 'transcript.jsonl'), 'utf8'), {
     ...VIEW, hidden, reached: gated ? reached : null, skills: run.skills.map(skill => path.basename(skill)), servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), mayReadPages: run.remotePages, topLevel: fs.readdirSync('/'), sessions: sessionTexts(home, run.kind),
     ghCalls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
-    known: file => gitLeft(out, 'grep', '-qF', '-e', file, run.baseline).status === 0 || (run.skills.length > 0 && spawnSync('grep', ['-rqF', '-e', file, '--', ...run.skills]).status === 0),
-    remotes: gitLeft(out, 'remote', '-v').stdout.split('\n').map(line => line.split(/\s+/)[1]).filter(Boolean),
+    known: file => gitLeft({run: out, hidden}, 'grep', '-qF', '-e', file, run.baseline).status === 0 || (run.skills.length > 0 && spawnSync('grep', ['-rqF', '-e', file, '--', ...run.skills]).status === 0),
+    remotes: gitLeft({run: out, hidden}, 'remote', '-v').stdout.split('\n').map(line => line.split(/\s+/)[1]).filter(Boolean),
   });
   const failure = session.error || (session.status !== 0 && `the harness exited with ${session.status}; see stderr.txt`) || (!result.complete && 'the transcript has no finished turn');
   const verdict = result.void.length ? 'void' : failure ? 'failed' : 'clean';

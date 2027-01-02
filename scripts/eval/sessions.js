@@ -31,6 +31,7 @@ const HARNESS = {
     id: entries => entries.find(entry => entry.sessionId)?.sessionId,
     startedByAgent: entries => entries.some(entry => entry.isSidechain === true),
     helperId: entries => entries.find(entry => entry.agentId)?.agentId,
+    counted: entries => entries.some(entry => entry.type === 'assistant' && entry.message?.usage),
     ended(entries) {
       const last = entries.findLast(entry => ['user', 'assistant'].includes(entry.type));
       return last?.type === 'assistant' && last.message?.stop_reason === 'end_turn' && last.message.model !== '<synthetic>';
@@ -53,23 +54,26 @@ const HARNESS = {
     id: entries => entries.find(entry => entry.type === 'session_meta')?.payload?.id,
     startedByAgent: entries => Boolean(entries.find(entry => entry.type === 'session_meta')?.payload?.source?.subagent),
     helperId: entries => HARNESS.codex.id(entries),
-    ended: entries => ['task_complete', 'turn_aborted'].includes(entries.findLast(({payload}) => ['task_started', 'task_complete', 'turn_aborted'].includes(payload?.type))?.payload.type),
+    counted: entries => entries.some(({type, payload}) => type === 'token_usage_record' && payload.thread_id === HARNESS.codex.id(entries)),
+    ended: entries => entries.findLast(({payload}) => ['task_started', 'task_complete', 'turn_aborted'].includes(payload?.type))?.payload.type === 'task_complete',
     starts(entries) {
       const items = entries.map(entry => entry.payload?.item ?? entry.item).filter(Boolean);
       const named = new Set(items.flatMap(item => item.type === 'SubAgentActivity' && item.kind === 'started' ? [item.agent_thread_id] : item.receiver_thread_ids || []));
-      const calls = items.filter(item => item.type === 'collab_tool_call');
-      return {named, unnamed: named.size ? 0 : Math.max(calls.filter(item => item.tool === 'spawn_agent').length, Math.min(calls.length, 1))};
+      const calls = [...new Map(items.filter(item => item.type === 'collab_tool_call').map((item, i) => [item.id ?? i, item])).values()];
+      const spawns = calls.filter(item => item.tool === 'spawn_agent');
+      const nameless = spawns.filter(item => item.status !== 'failed' && !item.receiver_thread_ids?.length).length;
+      return {named, unnamed: spawns.length || named.size ? nameless : Math.min(calls.length, 1)};
     },
   },
 };
 
 function splitSessions(harness, events, texts) {
-  const {own, id, startedByAgent, helperId, ended, starts} = HARNESS[harness];
+  const {own, id, startedByAgent, helperId, counted, ended, starts} = HARNESS[harness];
   const ownIds = new Set(own(events).filter(Boolean));
   const sessions = texts.map(readLines).map(({entries, whole}) => {
     const byAgent = startedByAgent(entries);
     const byCommand = !byAgent && ownIds.size > 0 && Boolean(id(entries)) && !ownIds.has(id(entries));
-    return {entries, byAgent, byCommand, complete: whole && ended(entries)};
+    return {entries, byAgent, byCommand, complete: whole && ended(entries) && counted(entries)};
   });
   const helpers = sessions.filter(({byAgent, byCommand}) => byAgent || byCommand);
   const agents = helpers.filter(({byAgent}) => byAgent);

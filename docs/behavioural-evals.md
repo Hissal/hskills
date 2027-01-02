@@ -157,7 +157,7 @@ for a session it cannot launch:
   to do, such as read one more file, rerunning until a run is clean keeps the runs
   that skipped it. Fix the runner or the fixture instead, then rerun both arms.
   What helpers did is checked by the same rules, from their session files under `home/`, and
-  `run.json` says how many there were. A helper that left no complete record voids the run,
+  `run.json` says how many there were. A helper that left no complete record with its tokens voids the run,
   one that the agent stopped or left working at the end too.
   The check reads each relative path from the folder that the harness's own session file
   under `home/` records for the call, or from the project root when none is

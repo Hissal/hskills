@@ -31,7 +31,7 @@ function removeLeft(root, file) {
 
 let refusal;
 
-function gitLeft(run, ...args) {
+function gitLeft({run, hidden = []}, ...args) {
   refusal ??= unavailable() || '';
   if (refusal) throw new Error(`the project a run left is read in isolation: ${refusal}`);
   const project = `${HOME}/project`;
@@ -42,7 +42,7 @@ mount -t tmpfs -o mode=755 tmpfs ${quote(stage)}
 mkdir -p ${quote(path.join(stage, 'dev/project'))}
 mount --bind ${quote(path.resolve(run, 'project'))} ${quote(path.join(stage, 'dev/project'))}
 mount -o remount,bind,ro ${quote(path.join(stage, 'dev/project'))}
-${hideMachine({stage, hidden: coveredFolders([os.homedir(), path.resolve(run)])})}cd ${quote(project)}
+${hideMachine({stage, hidden: coveredFolders([os.homedir(), path.resolve(run), ...hidden])})}cd ${quote(project)}
 exec git -c core.fsmonitor=false ${args.map(quote).join(' ')}`;
   try {
     const result = spawnSync('unshare', [...NAMESPACE, '-n', '--', 'bash', '-c', script], {

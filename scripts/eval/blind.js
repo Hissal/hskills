@@ -28,8 +28,9 @@ const LISTED_FOLDER = String.raw`(?:^|\s|\./)\.(?:claude|agents)/?$`;
 const bare = line => line.replace(/^[\s\d+\-:|>]+/, '').trimEnd();
 const READS_NOTHING = /^(?:cd\s+\S+|(?:cat|head|tail|wc|ls|sed|nl)(?:\s+(?:-\S+|\d\S*))*)?$/;
 
-function withoutCopies(lines, known) {
-  const copied = lines.map(line => known.has(line) && (line.length > 15 || line.startsWith('#')));
+function withoutCopies(shown, known) {
+  const lines = shown.map(bare);
+  const copied = lines.map((line, i) => Boolean(line) && known.has(line) && (shown[i].trim().length > 15 || line.startsWith('#')));
   for (let i = 1; i < lines.length; i++) copied[i] ||= copied[i - 1] && known.has(lines[i]);
   for (let i = lines.length - 2; i >= 0; i--) copied[i] ||= copied[i + 1] && known.has(lines[i]);
   return copied;
@@ -43,7 +44,7 @@ function hider(skills, terms) {
   const tell = new RegExp([String.raw`SKILL\.md`, SKILL_FILES.source, LISTED_FOLDER, ...names, ...terms].join('|'), 'i');
   const clean = text => {
     const lines = String(text).replace(/\|\s*grep -v\w*\s+(['"]?)\^?\\?\.claude[^\s'"]*\1/g, '').split('\n');
-    const copied = withoutCopies(lines.map(bare), known);
+    const copied = withoutCopies(lines, known);
     return lines.filter((line, i) => !copied[i] && !tell.test(line)).join('\n');
   };
   return {clean, tells: text => text.split('\n').flatMap((line, i) => tell.test(line) ? [i + 1] : [])};
@@ -73,7 +74,7 @@ function codexPatches(run) {
 }
 
 function git(run, ...args) {
-  const {status, stdout, stderr} = gitLeft(run, ...args);
+  const {status, stdout, stderr} = gitLeft({run, hidden: readJson(run, 'run.json').hidden}, ...args);
   if (![0, 1].includes(status)) throw new Error(`git ${args[0]} in the project of ${run}: ${stderr}`);
   return stdout;
 }

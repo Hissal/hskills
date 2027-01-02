@@ -206,7 +206,7 @@ try {
   assert.match(codexIn(view.project, escape).join(), outsideRead);
   console.log('ok: transcript check reads a command from the folder the session recorded');
 
-  const codexHelper = (...items) => lines({type: 'session_meta', payload: {source: {subagent: {thread_spawn: {depth: 1}}}}}, ...items.map(item => ({type: 'event_msg', payload: {type: 'item_completed', item}})), {type: 'event_msg', payload: {type: 'task_complete'}});
+  const codexHelper = (...items) => lines({type: 'session_meta', payload: {id: 'helper', source: {subagent: {thread_spawn: {depth: 1}}}}}, {type: 'token_usage_record', payload: {thread_id: 'helper', response_id: 'r', usage: {}}}, ...items.map(item => ({type: 'event_msg', payload: {type: 'item_completed', item}})), {type: 'event_msg', payload: {type: 'task_complete'}});
   const byHelper = (command, aggregated_output = 'text') => ({type: 'CommandExecution', command: ['/bin/bash', '-lc', command], cwd: 'file:///home/dev/project', aggregated_output, exit_code: 0});
   const withHelpers = (...sessions) => check('codex', codex({type: 'collab_tool_call', tool: 'spawn_agent'}), {...view, sessions: [lines({type: 'session_meta', payload: {source: 'exec'}}), ...sessions]});
   assert.deepEqual(withHelpers(codexHelper(byHelper('cat notes.txt')), codexHelper(byHelper('ls'))), {complete: true, void: [], notes: [], helpers: 2});

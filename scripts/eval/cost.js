@@ -9,7 +9,7 @@ const HELP = `USAGE: node scripts/eval/cost.js [--helpers <folder of Claude sess
 PRINTS: one JSON line per run: its verdict, model, effort, the skills it loaded, the skill files it read, calls, tokens, and for Claude turns,
         seconds and dollars. Then, for more than one run, a line with the sums for each model, effort and setup.
         The calls and tokens are those of the whole run. When it started helpers, "helpers" says how many and "ofHelpers" what part was theirs;
-        "uncounted" there is how many left no token count. "incomplete" says how many left no complete record: the calls and tokens are then too low.
+        "incomplete" says how many left no complete record with its tokens: the calls and tokens are then too low.
         "unpriced" says how many were started by a command, such as claude -p: their tokens count, and the dollars leave them out.
         "setup" is what isolate.js gave the run, and a run from before it had a gate has none
 --helpers: the sessions of the agents that wrote bars, edited or read, such as <session>/subagents under ~/.claude/projects. Prints a line for each, then
@@ -32,13 +32,12 @@ function codexHelpers(helpers) {
   });
   const items = sessions.flatMap(entries => entries.filter(({payload}) => payload?.type === 'item_completed').map(({payload}) => payload.item));
   const commands = items.filter(item => item.type === 'CommandExecution');
-  const uncounted = own.filter(usage => !usage.length).length;
   const usage = own.flat();
   return {
     commands: commands.filter(item => item.exit_code === 0).map(item => item.command.at(-1)),
     part: {
       calls: commands.length + items.filter(item => item.type === 'FileChange').length,
-      input: total(usage, 'input_tokens') - total(usage, 'cached_input_tokens'), cacheRead: total(usage, 'cached_input_tokens'), output: total(usage, 'output_tokens'), ...(uncounted ? {uncounted} : {}),
+      input: total(usage, 'input_tokens') - total(usage, 'cached_input_tokens'), cacheRead: total(usage, 'cached_input_tokens'), output: total(usage, 'output_tokens'),
     },
   };
 }

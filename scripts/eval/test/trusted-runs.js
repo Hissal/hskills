@@ -97,6 +97,33 @@ test('a reader gets no repository of the machine that a run linked to', isolated
   assert.ok(!fs.existsSync(path.join(linked, 'packet')));
 });
 
+test('a folder that was covered in the run stays covered when its project is read', isolated, () => {
+  const run = leftRun('covered');
+  const folder = '/var/lib';
+  fs.symlinkSync(`${folder}/repository/.git`, path.join(run, 'project/.git'));
+  const script = `mount -t tmpfs tmpfs ${folder}; git init -q ${folder}/repository; cd ${folder}/repository; git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one; exec "$1" -e "$2"`;
+  const program = `const {gitLeft} = require(${JSON.stringify(path.join(EVAL, 'left.js'))}); console.log(JSON.stringify([[], ['${folder}']].map(hidden => gitLeft({run: ${JSON.stringify(run)}, hidden}, 'log', '--oneline').status)));`;
+  const read = spawnSync('unshare', ['-Urm', 'bash', '-ec', script, 'bash', process.execPath, program], {encoding: 'utf8', env});
+  assert.deepEqual(JSON.parse(read.stdout || 'null'), [0, 128], read.stderr);
+});
+
+test('installing a skill keeps the rules of the fixture and writes through no link', isolated, () => {
+  for (const [name, link] of [['rules', false], ['linked-rules', true]]) {
+    const project = at(name);
+    write(path.join(project, 'notes.txt'), 'notes\n');
+    git(project, 'init', '-q');
+    const rules = path.join(project, '.git/info/exclude');
+    const outside = write(at('machine', name), '*.log');
+    fs.rmSync(rules, {force: true});
+    if (link) fs.symlinkSync(outside, rules); else write(rules, '*.log');
+    const skill = path.dirname(write(at('versions/quay/SKILL.md'), '# Quay\n'));
+    ok(tool('isolate', '--fixture', project, '--harness', 'claude', '--model', 'fake', '--out', at(`out-${name}`), '--harness-bin', harness, '--skill', skill,
+      '--prompt', "require('fs').writeFileSync('a.log', ''); require('fs').writeFileSync('others.txt', require('child_process').execSync('git ls-files --others --exclude-standard'));"));
+    assert.equal(read(at(`out-${name}/project/others.txt`)), '', 'the skill and the log are both ignored');
+    assert.equal(read(outside), '*.log');
+  }
+});
+
 test('a session reaches no terminal but the ones it opens', isolated, () => {
   const name = at('terminal-name');
   const heard = at('heard');
@@ -153,9 +180,19 @@ test('a case that was refused cannot be run', () => {
   ok(buildCase('leaking', {leaks: ['tariff']}));
 });
 
+test('a run gets the prompt and the stand-ins that were checked, not what the library says now', isolated, () => {
+  ok(buildCase('changed', {leaks: ['tariff']}, {standIns: 'stand-ins'}, {'prompt.md': "require('fs').writeFileSync('told.txt', 'as checked');", 'stand-ins/tide': '#!/bin/sh\necho checked\n'}));
+  write(path.join(library, 'changed/prompt.md'), "require('fs').writeFileSync('told.txt', 'the tariff');");
+  write(path.join(library, 'changed/stand-ins/tide'), '#!/bin/sh\necho tariff\n');
+  ok(tool('run-cases', '--cases', library, '--built', at('built'), '--runs', at('runs-changed'), '--harness', 'claude', '--model', 'fake', '--effort', 'medium', '--harness-bin', harness, 'changed/none/1'));
+  assert.equal(read(at('runs-changed/changed/none/1/project/told.txt')), 'as checked');
+  assert.match(read(at('runs-changed/changed/none/1/home/.local/bin/tide')), /echo checked/);
+});
+
 for (const [where, source, more, files] of [
   ['the message of the change', {title: 'feat: first half of the tariff'}],
   ['a line the change deletes', {leaks: ['seniorRate']}],
+  ['the start of a line the change deletes', {leaks: ['^const senior']}],
   ['the name of a file', {leaks: ['fare\\.js']}],
   ['the prompt', {}, {}, {'prompt.md': 'Mind the tariff.\n'}],
   ['a skill of the case', {leaks: ['harbour\\.']}],
@@ -165,6 +202,14 @@ for (const [where, source, more, files] of [
   const refused = buildCase(where.replaceAll(' ', '-'), {leaks: ['tariff'], ...source}, more, files);
   assert.equal(refused.status, 2, refused.stdout);
   assert.match(refused.stderr, /which source\.leaks forbids/);
+});
+
+test('a blind log hides a short line of a list in a skill', () => {
+  const skill = path.dirname(write(at('versions/pilot/SKILL.md'), '# Pilot\n\n- Read the tests\n'));
+  const run = at('left/short');
+  write(path.join(run, 'transcript.jsonl'), jsonl([{type: 'item.completed', item: {type: 'command_execution', command: 'sh print', aggregated_output: 'before\n- Read the tests\nafter', exit_code: 0}}]));
+  ok(tool('blind', '--skill', skill, '--out', at('blind-short'), '--key', at('blind-short.json'), run));
+  assert.doesNotMatch(read(at('blind-short/1.md')), /Read the tests/);
 });
 
 test('a blind log hides a skill that a command printed with something before each line', () => {
@@ -192,11 +237,11 @@ const finished = {type: 'result', subtype: 'success', is_error: false, session_i
 const COUNTED = {
   claude: {
     folder: 'home/.claude/projects/p/main/subagents', events: [...claudeStart('t1', 'one'), ...claudeStart('t2', 'two'), finished], main: jsonl([...claudeStart('t1', 'one'), ...claudeStart('t2', 'two')]),
-    whole: id => claudeHelper(id), cut: {'ended in a call': claudeHelper('two', 'tool_use'), 'lost the end of a line': claudeHelper('two') + '{"type":"assi'},
+    whole: id => claudeHelper(id), cut: {'ended in a call': claudeHelper('two', 'tool_use'), 'left no tokens': claudeHelper('two').replace('"usage"', '"other"'), 'lost the end of a line': claudeHelper('two') + '{"type":"assi'},
   },
   codex: {
     folder: 'home/.codex/sessions', events: [{type: 'thread.started', thread_id: 'main'}, {type: 'turn.completed', usage: {input_tokens: 1, cached_input_tokens: 0, output_tokens: 1}}], main: codexMain('one', 'two'),
-    whole: id => codexHelper(id, 'task_complete'), cut: {'never finished its turn': codexHelper('two'), 'lost the end of a line': codexHelper('two', 'task_complete') + '{"type":"eve'},
+    whole: id => codexHelper(id, 'task_complete'), cut: {'never finished its turn': codexHelper('two'), 'was interrupted': codexHelper('two', 'turn_aborted'), 'left no tokens': codexHelper('two', 'task_complete').replace('token_usage_record', 'other'), 'lost the end of a line': codexHelper('two', 'task_complete') + '{"type":"eve'},
   },
 };
 for (const [kind, {folder, events, main, whole, cut}] of Object.entries(COUNTED)) {
@@ -217,6 +262,15 @@ for (const [kind, {folder, events, main, whole, cut}] of Object.entries(COUNTED)
     }
   });
 }
+
+test('a codex start without a name needs a record too, and a failed one needs none', () => {
+  const start = (id, status, ...receiver_thread_ids) => ({type: 'item.completed', item: {id, type: 'collab_tool_call', tool: 'spawn_agent', status, receiver_thread_ids}});
+  const judged = (...starts) => check('codex', jsonl([{type: 'thread.started', thread_id: 'main'}, ...starts, {type: 'turn.completed'}]), {...view, sessions: [jsonl([{type: 'session_meta', payload: {id: 'main', source: 'exec'}}]), codexHelper('one', 'task_complete')]}).void;
+  assert.match(judged(start('a', 'completed', 'one'), start('b', 'completed')).join(), /1 of the helpers it started left no complete record/);
+  assert.deepEqual(judged(start('a', 'failed'), start('b', 'completed', 'one')), []);
+  assert.deepEqual(judged(start('a', 'failed'), start('b', 'completed')), []);
+  assert.deepEqual(judged({...start('a', 'in_progress'), type: 'item.started'}, start('a', 'completed', 'one')), [], 'one start is told twice');
+});
 
 test('a session that a command of the run started is counted as a helper', () => {
   const run = at('counted/by-command');

@@ -20,7 +20,7 @@ function command(id, options, arms, homes) {
   if (!name || !arm || !/^\d+$/.test(n || '')) throw new Error(`${id} is not <case>/<arm>/<n>`);
   const folder = caseFolder(options.cases, name);
   const built = path.resolve(options.built, name);
-  if (!fs.existsSync(path.join(built, 'fixture'))) throw new Error(`${built} holds no fixture; build the case first`);
+  for (const part of ['fixture', 'prompt.md']) if (!fs.existsSync(path.join(built, part))) throw new Error(`${built} holds no ${part}; build the case first`);
   if (arm !== 'none' && !arms.some(([label]) => label === arm)) throw new Error(`no --arm ${arm}=<skill folder> for ${id}`);
   const recipe = readJson(folder, 'case.json');
   const home = homes.get(recipe.home);
@@ -29,10 +29,11 @@ function command(id, options, arms, homes) {
   const call = options.invoke && arm !== 'none' ? `${options.harness === 'codex' ? '$' : '/'}${options.invoke} ` : '';
   const skills = [...(fs.existsSync(shipped) ? fs.readdirSync(shipped).map(skill => path.join(shipped, skill)) : []), ...arms.filter(([label]) => label === arm).map(([, skill]) => skill)];
   return [path.join(__dirname, 'isolate.js'), '--fixture', path.join(built, 'fixture'), '--harness', options.harness, '--model', options.model, '--effort', options.effort,
-    '--prompt', call + fs.readFileSync(path.join(folder, 'prompt.md'), 'utf8').trim(), '--out', path.resolve(options.runs, id), '--timeout', options.timeout || '45',
+    '--prompt', call + fs.readFileSync(path.join(built, 'prompt.md'), 'utf8').trim(), '--out', path.resolve(options.runs, id), '--timeout', options.timeout || '45',
     ...skills.flatMap(skill => ['--skill', skill]), ...(home ? ['--home-files', home] : []),
-    ...(recipe.standIns ? ['--stand-ins', path.join(folder, recipe.standIns)] : []),
+    ...(recipe.standIns ? ['--stand-ins', path.join(built, 'stand-ins')] : []),
     ...(recipe.remote ? ['--remote', `${recipe.remote}=${path.join(built, 'upstream')}`] : []),
+    ...[recipe.network || []].flat().flatMap(host => ['--network', host]),
     ...(recipe.pushes ? ['--origin'] : []),
     ...(options['harness-bin'] ? ['--harness-bin', options['harness-bin']] : [])];
 }

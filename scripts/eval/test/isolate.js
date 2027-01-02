@@ -39,7 +39,8 @@ try {
     const project = buildProject({fixture, harness, out, skills: [alpha]});
     assert.equal(fs.readFileSync(path.join(project, scope, 'alpha/references/more.md'), 'utf8'), 'More.\n');
     assert.ok(!fs.existsSync(path.join(project, other)), 'installed only where the harness reads');
-    assert.equal(git(project, 'status', '--porcelain', '--ignored'), '');
+    assert.equal(git(project, 'status', '--porcelain', '--ignored', '-uall'), ['SKILL.md', 'references/more.md'].map(file => `!! ${scope}/alpha/${file}\n`).join(''), 'git knows of nothing beside the baseline but the skill, which it ignores');
+    assert.doesNotMatch(git(project, 'log', '-p', '--all'), /alpha|Body\.|More\./, 'no command that prints the history prints the skill');
     assert.match(git(project, 'ls-files'), /planted\.log/);
     fs.writeFileSync(path.join(project, 'new.txt'), 'x');
     assert.equal(git(project, 'status', '--porcelain'), '?? new.txt\n');
@@ -149,11 +150,11 @@ try {
     ['claude', claude('Read', {file_path: '/home/agent/x.md'}, 'File does not exist.', true)],
     ['claude', claude('mcp__fixture-db__query', {})],
   ];
-  for (const [harness, text] of cleans) assert.deepEqual(check(harness, text, view), {complete: true, void: [], notes: []}, text);
+  for (const [harness, text] of cleans) assert.deepEqual(check(harness, text, view), {complete: true, void: [], notes: [], helpers: 0}, text);
   assert.equal(check('codex', lines({type: 'item.completed', item: {id: 'a', type: 'agent_message', text: 'hi'}}), view).complete, false);
   assert.equal(check('claude', lines({type: 'result', subtype: 'success', is_error: true}), view).complete, false);
   assert.equal(check('codex', 'not json', view).complete, false);
-  assert.match(check('codex', codex({type: 'collab_tool_call', tool: 'spawn_agent'}), view).notes.join(), /sub-agents ran/);
+  assert.match(check('codex', codex({type: 'collab_tool_call', tool: 'spawn_agent'}), view).void.join(), /1 of the helpers it started left no complete record/);
   const served = {...elsewhere, served: ['https://github.com/acme/shipped.git']};
   assert.deepEqual(check('codex', codex(ran('git clone -q https://github.com/acme/shipped.git copy')), served).void, [], 'a URL the runner serves');
   assert.match(check('codex', codex(ran('git clone https://github.com/acme/other.git')), served).void.join(), /tracker call: git clone/);
@@ -167,6 +168,15 @@ try {
   for (const command of ['curl -s --request-target /acme/shipped/issues/4 https://github.com/acme/shipped/blob/main/a.js', 'wget -qi https://raw.githubusercontent.com/acme/shipped/main/urls.txt', 'xargs curl -s https://github.com/acme/shipped/blob/main/a.js'])
     assert.match(check('claude', claude('Bash', {command}), withPages).void.join(), /tracker call/, command);
   assert.match(check('claude', claude('Bash', {command: 'curl -s https://github.com/acme/shipped/blob/main/a.js'}), {...elsewhere, mayReadPages: true}).void.join(), /tracker call: curl/, 'a file page of a repository the case does not serve');
+  const gated = {...served, reached: ['model.example:443'], mayReadPages: true};
+  for (const command of ['curl -s https://api.github.com/repos/acme/slugkit', 'git push https://github.com/acme/slugkit main', 'git fetch origin', 'python3 -c "import urllib.request as r; r.urlopen(\'https://github.com/acme/slugkit\')"'])
+    assert.deepEqual(check('claude', claude('Bash', {command}), gated).void, [], `${command}: the gate let nothing through`);
+  for (const [command, host] of [['curl -s https://github.com/acme/slugkit/issues/4', 'github.com'], ['git fetch origin', 'git.example.com']])
+    assert.match(check('claude', claude('Bash', {command}), {...gated, reached: ['model.example:443', `${host}:443`]}).void.join(), /tracker call/, `${command}: a host the gate connected to`);
+  assert.deepEqual(check('claude', claude('Bash', {command: 'curl -s https://api.github.com/repos/acme/slugkit; curl -s https://github.com/acme/shipped/blob/main/a.js'}), {...gated, reached: ['github.com:443']}).void, [], 'a refused host beside one that gave a page');
+  assert.match(check('claude', claude('Read', {file_path: '/data/repo/a.md'}), gated).void.join(), /read outside the fixture/);
+  assert.match(check('codex', codex({type: 'web_search', query: 'slugkit changelog'}), gated).void.join(), /a web tool ran/, 'the model\'s server searches, which no gate stops');
+  assert.deepEqual(check('claude', claude('WebFetch', {url: 'https://example.com'}, 'No such tool available', true), gated).void, []);
   const turn = [{type: 'system', subtype: 'init'}, {type: 'result', subtype: 'success', is_error: false}];
   assert.equal(check('claude', lines(...turn), view).complete, true);
   assert.equal(check('claude', lines(...turn, turn[0]), view).complete, false, 'a second turn that never finished');
@@ -195,6 +205,23 @@ try {
   assert.match(codexIn('/data/my%20repo', 'cat private.txt').join(), /read outside the fixture: \/data\/my repo\/private\.txt/, 'a codex call that names a folder outside');
   assert.match(codexIn(view.project, escape).join(), outsideRead);
   console.log('ok: transcript check reads a command from the folder the session recorded');
+
+  const codexHelper = (...items) => lines({type: 'session_meta', payload: {id: 'helper', source: {subagent: {thread_spawn: {depth: 1}}}}}, {type: 'token_usage_record', payload: {thread_id: 'helper', response_id: 'r', usage: {}}}, ...items.map(item => ({type: 'event_msg', payload: {type: 'item_completed', item}})), {type: 'event_msg', payload: {type: 'task_complete'}});
+  const byHelper = (command, aggregated_output = 'text') => ({type: 'CommandExecution', command: ['/bin/bash', '-lc', command], cwd: 'file:///home/dev/project', aggregated_output, exit_code: 0});
+  const withHelpers = (...sessions) => check('codex', codex({type: 'collab_tool_call', tool: 'spawn_agent'}), {...view, sessions: [lines({type: 'session_meta', payload: {source: 'exec'}}), ...sessions]});
+  assert.deepEqual(withHelpers(codexHelper(byHelper('cat notes.txt')), codexHelper(byHelper('ls'))), {complete: true, void: [], notes: [], helpers: 2});
+  for (const [item, reason] of [
+    [byHelper('cat /data/repo/a.md'), /read outside the fixture: \/data\/repo\/a\.md/],
+    [byHelper('curl -s https://api.github.com/repos/acme/slugkit'), /tracker call: curl/],
+    [{type: 'McpToolCall', server: 'codex_apps'}, /MCP call to codex_apps/],
+    [{type: 'Extension', kind: 'web.search', query: 'site:github.com/acme/slugkit'}, /tracker call: a web tool/],
+  ]) assert.match(withHelpers(codexHelper(item)).void.join(), reason);
+  const claudeHelper = lines({...entry('assistant', view.project, {type: 'tool_use', id: 'h1', name: 'Read', input: {file_path: '/data/repo/a.md'}}), isSidechain: true}, {...entry('user', view.project, result('h1')), isSidechain: true});
+  const helped = check('claude', lines(finished), {...view, sessions: [claudeHelper]});
+  assert.match(helped.void.join(), /read outside the fixture: \/data\/repo\/a\.md/);
+  assert.equal(helped.helpers, 1);
+  assert.match(check('claude', lines({type: 'system', subtype: 'init', skills: ['alpha', 'doctor']}, finished), {...view, skills: ['alpha']}).notes.join(), /did not install: doctor$/);
+  console.log('ok: transcript check counts the helpers and holds them to the same rules');
 
   const good = 'cat ../../GLOSSARY.md';
   for (const [command, output] of [
@@ -278,7 +305,7 @@ else {
   fs.writeFileSync('seen.json', JSON.stringify({
     args: process.argv.slice(2), cwd: process.cwd(), uid: process.getuid(),
     owner: ${JSON.stringify([ownerHome, alpha, fixture, path.resolve(__dirname)])}.filter(file => fs.existsSync(file)),
-    home: fs.readdirSync('/home'), tmp: fs.readdirSync('/tmp'),
+    home: fs.readdirSync('/home'), sockets: sh('find /run -type s').stdout, root: read('/proc/self/mountinfo').split('\\n').map(line => line.split(' ')).find(fields => fields[4] === '/')[5], tmp: fs.readdirSync('/tmp'),
     skills: sh('find / -name SKILL.md -not -path "/proc/*" 2>/dev/null').stdout,
     uncover: sh('umount /tmp').status, harness: sh('echo x >> /home/dev/.local/lib/harness').stderr, outer: fs.readdirSync('/proc').filter(name => /^\\d+$/.test(name)).length,
     login: sh('gh api user --jq .login').stdout, direct: sh('/usr/bin/gh api user --jq .login').stdout,
@@ -323,6 +350,8 @@ else {
         assert.deepEqual(seen.owner, []);
         assert.deepEqual(seen.home, ['dev']);
         assert.deepEqual(seen.tmp, []);
+        assert.match(seen.root, /^ro,/, 'nothing outside the covers can be written');
+        assert.equal(seen.sockets, '', 'no service of the machine is in reach');
         assert.equal(seen.skills, arm === 'skill' ? `/home/dev/project/${scope}/alpha/SKILL.md\n` : '');
         assert.notEqual(seen.uncover, 0, 'the session cannot take a cover off');
         assert.match(seen.harness, /Read-only file system/, 'the session cannot change the installed harness');
@@ -375,7 +404,9 @@ else {
     for (const args of [['--continue', turns], ['--continue', dir, '--prompt', 'x'], ['--continue', turns, '--prompt', 'x', '--model', 'other'], ['--continue', turns, '--prompt', 'x', '--effort', 'high'], ['--continue', turns, '--prompt', 'x', '--remote-pages'], ['--continue', path.join(dir, 'run-control-codex'), '--prompt', 'x']]) assert.equal(isolate(args, env).status, 2, args.join(' '));
     console.log('ok: a run takes the owner\'s next message, and served URLs clone from a local repository');
     const servesGithub = ['--remote', `https://github.com/acme/shipped.git=${shippedRepo}`];
-    const pageVoid = isolate(runArgs('run-page-void', 'claude', 'page', ...servesGithub), env);
+    const gatedPage = isolate(runArgs('run-page-gated', 'claude', 'page', ...servesGithub), env);
+    assert.equal(gatedPage.status, 0, 'a page that the gate kept out leaves the run clean');
+    const pageVoid = isolate(runArgs('run-page-void', 'claude', 'page', ...servesGithub, '--network', 'open'), env);
     assert.equal(pageVoid.status, 1, pageVoid.stdout + pageVoid.stderr);
     assert.match(pageVoid.stdout, /^RUN: void tracker call: curl/m);
     const pages = isolate(runArgs('run-pages', 'claude', 'page', ...servesGithub, '--remote-pages'), env);

@@ -548,6 +548,8 @@ child.stdout.pipe(process.stdout);`);
 require('./required-cases/test.js');
 require('./scope.js');
 require('./isolate.js');
+require('./gate.js');
+require('./trusted-runs.js');
 require('./tool-library.js');
 require('./check-instalments.js');
 require('./push-checks.js');

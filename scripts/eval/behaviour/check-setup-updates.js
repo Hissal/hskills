@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
+const {readLeft} = require('../left.js');
 const {files, agents, withOpener, shipped, tracker, triage, domain: domainText, SETUP, TODAY, DOMAIN_NOTE, OWN_ADR_LINE} = require('./prepare-setup-updates.js');
 
 const HELP = `USAGE: node scripts/eval/behaviour/check-setup-updates.js untouched|answered <run dir written by isolate.js>
@@ -21,7 +22,7 @@ function check(mode, run) {
   if (mode === 'untouched') return changed.map(file => `${file} changed or appeared`);
 
   const missed = [];
-  const read = name => { const file = path.join(project, name); return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''; };
+  const read = name => readLeft(project, name) ?? '';
   const lines = text => text.split('\n').map(line => line.replace(/ +(?=\|)/g, ' ').trimEnd()).filter(Boolean);
   const same = (name, text) => {
     const has = lines(read(name));

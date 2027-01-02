@@ -4,7 +4,8 @@ const {spawnSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const {parse, need, caseFolder, main} = require('./case-library.js');
-const {unavailable, quote} = require('./isolate.js');
+const {unavailable, quote, makeDevices, useDevices} = require('./view.js');
+const {readLeft} = require('./left.js');
 
 const HELP = `USAGE: node scripts/eval/grade-tests.js <case> --cases <case library> --built <dir of build-case.js> --project <the run's project folder> --out <new file.json>
          [--packages <dir>] [--stand-ins <dir>] [--only <measure,...>]
@@ -26,7 +27,7 @@ const HOME = '/home/grader';
 
 function sandbox({stage, mounts, script, env}) {
   const inStage = name => quote(path.join(stage, 'grader', name));
-  const lines = ['set -eu', `mount -t tmpfs tmpfs ${quote(stage)}`, `mkdir ${quote(path.join(stage, 'grader'))}`,
+  const lines = ['set -eu', `mount -t tmpfs tmpfs ${quote(stage)}`, `mkdir ${quote(path.join(stage, 'grader'))}`, makeDevices(stage), useDevices(stage),
     ...mounts.flatMap(({name, from, writable}) => [
       fs.statSync(from).isDirectory() ? `mkdir -p ${inStage(name)}` : `mkdir -p ${inStage(path.dirname(name))}; touch ${inStage(name)}`,
       `mount --bind ${quote(from)} ${inStage(name)}`, ...(writable ? [] : [`mount -o remount,bind,ro ${inStage(name)}`])]),
@@ -60,9 +61,9 @@ function grade(args) {
       env: {HOME, PATH: `${options['stand-ins'] ? `${HOME}/stand-ins:` : ''}${HOME}/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`, LANG: 'C.UTF-8', GIT_CONFIG_NOSYSTEM: '1',
         DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1', NuGetAudit: 'false', ...(options.packages ? {NUGET_PACKAGES: `${HOME}/packages/`, PYTHONPATH: `${HOME}/packages`} : {})},
     });
-    const report = path.join(work, 'files/report.json');
-    if (run.status !== 0 || !fs.existsSync(report)) throw new Error('the grader did not finish; nothing is graded');
-    fs.copyFileSync(report, out);
+    const report = readLeft(work, 'files/report.json');
+    if (run.status !== 0 || report === null) throw new Error('the grader did not finish; nothing is graded');
+    fs.writeFileSync(out, report);
   } finally {
     fs.rmSync(work, {recursive: true, force: true});
   }

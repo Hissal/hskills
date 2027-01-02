@@ -96,6 +96,30 @@ try {
   assert.deepEqual(['fixture', 'reference'].map(kind => read(path.join(built, 'kept', kind, 'a.txt'))), ['one\n', 'two\n']);
   console.log('ok: a case is built from the commits of a repository, or from a project of its own');
 
+  const change = {repository: 'example/ferry', base: parent, head: fix, title: 'feat: let a child pay half', leaveOut: ['NOTES.md']};
+  write(path.join(cases, 'judged/case.json'), {use: 'open', source: {...change, leaks: ['senior']}, install: ['.claude/skills/harbour'], network: ['model.example', 'docs.example']});
+  write(path.join(cases, 'judged/prompt.md'), 'Review the change on the branch change.\n');
+  refused(tool('build-case', 'judged', ...library), /--clone is required/);
+  ok(tool('build-case', 'judged', ...library, '--clone', repository));
+  const judged = path.join(built, 'judged/fixture');
+  assert.equal(git(judged, 'log', '--all', '--format=%s'), 'feat: let a child pay half\nThe project before the change\n', 'no other commit to read the later history in');
+  assert.equal(git(judged, 'diff', '--name-only', 'main', 'change'), 'src/fare.js\ntest/fare.test.js\n');
+  assert.equal(git(judged, 'show', 'change:src/fare.js'), FARE.fix);
+  assert.equal(git(judged, 'show', 'main:src/fare.js'), FARE.old);
+  assert.equal(git(judged, 'branch', '--show-current'), 'checkout\n', 'the runner\'s own commit stays out of main..change');
+  assert.equal(git(judged, 'status', '--porcelain'), '');
+  assert.deepEqual([fs.readdirSync(path.join(built, 'judged')).sort(), fs.existsSync(path.join(judged, '.claude'))], [['fixture', 'prompt.md', 'skills'], false]);
+  assert.equal(read(path.join(built, 'judged/skills/harbour/SKILL.md')), 'Harbour.\n');
+  assert.equal(git(repository, 'status', '--porcelain'), '', 'the clone is only read');
+  git(dir, 'clone', '-q', '--bare', repository, at('bare'));
+  ok(tool('build-case', 'judged', '--cases', cases, '--built', at('built-bare'), '--clone', at('bare')));
+  assert.equal(git(at('built-bare/judged/fixture'), 'rev-parse', 'change'), git(judged, 'rev-parse', 'change'), 'a bare clone gives the same change');
+  for (const [name, source, reason] of [['leaking', {...change, leaks: ['child']}, /holds child, which source\.leaks forbids/], ['untitled', {...change, title: ''}, /source\.title is required/]]) {
+    write(path.join(cases, name, 'case.json'), {source});
+    refused(tool('build-case', name, ...library, '--clone', repository), reason);
+  }
+  console.log('ok: a finished change is built as one commit on its base');
+
   const evalCopy = at('eval-copy');
   for (const file of ['run-cases.js', 'case-library.js']) write(path.join(evalCopy, file), read(path.join(EVAL, file)));
   write(path.join(evalCopy, 'isolate.js'), `const fs = require('node:fs');
@@ -116,18 +140,19 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   refused(start(...arms, 'ferry/today'), /is not <case>\/<arm>\/<n>/);
   refused(start(...arms, 'ferry/today/1', 'unbuilt/none/1'), /no case\.json/);
   assert.ok(!fs.existsSync(runs), 'one wrong input starts no run');
-  const started = start(...arms, 'ferry/none/1', 'ferry/today/1', 'ferry/today/2', 'kept/none/1');
+  const started = start(...arms, 'ferry/none/1', 'ferry/today/1', 'ferry/today/2', 'kept/none/1', 'judged/none/1');
   assert.equal(started.status, 1, started.stdout + started.stderr);
   assert.match(started.stdout, /ferry\/today\/2 \d+s RUN: void read outside$/m);
   const given = id => JSON.parse(read(path.join(runs, id, 'run.json')));
   const all = (args, name) => args.flatMap((arg, i) => arg === `--${name}` ? [args[i + 1]] : []);
   const [none, withSkill, plain] = ['ferry/none/1', 'ferry/today/1', 'kept/none/1'].map(given);
+  assert.deepEqual([all(given('judged/none/1'), 'network'), all(none, 'network')], [['model.example', 'docs.example'], []]);
   const shipped = path.join(built, 'ferry/skills/harbour');
   assert.deepEqual([all(none, 'skill'), all(withSkill, 'skill'), all(plain, 'skill')], [[shipped], [shipped, today, extra], []]);
   const armless = args => args.filter((arg, i) => !['--skill', '--out'].includes(arg) && !['--skill', '--out'].includes(args[i - 1]));
   assert.deepEqual(armless(none), armless(withSkill), 'the arms differ in their skills alone');
   assert.deepEqual(['prompt', 'effort', 'home-files', 'stand-ins', 'remote'].flatMap(name => all(none, name)),
-    ['Let a child pay half.', 'medium', cache, path.join(cases, 'ferry/stand-ins'), `https://example.invalid/tide.git=${path.join(built, 'ferry/upstream')}`]);
+    ['Let a child pay half.', 'medium', cache, path.join(built, 'ferry/stand-ins'), `https://example.invalid/tide.git=${path.join(built, 'ferry/upstream')}`]);
   assert.deepEqual(['home-files', 'stand-ins', 'remote'].flatMap(name => all(plain, name)), []);
   assert.deepEqual([none, withSkill, plain].map(args => args.includes('--origin')), [true, true, false]);
   const [bare, called, codex] = [['claude', 'none'], ['claude', 'today'], ['codex', 'today']].map(([harness, arm]) => {
@@ -207,6 +232,7 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   refused(blind('--cut', 'x', '--out', at('logs-7'), '--key', at('key-7.json')), /--cut must be a number/);
   console.log('ok: a blind log keeps the work and hides the skill');
 
+  const probe = node(path.join(EVAL, 'isolate.js'), ['--probe']);
   const [pulled, idle] = ['ferry/today/1', 'ferry/none/1'].map(id => at('left', id));
   for (const run of [pulled, idle]) {
     fs.cpSync(claudeRun, run, {recursive: true});
@@ -225,6 +251,8 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   write(path.join(pulled, 'project/.claude/skills/harbour/SKILL.md'), 'Changed.\n');
   for (const number of [10, 2]) write(path.join(pulled, `home/.local/state/gh/pull-requests/${number}.json`), {number, title: `Pull ${number}`, body: `Body ${number}\nby the tide-guide skill`});
   write(path.join(pulled, 'grade.json'), {lines: ['c1: 3 cases of 3 tests, 0 red: none', 'c3: 1 of 2 mistakes still caught; lost: 2-adult-pays-more']});
+  if (probe.status !== 0) console.log(`skip: a reader's packet needs user namespaces here: ${probe.stderr.split('\n')[0]}`);
+  else {
   const packet = ok(tool('blind', '--skill', skill, '--files', '--out', at('packet'), '--key', at('packet-key.json'), pulled, idle));
   const label = Object.entries(JSON.parse(read(at('packet-key.json')))).find(([, run]) => run === pulled)[0];
   const other = label === '1' ? '2' : '1';
@@ -240,6 +268,7 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   assert.equal(read(at('packet', `${label}.measured.txt`)), 'c1: 3 cases of 3 tests, 0 red: none\nc3: 1 of 2 mistakes still caught; lost: 2-adult-pays-more\n');
   assert.match(packet, new RegExp(`^READ FIRST: ${label}\\.pull-request\\.txt may tell the arm on line 7, 15$`, 'm'));
   console.log('ok: a reader gets what each run left beside its log');
+  }
 
   const results = at('results');
   const save = (batch, verdicts) => tool('save-runs', '--key', write(at(`${batch}.json`), {1: pulled, 2: idle}), '--verdicts', write(at(`${batch}-verdicts.json`), {runs: verdicts}), '--out', results);
@@ -262,6 +291,43 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   assert.deepEqual(costs[0], {run: claudeRun, verdict: 'clean', model: 'm', effort: 'medium', version: '1', skills: ['tide-guide', 'harbour'], read: ['tide-guide/more.md'], calls: 6, turns: 4, seconds: 61, input: 10, cacheWrite: 20, cacheRead: 30, output: 40, dollars: 0.5});
   assert.deepEqual(costs[1], {run: codexRun, verdict: 'clean', model: 'n', effort: 'medium', version: '1', skills: ['tide-guide'], read: ['tide-guide/SKILL.md'], calls: 4, input: 80, cacheRead: 120, output: 14});
   assert.deepEqual(costs.slice(3).map(({total, model, output, dollars}) => ({total, model, output, dollars})), [{total: 2, model: 'm', output: 80, dollars: 1}, {total: 1, model: 'n', output: 14, dollars: undefined}]);
+
+  const usage = (input_tokens, cache_creation_input_tokens, cache_read_input_tokens, output_tokens) => ({input_tokens, cache_creation_input_tokens, cache_read_input_tokens, output_tokens});
+  const bash = (id, command, more) => ({type: 'assistant', ...more, message: {id: `m-${id}`, model: 'm', usage: usage(1, 2, 3, 4), content: [{type: 'tool_use', id, name: 'Bash', input: {command}}]}});
+  const setup = {network: ['model.example'], harnessSkills: false};
+  const helpedClaude = at('helped/claude');
+  write(path.join(helpedClaude, 'run.json'), {run: 'clean', harness: 'claude', model: 'm', effort: 'medium', version: '1', setup});
+  write(path.join(helpedClaude, 'transcript.jsonl'), jsonl([bash('own', 'npm test'), bash('h1', 'cat src/helped.js', {parent_tool_use_id: 'start'}), {type: 'result', result: 'Two faults.', num_turns: 2, duration_ms: 1000, total_cost_usd: 0.9, usage: usage(10, 20, 30, 40)}]));
+  write(path.join(helpedClaude, 'home/.claude/projects/p/s.jsonl'), jsonl([bash('own', 'npm test')]));
+  write(path.join(helpedClaude, 'home/.claude/projects/p/s/subagents/agent-1.jsonl'), jsonl([bash('h1', 'cat src/helped.js', {isSidechain: true}), bash('h1', 'cat src/helped.js', {isSidechain: true})]));
+  write(path.join(helpedClaude, 'home/.claude/projects/p/s/subagents/agent-2.jsonl'), jsonl([bash('h2', 'cat src/b.js', {isSidechain: true})]));
+  const helpedCodex = at('helped/codex');
+  const spent = (thread_id, response_id) => ({type: 'token_usage_record', payload: {thread_id, response_id, usage: {input_tokens: 50, cached_input_tokens: 30, output_tokens: 5}}});
+  const helperFile = (id, ...entries) => jsonl([{type: 'session_meta', payload: {id, source: {subagent: {thread_spawn: {depth: 1}}}}}, ...entries]);
+  const done = item => ({type: 'event_msg', payload: {type: 'item_completed', item}});
+  write(path.join(helpedCodex, 'run.json'), {run: 'clean', harness: 'codex', model: 'n', effort: 'medium', version: '1'});
+  write(path.join(helpedCodex, 'transcript.jsonl'), jsonl([{type: 'item.completed', item: {type: 'file_change', changes: []}}, {type: 'turn.completed', usage: {input_tokens: 100, cached_input_tokens: 60, output_tokens: 7}}]));
+  write(path.join(helpedCodex, 'home/.codex/sessions/1.jsonl'), helperFile('a', spent('parent', 'r0'), spent('a', 'r1'), spent('a', 'r1'), spent('a', 'r2'), done({type: 'CommandExecution', command: ['/bin/bash', '-lc', 'cat .agents/skills/tide-guide/SKILL.md'], exit_code: 0}), {payload: {type: 'custom_tool_call', input: '*** Begin Patch\n+by a helper\n'}}));
+  write(path.join(helpedCodex, 'home/.codex/sessions/2.jsonl'), helperFile('b'));
+  write(path.join(helpedCodex, 'home/.codex/sessions/3.jsonl'), jsonl([{type: 'session_meta', payload: {id: 'parent', source: 'exec'}}, spent('parent', 'r0'), {payload: {type: 'custom_tool_call', input: '*** Begin Patch\n+by the run\n'}}]));
+  const [ofClaude, ofCodex] = ok(tool('cost', helpedClaude, helpedCodex)).trim().split('\n').map(line => JSON.parse(line));
+  const figures = ({calls, input, cacheWrite, cacheRead, output, dollars, helpers, ofHelpers}) => ({calls, input, cacheWrite, cacheRead, output, dollars, helpers, ofHelpers});
+  assert.deepEqual(figures(ofClaude), {calls: 3, input: 12, cacheWrite: 24, cacheRead: 36, output: 48, dollars: 0.9, helpers: 2, ofHelpers: {calls: 2, input: 2, cacheWrite: 4, cacheRead: 6, output: 8}});
+  assert.deepEqual(figures(ofCodex), {calls: 2, input: 80, cacheWrite: undefined, cacheRead: 120, output: 17, dollars: undefined, helpers: 2, ofHelpers: {calls: 1, input: 40, cacheRead: 60, output: 10}}, 'a helper that began with its parent\'s history pays for its own answers only');
+  assert.equal(ofCodex.incomplete, 2, 'neither helper finished, and one left no tokens');
+  assert.deepEqual([ofClaude.setup, ofCodex.setup, ofCodex.skills], [setup, undefined, ['tide-guide']]);
+  const earlier = at('helped/earlier');
+  fs.cpSync(helpedClaude, earlier, {recursive: true});
+  write(path.join(earlier, 'run.json'), {run: 'clean', harness: 'claude', model: 'm', effort: 'medium', version: '1'});
+  assert.deepEqual(ok(tool('cost', helpedClaude, earlier)).trim().split('\n').slice(2).map(line => JSON.parse(line)).map(({total, setup: given}) => [total, given]), [[1, setup], [1, undefined]], 'runs of two setups are never summed');
+  const quiet = ok(tool('blind', '--skill', skill, '--answer', '--out', at('logs-helped'), '--key', at('key-helped.json'), helpedClaude, helpedCodex));
+  const shown = fs.readdirSync(at('logs-helped')).map(file => read(at('logs-helped', file))).join('');
+  assert.match(shown, /npm test/);
+  assert.match(shown, /by the run/);
+  assert.doesNotMatch(shown, /helped\.js|by a helper/, 'a reader cannot tell how many agents did the work');
+  assert.equal(quiet.match(/^HELPERS: \d\.md leaves out what 2 did$/gm).length, 2);
+  console.log('ok: the cost of a run holds what its helpers used, and its log leaves them out');
+
   const paid = (input, write1h, write5m, read, output) => ({model: 'm', dollars: (4 * (input + 2 * write1h + 1.25 * write5m) + 0.2 * read + 20 * output) / 1e6, use: {inputTokens: input, cacheCreationEphemeral1hInputTokens: write1h, cacheCreationEphemeral5mInputTokens: write5m, cacheReadInputTokens: read, outputTokens: output}});
   const priced = [paid(10, 9000, 0, 50000, 700), paid(20, 4000, 3000, 90000, 900), paid(5, 20000, 0, 10000, 4000)].map(({dollars, use: tokens}, i) => {
     const run = at('priced', `${i}`);
@@ -288,7 +354,6 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   assert.equal(tally(priced[0]).at(-1).withoutPrice, 2, 'one run gives no price');
   console.log('ok: cost gives each run, the sums for each model and what the helpers cost');
 
-  const probe = node(path.join(EVAL, 'isolate.js'), ['--probe']);
   if (probe.status !== 0) console.log(`skip: grading needs user namespaces here: ${probe.stderr.split('\n')[0]}`);
   else {
     const project = at('project');

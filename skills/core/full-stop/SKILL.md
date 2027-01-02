@@ -40,7 +40,7 @@ Then read the [delivery procedure](references/DELIVERY.md): branch authority, sc
 
 Never merge, enable auto-merge, enter a merge queue, push to the default branch, bypass branch protection, or ask an agent to do any of these. A merge needs `/full-send`.
 
-**Merge guard.** Run it before work begins on a PR that already exists (the goal names one, or the branch has one), after opening the PR, and again before each push while `babysit-pr` tends it: when auto-merge is enabled on the PR, disable it; when the PR is in a merge queue, take it out. Record each change for the handoff. When you cannot stop an automatic merge, stop and ask before going on.
+**Merge guard.** Run it before work begins on a PR that already exists (the goal names one, or the branch has one), after opening the PR, and again before each later push to it: when auto-merge is enabled on the PR, disable it; when the PR is in a merge queue, take it out. Record each change for the handoff. When you cannot stop an automatic merge, stop and ask before going on.
 
 ## Handoff
 

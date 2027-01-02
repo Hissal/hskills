@@ -89,13 +89,17 @@ Return: <from step 7: the calling skill's shape plus the core lines it lacks, or
 
 Add the defaults that fit, before `Unattended`:
 
-- **When Authority lets the agent start jobs**, a reviewer that runs checks included:
+- **When Authority lets the agent start jobs**, a reviewer that runs checks included, the line for how you start it. A Claude agent through T3's `delegate_task`:
 
   ```md
-  Waiting: Never end your turn to wait. Before your Return, wait for every job you start (a test run, an eval batch, an Editor run) to end, whether it passes or fails, with foreground calls: run the job in the foreground, or start it in the background and run a foreground loop that exits when the job's process exits, within the shell tool's own time limit, repeated until the job ends or Stop when's limit passes. A Monitor, a background-task notification or `t3_background_wait` is not a wait: each still ends your turn, and your parent is woken.
+  Waiting: Start a job that may outlast a few minutes in the background, with the shell tool's `timeout` at its maximum: the default can kill the job. Then call `t3_background_wait` with its task ID and end your turn. That call is what resumes you when the job ends and lets your parent sleep until you return; without it, ending your turn is your return. Return only once every job you started has ended, pass or fail, however long it queues.
   ```
 
-  Each turn the agent ends reaches you as a result or a wake-up, so an agent that ends its turn to wait wakes you for nothing.
+  Any other agent, whose turn end is its return or wakes you:
+
+  ```md
+  Waiting: Never end your turn to wait, not even on a Monitor, a background notification or `t3_background_wait`. Before your Return, wait inside your turn for every job you started to end, pass or fail, however long it queues. Start a job that may outlast one shell call in the background, then wait with calls that return when it exits. Set the shell tool's `timeout` to its maximum on the job and on each wait: every extra call rereads your whole context, and the default can kill the job.
+  ```
 - **When Authority lets the agent edit**:
 
   ```md
@@ -154,7 +158,7 @@ Every return carries the core: exactly one state (`done`, `blocked` or `needs mo
   Blocked on / scope needed: <only when not done>
   ```
 
-A return is **failed** when it is missing a state or evidence, or is outside the shape its brief asked for. A turn end such as an interim "still waiting" note is not a return. A Claude agent on T3 or a background Claude Code `Agent` with background work still running is resumed when that work ends (Claude Code's notice says the agent stopped with background work still running; on T3 the note itself says so): end your turn at once with no reply and no tool call. Otherwise it is a failed dispatch: continue the agent with a message telling it to wait inside its turn, or dispatch again.
+A return is **failed** when it is missing a state or evidence, or is outside the shape its brief asked for. A turn end such as an interim "still waiting" note is not a return. When the notice says the agent's background work is still running, as Claude Code's does for a background `Agent`, the agent resumes by itself: end your turn at once with no reply and no tool call. Otherwise nothing resumes it, on T3 included, and it is a failed dispatch: continue the agent with a message telling it to wait as its `Waiting:` line says, or dispatch again.
 
 A return is evidence, never the result. Check the real diff and run the checks yourself through `verifying` before calling the work done. A missing return, a failed one, and a `blocked` or `needs more scope` one are not done, whatever else the return carries.
 

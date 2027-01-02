@@ -6,10 +6,13 @@ The problem, from the ticket: children that start long work (an eval batch, an E
 
 Versions: T3 Code server **0.1.7** (`~/.t3/runtime/versions/0.1.7/t3`, the process running `t3 serve`), Claude Code **2.1.319**, Codex CLI **0.167.0** (tag `rust-v0.167.0`, commit [`086ccc8`](https://github.com/openai/codex/tree/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a)).
 
+**Updated 2027-01-02** on Windows, with T3 Code server 0.1.19-nightly.20270101.7137 and Claude Code 2.1.358: T3 now delivers a held child's final report alone, and no longer resumes a child that ended its turn without the hold. The [new runs](#runs-on-2027-01-02) replace what the 0.1.7 runs showed for a Claude child on T3. The Codex answers were not checked again.
+
 ## Contents
 
 - [Answers](#answers)
 - [T3 `delegate_task`](#t3-delegate_task)
+- [Runs on 2027-01-02](#runs-on-2027-01-02)
 - [Claude Code native `Agent`](#claude-code-native-agent)
 - [Codex `spawn_agent`](#codex-spawn_agent)
 - [What the rule follows from](#what-the-rule-follows-from)
@@ -19,7 +22,7 @@ Versions: T3 Code server **0.1.7** (`~/.t3/runtime/versions/0.1.7/t3`, the proce
 
 | Harness | Does every child turn end reach the parent? | How a child waits inside its turn, and the limits |
 | --- | --- | --- |
-| T3 `delegate_task`, Claude child | Yes. Each finished run is delivered. `t3_background_wait` holds a run's delivery while the marked job runs, but releases it when the job exits, so the held interim still arrives, just before the final report. Observed: held and unheld runs each gave two notifications; a run that waited inside its turn gave one. | Keep the turn open, as for Claude Code below. `t3_background_wait` takes up to 20 task IDs and sets no time limit, but it does not save the interim wake-up. |
+| T3 `delegate_task`, Claude child | Not a held one. After `t3_background_wait`, the child's turn end stays silent, the job's end resumes it, and only its final report arrives. Without that call, the turn end is delivered as the result and the child is not resumed. Observed on 0.1.19. | It need not: it holds the job with `t3_background_wait` and ends its turn. The job still runs under the shell tool's background `timeout`. |
 | T3 `delegate_task`, Codex child | Yes, by the same delivery code. `t3_background_wait` is Claude-only, so nothing holds a Codex run. | Inside the turn only, as for Codex below. |
 | Claude Code `Agent`, background | Yes. The parent is notified at the interim turn end and again when the child resumes and stops. Observed. | No hold exists. Wait in the foreground: one Bash call runs at most 10 minutes, and a condition loop (`until <done>; do sleep 5; done`) is allowed within that limit; chain such calls for longer jobs. |
 | Claude Code `Agent`, foreground | The first turn end *is* the result: the call returns with the interim text, and the child's background command is killed. Observed. | As for background: foreground calls of at most 10 minutes each. |
@@ -27,19 +30,36 @@ Versions: T3 Code server **0.1.7** (`~/.t3/runtime/versions/0.1.7/t3`, the proce
 
 ## T3 `delegate_task`
 
-**Source.** The T3 server binary embeds its JavaScript. In 0.1.7:
+**Source, 0.1.7.** The T3 server binary embeds its JavaScript. In 0.1.7:
 
 - `delegatedTaskProgress` returns `result_available` when the child's latest run is terminal and no work holds completion, and `waiting_for_children` when work does. A child's provider thread holds completion while `backgroundWorkHoldsCompletion` is true for its `pendingBackgroundTasks`.
 - `backgroundWorkHoldsCompletion` is true for any task marked `awaited`, and for task kinds `subagent` and `background_task`. Kinds `command` and `monitor` hold only when awaited.
 - `finalizeAppOwnedSubagentTask` writes one `subagent_result` context transfer per child run (it skips a run that already has one). So each run the child finishes while nothing holds it reaches the parent as its own result and wake-up.
 - `t3_background_wait` calls `ThreadManagementService.awaitBackgroundTasks`, which adds the IDs to `awaitedBackgroundTasksByNativeThread`. Its schema takes 1 to 20 `taskIds` and an optional `waiting` (`false` clears the mark); the service call itself times out at 15 seconds, and no limit on the wait's length appears. Only `ClaudeAdapterV2` implements `awaitBackgroundTasks`; other adapters return `unsupported`, matching the tool description's "Claude only".
 
-**Runs.** Four Claude Haiku 5.5 children on T3 0.1.7; briefs and timelines in the [run record on #314](https://github.com/Hissal/skill-collection/issues/314#issuecomment-6715463885):
+**Runs, 0.1.7.** Four Claude Haiku 5.5 children on T3 0.1.7; briefs and timelines in the [run record on #314](https://github.com/Hissal/skill-collection/issues/314#issuecomment-6715463885):
 
 - **Run A (held).** The child started `sleep 660` (11 minutes) as a background Bash command, called `t3_background_wait` with its task ID (`matched`), and ended its turn with "waiting" at 00:46:25. The parent heard nothing during the wait. At 00:57:20 the job exited and the parent got two notifications: first run 1's "waiting" as a completed result, then the final report from run 2 (started 00:57:21, completed 00:57:26). Inference from the source above: clearing the hold re-runs `finalizeAppOwnedSubagent` before run 2 exists, so `delegatedTaskProgress` reports run 1 as `result_available`.
 - **Run B (control, not held).** The child started `sleep 90` in the background and ended its turn with an interim line. The parent got two notifications: the interim line as a completed result at once, then the final report from a second, continuation run started when the command exited.
 - **Run C (first draft of the rule).** Told to keep its turn open with foreground calls, the child armed a Monitor and ended its turn anyway. Three notifications: the interim line, the final report when the job exited, and another when the Monitor fired. The adopted line therefore names Monitor and `t3_background_wait` as not waiting.
 - **Run D (adopted rule).** The child got the adopted `Waiting:` line verbatim and the same 11-minute job (00:59:44 to 01:10:44). It waited with two foreground loops and sent one notification, its final report; the child thread shows one run, 00:59:33 to 01:11:00.
+
+## Runs on 2027-01-02
+
+Claude Haiku 5.5 children at low effort. "Notices" counts what reached the parent, and "runs" what the child's own T3 thread lists.
+
+| Child | What it did | Notices | Runs |
+| --- | --- | --- | --- |
+| T3, two waits in a row | Two background `sleep 100`, each held with `t3_background_wait` (`matched`) before an interim turn end | 1, the final report | 3 |
+| T3, 11-minute job | One held `sleep 660`, no `timeout` set | 1, the final report | 2 |
+| T3, 32-minute job | One held `sleep 1920`, `timeout` 7200000 | 1, the final report | 2 |
+| T3, draft line | Two jobs in a row (240 s, then 200 s ending in exit code 3), given a draft of the T3 `Waiting:` line without its sentence on what skipping the call costs; held each with `timeout` 7200000 | 1, the final report | 3 |
+| T3, adopted line | The same brief with the adopted line verbatim; chained both jobs in one background command and held it with `timeout` 7200000 | 1, the final report | 2 |
+| T3, no hold, run twice | Background `sleep 100`, then an interim turn end without `t3_background_wait` | 1 each, the interim line at once | 1 each: no second run when read minutes after the command was due to end, and T3 had settled the thread |
+| Native `Agent`, background, in-turn line | `sleep 780`, given the draft of the in-turn `Waiting:` line, which the adopted one extends with "however long it queues" | 1, the final report, after three tool calls: the job and two waits of up to 10 minutes | |
+| Native `Agent`, background, no wait | Background `sleep 100`, then an interim turn end | 2: the interim line, under "This agent stopped with background work of its own still running", then the final report | |
+
+The cost of waiting inside the turn, as reported from one of the owner's projects: over five days on one machine, 1,276 of 5,768 Claude turns (22%) only waited, and took 26% of all context tokens read there. The median wait was 145 seconds, though one call may last 10 minutes. The in-turn line therefore asks for the longest `timeout`.
 
 ## Claude Code native `Agent`
 
@@ -64,15 +84,17 @@ Source reading only at [`086ccc8`](https://github.com/openai/codex/tree/086ccc83
 
 Inference, from the answers above:
 
-- No harness lets a child end its turn without the parent hearing of it: T3's hold only moves the wake-up to the job's end. Waiting inside the turn is the only way to give the parent one return.
-- Waiting inside the turn works on every harness: chained foreground calls within the shell tool's limit on Claude Code (and so on T3), `write_stdin` polls on Codex.
-- When a child still ends its turn early, what the parent should do depends on whether the child comes back. It does on T3 while the child has a run queued or running, and with a background Claude Code `Agent` whose notice says background work is still running: the parent ends its turn without acting. It does not with a foreground `Agent`, on Codex, or for a T3 Codex child: that return is a failed dispatch, and the parent continues the child or dispatches again.
+- The cheapest wait is one the host holds: a Claude child on T3 ends its turn and rereads nothing until the job ends. It depends on the `t3_background_wait` call, since without it the interim line becomes the result.
+- Everywhere else a child's turn end is its return or wakes the parent, so it waits inside the turn: chained foreground calls on Claude Code, `write_stdin` polls on Codex. Each call rereads the child's context, so each should last as long as the tool allows.
+- When a child still ends its turn early, it comes back only as a background Claude Code `Agent`, whose notice says background work is still running: the parent ends its turn without acting. On T3, with a foreground `Agent` and on Codex it does not: that return is a failed dispatch.
 
-Adopted in [#314](https://github.com/Hissal/skill-collection/issues/314) by the change that adds this note; the wording is in `delegating`'s [brief contract](../skills/core/delegating/SKILL.md#5-write-the-brief).
+Adopted in [#314](https://github.com/Hissal/skill-collection/issues/314) by the change that added this note, and revised from the 2027-01-02 runs; the wording is in `delegating`'s [brief contract](../skills/core/delegating/SKILL.md#5-write-the-brief).
 
 ## Not tested
 
 - No Codex run; the Codex answers are source reading at one commit.
 - A Codex child under T3 was not run; the answer follows from the shared delivery code and the Claude-only adapter method.
 - T3 server restarts during a held wait (the source has a restart note path, `restartCancelledBackgroundWorkNote`) and jobs over 2 hours.
-- Windows and macOS.
+- A job over 30 minutes without `timeout` set: that it is stopped is what the tool's schema says.
+- macOS; Linux on 0.1.19, and Windows on 0.1.7.
+- The 0.1.19 source: its rows are observed runs only.

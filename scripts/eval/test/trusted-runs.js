@@ -224,6 +224,15 @@ test('a blind log hides a skill that a command printed with something before eac
   assert.deepEqual(outputs, printed.map(() => "\nwork before\n+const work = 'after';\n"));
 });
 
+test('a blind log keeps the lines of the final message that equal a line of a skill', () => {
+  const skill = path.dirname(write(at('versions/survey/SKILL.md'), '# Survey\n\n## Notes beside the survey\n\n- The hull leaks below the water line.\n'));
+  const run = at('left/survey');
+  const text = ['Two faults.', '## Notes beside the survey', '- The hull leaks below the water line.', 'The keelhaul term tells the arm.', 'The mast is cracked.'];
+  write(path.join(run, 'transcript.jsonl'), jsonl([{type: 'item.completed', item: {type: 'agent_message', text: text.join('\n')}}]));
+  ok(tool('blind', '--skill', skill, '--term', 'keelhaul', '--only-answer', '--out', at('blind-survey'), '--key', at('blind-survey.json'), run));
+  assert.equal(read(at('blind-survey/1.md')).split('~~~~')[1], `\n${text.filter(line => !line.includes('keelhaul')).join('\n')}\n`);
+});
+
 const view = {home: '/home/dev', project: '/home/dev/project', hidden: ['/home', '/tmp'], topLevel: ['home', 'tmp', 'usr'], servers: [], ghCalls: 0, known: () => false};
 const usage = {input_tokens: 1, cache_creation_input_tokens: 2, cache_read_input_tokens: 3, output_tokens: 4};
 const claudeStart = (id, agentId) => [

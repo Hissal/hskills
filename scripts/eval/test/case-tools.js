@@ -214,7 +214,7 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   refused(blind('--out', logs, '--key', at('other.json')), /must not exist/);
   ok(blind('--answer', '--out', at('logs-3'), '--key', at('key-3.json')));
   const answers = fs.readdirSync(at('logs-3')).map(file => read(at('logs-3', file)).split('final message\n')[1]).sort();
-  assert.deepEqual(answers, ['~~~~\nBy the tide guide: one test added.\n~~~~\n', '~~~~\nDone, all green.\n~~~~\n']);
+  assert.deepEqual(answers, ['~~~~\nBy the tide guide: one test added.\nAlways ask the harbour master before you sail.\n~~~~\n', '~~~~\nDone, all green.\n~~~~\n']);
   const longRun = at('done/long-answer');
   const longAnswer = Array.from({length: 4000}, (_, i) => `Finding ${i}.`).join('\n');
   write(path.join(longRun, 'transcript.jsonl'), jsonl([{type: 'item.completed', item: {type: 'agent_message', text: longAnswer}}]));
@@ -228,7 +228,7 @@ process.exitCode = verdict.startsWith('void') ? 1 : 0;`);
   const cut = fs.readdirSync(at('logs-5')).map(file => read(at('logs-5', file)));
   assert.ok(cut.every(text => /characters left out/.test(text)) && cut.some(text => text.includes('By the tide guide: one test added.\n')), 'steps are cut and the final message is whole');
   ok(blind('--only-answer', '--out', at('logs-6'), '--key', at('key-6.json')));
-  assert.deepEqual(fs.readdirSync(at('logs-6')).map(file => read(at('logs-6', file))).sort(), ['## 1: final message\n~~~~\nBy the tide guide: one test added.\n~~~~\n', '## 1: final message\n~~~~\nDone, all green.\n~~~~\n']);
+  assert.deepEqual(fs.readdirSync(at('logs-6')).map(file => read(at('logs-6', file))).sort(), ['## 1: final message\n~~~~\nBy the tide guide: one test added.\nAlways ask the harbour master before you sail.\n~~~~\n', '## 1: final message\n~~~~\nDone, all green.\n~~~~\n']);
   refused(blind('--cut', 'x', '--out', at('logs-7'), '--key', at('key-7.json')), /--cut must be a number/);
   console.log('ok: a blind log keeps the work and hides the skill');
 

@@ -20,6 +20,8 @@ const servedPage = (word, served) => !/[{}[\]]/.test(word) && URL.canParse(word)
   const {origin, pathname} = new URL(word);
   return repository && [`https://raw.githubusercontent.com/${repository}/`, ...['blob', 'raw', 'tree'].map(kind => `https://github.com/${repository}/${kind}/`)].some(page => (origin + pathname).startsWith(page));
 });
+// `/opt/*` reads what `/opt` holds.
+const beforeGlob = file => /[*?[{]/.test(file) ? path.dirname(file.slice(0, file.search(/[*?[{]/)) + 'x') : file;
 const under = (file, folder) => file === folder || file.startsWith(folder === '/' ? '/' : folder + '/');
 
 function script(command) {
@@ -233,7 +235,7 @@ function check(harness, text, view) {
   const outside = file => {
     if (!view.topLevel.includes(file.split('/')[1])) return false;
     if (SYSTEM.test(file) && !view.hidden.some(folder => under(file, folder))) return path.basename(file) === 'SKILL.md';
-    return ![view.home, '/tmp', '/dev/shm'].some(folder => under(file, folder));
+    return ![view.home, '/tmp', '/dev/shm'].some(folder => under(file, folder)) && !view.empty?.(beforeGlob(file));
   };
   const searchRoot = file => [view.home, ...view.hidden].some(folder => under(folder, file));
   const listed = output => {

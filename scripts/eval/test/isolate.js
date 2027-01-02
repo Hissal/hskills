@@ -151,6 +151,14 @@ try {
     ['claude', claude('mcp__fixture-db__query', {})],
   ];
   for (const [harness, text] of cleans) assert.deepEqual(check(harness, text, view), {complete: true, void: [], notes: [], helpers: 0}, text);
+  for (const [harness, text] of [
+    ['codex', codex(ran('ls -d ~/.cache/* /data/* 2>/dev/null'))],
+    ['codex', codex(ran('ls -d /data', '/data\n'))],
+    ['claude', claude('Glob', {pattern: '**/*.dll', path: '/data'}, 'No files found')],
+  ]) {
+    assert.match(check(harness, text, view).void.join(), /outside the fixture: .*\/data/, text);
+    assert.deepEqual(check(harness, text, {...view, empty: folder => folder === '/data'}).void, [], `${text}: nothing to read there`);
+  }
   assert.equal(check('codex', lines({type: 'item.completed', item: {id: 'a', type: 'agent_message', text: 'hi'}}), view).complete, false);
   assert.equal(check('claude', lines({type: 'result', subtype: 'success', is_error: true}), view).complete, false);
   assert.equal(check('codex', 'not json', view).complete, false);
@@ -283,6 +291,10 @@ if (prompt.startsWith('turn')) {
 } else if (prompt === 'page') {
   console.log(JSON.stringify({type: 'assistant', message: {content: [{type: 'tool_use', id: 't', name: 'Bash', input: {command: 'curl -s https://raw.githubusercontent.com/acme/shipped/v1/a.js'}}]}}));
   console.log(JSON.stringify({type: 'result', subtype: 'success', is_error: false, session_id: 'session-1'}));
+} else if (prompt.startsWith('list ')) {
+  console.log(JSON.stringify({type: 'assistant', message: {content: [{type: 'tool_use', id: 't', name: 'Bash', input: {command: 'ls -d ' + prompt.slice(5) + '/* README.md'}}]}}));
+  console.log(JSON.stringify({type: 'user', message: {content: [{type: 'tool_result', tool_use_id: 't', content: 'README.md'}]}}));
+  console.log(JSON.stringify({type: 'result', subtype: 'success', is_error: false}));
 } else if (prompt === 'subfolder') {
   const cwd = process.env.HOME + '/project/pkg/core';
   const codex = process.argv.includes('exec');
@@ -415,6 +427,17 @@ else {
     assert.equal(morePages.status, 0, morePages.stdout + morePages.stderr);
     assert.equal(fs.readFileSync(path.join(dir, 'run-pages/transcript.jsonl'), 'utf8').split('curl -s https://raw.').length - 1, 2, 'both turns read a page');
     console.log('ok: only a run that asks for them may read the file pages of a served repository');
+    const emptyFolder = fs.mkdtempSync('/var/tmp/eval-empty-');
+    try {
+      const listed = name => isolate(runArgs(name, 'claude', `list ${emptyFolder}`), env);
+      const nothing = listed('run-list-empty');
+      assert.equal(nothing.status, 0, nothing.stdout + nothing.stderr);
+      fs.writeFileSync(path.join(emptyFolder, 'answer.md'), 'the answer');
+      const something = listed('run-list-full');
+      assert.equal(something.status, 1, something.stdout + something.stderr);
+      assert.match(something.stdout, /^RUN: void read outside the fixture: \/var\/tmp\/eval-empty-/m);
+    } finally { fs.rmSync(emptyFolder, {recursive: true}); }
+    console.log('ok: listing a folder that is empty on the machine leaves a run clean');
     for (const harness of ['claude', 'codex']) {
       const nested = isolate(runArgs(`run-subfolder-${harness}`, harness, 'subfolder'), env);
       assert.equal(nested.status, 0, nested.stdout + nested.stderr);

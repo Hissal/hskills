@@ -355,6 +355,7 @@ async function main() {
   const result = check(run.kind, fs.readFileSync(path.join(out, 'transcript.jsonl'), 'utf8'), {
     ...VIEW, hidden, reached: gated ? reached : null, skills: run.skills.map(skill => path.basename(skill)), servers: run.servers, served: run.remotes.flatMap(({url}) => spellings(url)), mayReadPages: run.remotePages, topLevel: fs.readdirSync('/'), sessions: sessionTexts(home, run.kind),
     ghCalls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
+    empty: folder => { try { return !fs.readdirSync(folder).length; } catch { return false; } },
     known: file => gitLeft({run: out, hidden}, 'grep', '-qF', '-e', file, run.baseline).status === 0 || (run.skills.length > 0 && spawnSync('grep', ['-rqF', '-e', file, '--', ...run.skills]).status === 0),
     remotes: gitLeft({run: out, hidden}, 'remote', '-v').stdout.split('\n').map(line => line.split(/\s+/)[1]).filter(Boolean),
   });

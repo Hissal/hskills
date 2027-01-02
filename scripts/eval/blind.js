@@ -11,7 +11,8 @@ const HELP = `USAGE: node scripts/eval/blind.js --skill <skill folder>... [--ter
          --out <new dir> --key <new file outside it> <run dir>...
 --skill: a skill that some of these runs had and others had not; name every version of it. Every line of its Markdown files is taken out
 --term: a pattern, any case, for a word that tells the arm, such as a term the skill coins. A line that matches is taken out, so avoid ordinary words
---answer: end each log with the run's final message, for a skill whose work is what the agent says; --only-answer: leave the steps out
+--answer: end each log with the run's final message, for a skill whose work is what the agent says; --only-answer: leave the steps out.
+          The message keeps lines that equal a line of a skill, such as a heading the skill sets, and these can tell the arm
 --cut: shorten each step but the final message to about this many characters, its start and end kept
 --files: beside each log, N.diff, what the run changed in its project; N.pull-request.txt, each pull request it saved (see docs/behavioural-evals/case-record.md);
          and N.measured.txt, what the grader printed, when its JSON is <run dir>/grade.json. Their text is left whole, so lines that may tell the arm are
@@ -47,7 +48,8 @@ function hider(skills, terms) {
     const copied = withoutCopies(lines, known);
     return lines.filter((line, i) => !copied[i] && !tell.test(line)).join('\n');
   };
-  return {clean, tells: text => text.split('\n').flatMap((line, i) => tell.test(line) ? [i + 1] : [])};
+  const keepCopies = text => String(text).split('\n').filter(line => !tell.test(line)).join('\n');
+  return {clean, keepCopies, tells: text => text.split('\n').flatMap((line, i) => tell.test(line) ? [i + 1] : [])};
 }
 
 const ends = (text, size) => text.length <= size ? text : `${text.slice(0, size * 0.4)}\n[... ${text.length - size} characters left out ...]\n${text.slice(-size * 0.6)}`;
@@ -96,7 +98,7 @@ function filesOf(run) {
   }).filter(([, text]) => text);
 }
 
-function log(run, clean, {answer: withAnswer, 'only-answer': onlyAnswer, cut = Infinity}) {
+function log(run, {clean, keepCopies}, {answer: withAnswer, 'only-answer': onlyAnswer, cut = Infinity}) {
   const show = (text, size) => `~~~~\n${ends(clean(text), size)}\n~~~~`;
   const patches = codexPatches(run);
   const steps = [];
@@ -131,7 +133,7 @@ function log(run, clean, {answer: withAnswer, 'only-answer': onlyAnswer, cut = I
     }
   }
   const shown = onlyAnswer ? [] : steps.map(({text}) => ({text: ends(text, Number(cut))}));
-  if (withAnswer || onlyAnswer) shown.push({text: `final message\n${show(answer, Infinity)}`});
+  if (withAnswer || onlyAnswer) shown.push({text: `final message\n~~~~\n${keepCopies(answer)}\n~~~~`});
   return shown.map(({text}, i) => `## ${i + 1}: ${text}\n`).join('\n');
 }
 
@@ -145,17 +147,17 @@ function blind(args) {
   const key = path.resolve(options.key);
   if (fs.existsSync(out) || fs.existsSync(key)) throw new Error('--out and --key must not exist yet');
   if (!path.relative(out, key).startsWith('..')) throw new Error('--key must be outside --out, where the reader looks');
-  const {clean, tells} = hider(options.skill, options.term);
+  const hide = hider(options.skill, options.term);
   const order = [...runs];
   for (let i = order.length - 1; i > 0; i--) { const j = randomInt(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
-  const logs = order.map(run => log(run, clean, options));
+  const logs = order.map(run => log(run, hide, options));
   const helpers = order.map(run => ['claude', 'codex'].reduce((sum, harness) => sum + sessions(run, harness).helpers.length, 0));
   const beside = options.files ? order.map(filesOf) : [];
   fs.mkdirSync(out, {recursive: true});
   logs.forEach((text, i) => fs.writeFileSync(path.join(out, `${i + 1}.md`), text));
   for (const [i, files] of beside.entries()) for (const [name, text] of files) {
     fs.writeFileSync(path.join(out, `${i + 1}.${name}`), text);
-    const lines = tells(text);
+    const lines = hide.tells(text);
     if (lines.length) console.log(`READ FIRST: ${i + 1}.${name} may tell the arm on line ${lines.join(', ')}`);
   }
   for (const [i, count] of helpers.entries()) if (count) console.log(`HELPERS: ${i + 1}.md leaves out what ${count} did`);

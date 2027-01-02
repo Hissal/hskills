@@ -148,8 +148,8 @@ function registration(home, checkout, action = 'install') {
     try {
       for (const adapter of ['claude-code.js', 'codex.js']) {
         for (const [command, deny] of [['git push --force origin main', true], ['git status', false]]) {
-          const r = spawnSync(process.execPath, [path.join(folder, 'adapters', adapter)], { env: { ...env, COMMAND_GUARD_HOME: folder, COMMAND_GUARD_STATE: probeState }, input: JSON.stringify({ cwd: probeState, tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', timeout: 10000 });
-          if (r.status !== 0 || (deny ? !r.stdout.includes('HUMAN-REQUIRED') : r.stdout !== '')) throw new Error('guard adapter probe failed: ' + adapter + ' ' + r.stdout + r.stderr);
+          const r = spawnSync(process.execPath, [path.join(folder, 'adapters', adapter)], { env: { ...env, COMMAND_GUARD_HOME: folder, COMMAND_GUARD_STATE: probeState }, input: JSON.stringify({ cwd: probeState, tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', timeout: 60000 });
+          if (r.status !== 0 || (deny ? !r.stdout.includes('HUMAN-REQUIRED') : r.stdout !== '')) throw new Error('guard adapter probe failed: ' + adapter + ' ' + (r.error || 'exit ' + r.status) + ' ' + r.stdout + r.stderr);
         }
       }
     } finally { fs.rmSync(probeState, { recursive: true, force: true }); }

@@ -31,9 +31,11 @@ Every run is at **medium** effort. Compare only results that share a model, an e
 
 An eval of a skill's text compares three versions on the same cases: **none**, no skill; **today**, the text on the default branch of the skill's repository; and **new**, the edit. A saved case names its own arms instead, because it guards one behaviour.
 
+**A case ranks texts, and ranks models only when none of them chose its faults.** Whoever picks the faults decides what counts as found, so a model that picked them looks better than it is, even where a later fix proves each one. Take them from what users, bots or later fixes found, and say in the case who picked them.
+
 ## Who decides
 
-**Opus decides when the models disagree**, about which text is better and about a saved case. A pass count is per model, and the report says what Astra did.
+**Opus decides when the models disagree**, about which text is better and about a saved case. For `code-review` Astra decides, because reviews mostly run on models other than Opus. A pass count is per model, and the report says what Astra did.
 
 Two checks need a pass on every eval model: a trigger eval, and the [missing hard requirement](behavioural-evals/missing-requirement.md) case. They ask whether a skill loads and whether it stops, which depends on the harness, and each eval model runs in a different one. A pass in Claude Code says nothing about Codex.
 

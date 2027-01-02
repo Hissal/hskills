@@ -60,7 +60,7 @@ Before claiming the work compiles, works or is done, call the Skill tool with `v
 
 ## 6. Review
 
-Once done, call the Skill tool with `code-review` to review the work. However small the change, skip it only when nothing can behave differently, and say so in the report; text an agent follows counts as behaviour. Reading the diff yourself stands in for `code-review` only when it is not installed. Handle its findings by calling the Skill tool with `receiving-review`, which judges each one and verifies every fix. When the fixes change the tree, rerun through `verifying` the criteria checks they made stale, so every status belongs to the tree you push.
+Once done, call the Skill tool with `code-review` to review the work. However small the change, skip it only when nothing can behave differently, and say so in the report; text an agent follows counts as behaviour. Reading the diff yourself stands in for `code-review` only when it is not installed. Handle its findings by calling the Skill tool with `receiving-review`, which judges each one and verifies every fix. When those fixes change behaviour, call `code-review` again as its step 5 says. When the fixes change the tree, rerun through `verifying` the criteria checks they made stale, so every status belongs to the tree you push.
 
 Before opening the PR or reporting the branch, finish every open item an agent can do: a check the branch fails, a fixable finding, an unbuilt or failing criterion, a criterion check you can run. Take each back through steps 4 to 6. What stays open is only what needs the owner: a decision, access or authority you lack, or a check only a human can make.
 

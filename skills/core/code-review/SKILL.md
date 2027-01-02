@@ -8,7 +8,7 @@ metadata:
   opencode/autoinvoke: "true"
 ---
 
-One **reviewer** judges the whole change: an agent you start once, with a fresh context and none of your conversation, whatever the size of the change. It works in the current checkout, and nothing else changes that checkout until it reports.
+One **reviewer** judges the whole change: an agent you start once, with a fresh context and none of your conversation, whatever the size of the change. It works in the current checkout, and nothing else changes that checkout until it reports. Only when the change is not checked out there, or other work has to go on meanwhile, give it a separate checkout at the head under review.
 
 The review leaves the project as it found it. Judging and fixing the findings belong to `receiving-review`.
 
@@ -39,7 +39,7 @@ Resolve the scope through `reviewing` and announce it in `reviewing`'s shape. It
 
 ## 3. Start the reviewer
 
-Load `delegating` first when it is installed, and tell it which model wrote the change: it settles the reviewer's model. Otherwise use the host's own subagent tool, and honour any model or effort the user named. Run the reviewer in the foreground.
+Load `delegating` first when it is installed, and tell it which model wrote the change: it settles the reviewer's model. Otherwise use the host's own subagent tool, with a model other than the author's when the host offers one. A model, harness or effort the user named wins. Run the reviewer in the foreground.
 
 The reviewer cannot see this skill or `reviewing`, so its brief carries in full:
 
@@ -59,9 +59,9 @@ Pass on the reviewer's report as it came, and end with one line: how many findin
 
 ## 5. Review the fixes
 
-When fixes change behaviour after a review, whoever made them calls this skill again, before the pull request opens where there is none yet. The scope is then only what changed since the last review. A fresh reviewer gets that patch, the earlier findings and what was done about each, and also judges whether each fix does what it claims.
+When fixes change behaviour after a review, whoever made them calls this skill again, before the pull request opens where there is none yet. The scope is then only what changed since the last review. A fresh reviewer gets that patch, the earlier findings and what was done about each, and also judges whether each fix does what it claims. `receiving-review` judges its findings as a later round, counting every round of this review as one reviewer.
 
-The rounds end when one leads to no fix that changes behaviour, or after three, with what is still open reported.
+The rounds end when one leads to no fix that changes behaviour. The third is the last, whatever sends the work back here: fix what it found, and report those fixes as not reviewed, beside anything still open.
 
 ## What the reviewer judges
 

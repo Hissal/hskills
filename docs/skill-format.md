@@ -51,7 +51,7 @@ Every session pays for the description of every model-invoked skill it has insta
 
 A skill works wherever it is installed: at user scope, in a project or from a plugin. It assumes no sibling folder and no checkout of this repository. What it needs from another skill it gets by loading that skill under its installed identity, never by reading a path, and it keeps no copy of that skill's rules. So every skill that writes to a stacked pull request goes through `pr`'s stack reference.
 
-Its text also reads right for anyone who installs it. The Standards reviewer judges each of these in `skills/**`, even when a spec asks for the opposite:
+Its text also reads right for anyone who installs it. A reviewer judges each of these in `skills/**`, even when a spec asks for the opposite:
 
 - **No build history.** Leave out how the text came to be: old rule numbers, a predecessor's names, what a ticket changed. It changes nothing the agent does.
 - **No copied lookups.** Leave out what an agent can find at run time, such as a harness's log paths or a tool's current flags. Say what to look up instead.

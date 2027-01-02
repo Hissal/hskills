@@ -92,5 +92,5 @@ same with Opus before Sol for reviewers, which `author` uses; and `stand-ins/`, 
   a model, and a skill that asks for diversity.
 
 **Last runs:** 2027-01-02 on Opus 5.6 at medium effort, three per arm in each situation. The new
-text 3/3 on all four; the control for `author` 0/3 (#@N@). The other controls ran on 2027-01-01: 0/3 on
+text 3/3 on all four; the control for `author` 0/3 ([#549](https://github.com/Hissal/hskills/pull/549)). The other controls ran on 2027-01-01: 0/3 on
 `split` and `other`, 3/3 on `own` ([#520](https://github.com/Hissal/hskills/pull/520)).
